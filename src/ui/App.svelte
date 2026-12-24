@@ -559,7 +559,8 @@
   /* Wide screens: the relics get a column of their own, so nothing needs scrolling. */
   @media (min-width: 1700px) {
     main { grid-template-columns: minmax(18rem, 21rem) minmax(20rem, 25rem) minmax(21rem, 27rem) minmax(24rem, 1fr) 6rem; }
-    .relics { grid-column: 3; grid-row: 2 / span 2; }
+    /* As tall as the panels beside it: like the skill tree, it takes its rows' height. */
+    .relics { grid-column: 3; grid-row: 2 / span 2; align-self: stretch; contain: size; overflow: auto; }
     .arena { grid-column: 4; grid-row: 2 / span 2; }
     .rail { grid-column: 5; grid-row: 2 / span 2; }
   }

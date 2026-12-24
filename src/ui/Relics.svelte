@@ -168,7 +168,7 @@
     .layout { grid-template-columns: 1fr; gap: 0.8rem; }
     /* Five wide, like the equipped row, so both have slots of the same size. */
     .inventory { grid-template-columns: repeat(5, 1fr); }
-    /* On a low window the slots shrink rather than push the page into scrolling. */
-    .grid { width: 100%; max-width: calc((100vh - 29rem) * 0.84); min-width: 18rem; align-self: center; }
+    /* Capped, so the whole column fits the height of the panels beside it. */
+    .grid { width: 100%; max-width: 26rem; align-self: center; }
   }
 </style>
