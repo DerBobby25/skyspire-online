@@ -83,8 +83,8 @@
     {/each}
   </div>
   </div>
-  <div class="stage">
-    <div class={['monster', { sealed: !tiers.length }]}>
+  <div class="stage" data-stage>
+    <div class={['monster', { sealed: !tiers.length }]} data-ground>
       <svg viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class="big" aria-hidden="true">
         <MonsterSprite theme={floorInfo(preview).index} index={0} rank="boss" />
       </svg>
@@ -95,14 +95,14 @@
   </div>
 {:else}
   <div class="run">
-    <div class="stage">
+    <div class="stage" data-stage>
       <h2><Icon name="gate" /> Floor {run.tier} dungeon · {info?.theme}</h2>
       {#if run.phase === 'map'}
         {#if run.notice}<p class="notice">{run.notice}</p>{/if}
         <DungeonMap {run} pick={(id) => act((s) => enterRoom(s, id))} />
       {:else if run.phase === 'fight' && run.fight}
         <h3>{enemyName}</h3>
-        <div class="monster">
+        <div class="monster" data-ground>
           <svg bind:this={sprite} viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class={{ big: room?.kind !== 'monster' }} aria-hidden="true">
             <MonsterSprite theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'boss' : room?.kind === 'elite' ? 'elite' : 'monster'} />
           </svg>

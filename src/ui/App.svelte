@@ -301,7 +301,7 @@
     {/if}
   </section>
 
-  <section class="arena">
+  <section class="arena" data-stage>
     {#if inDungeon(view)}
       <p class="paused">The tower is paused while your dungeon run goes on.</p>
     {/if}
@@ -317,7 +317,7 @@
       <button disabled={view.floor >= view.highestFloor} onclick={() => act((s) => goToFloor(s, s.floor + 1))} aria-label="Floor up">▲</button>
     </div>
 
-    <div class="stage monster">
+    <div class="stage monster" data-ground>
     <svg bind:this={sprite} viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class={{ boss: view.fight.isBoss, dead: view.wait > 0 }} aria-hidden="true">
       <MonsterSprite theme={info.index} index={view.fight.enemyIndex} rank={view.fight.isBoss ? 'boss' : 'monster'} />
           </svg>
