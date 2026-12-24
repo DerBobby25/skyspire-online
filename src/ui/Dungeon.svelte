@@ -60,7 +60,6 @@
   <div class="panel">
   <div class="head">
     <h2><Icon name="gate" /> Dungeons</h2>
-    <span class="souls"><Icon name="soul" /> {view.dungeon.souls} Boss Souls</span>
   </div>
   <small>
     Entering freezes your gear, skills and relics, and the tower pauses. HP carries over from room to room and only

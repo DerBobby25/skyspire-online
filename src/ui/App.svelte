@@ -25,7 +25,7 @@
   import Icon from './Icon.svelte';
   import MonsterSprite from './MonsterSprite.svelte';
   import RelicDrop from './RelicDrop.svelte';
-  import CoinPurse from './CoinPurse.svelte';
+  import CurrencyPlate from './CurrencyPlate.svelte';
   import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
   import DeathOverlay from './DeathOverlay.svelte';
@@ -283,7 +283,8 @@
       <button class={{ on: tab === 'dungeon' }} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
     </nav>
     <div class="tools">
-      <CoinPurse coins={view.coins} />
+      <CurrencyPlate kind="coins" amount={format(view.coins)} />
+      <CurrencyPlate kind="souls" amount={String(view.dungeon.souls)} />
       <button aria-pressed={showLog} class={{ on: showLog }} onclick={() => (showLog = !showLog)}>Log</button>
       <SoundSettings />
       <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
