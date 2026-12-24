@@ -11,7 +11,7 @@
     ARTS, artReady, bossUnlocked, canChallengeBoss, challengeBoss,
     goToFloor, hasArt, tick, useArt,
   } from '../game/engine';
-  import { dungeonTick, inDungeon } from '../game/dungeon';
+  import { dungeonTick, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
   import Dungeon from './Dungeon.svelte';
   import { floorInfo } from '../game/floors';
   import { format, formatHp } from '../game/format';
@@ -57,6 +57,10 @@
   let dungeonSprite = $state<SVGSVGElement>();
   // A run in progress is where the player left off.
   let tab = $state<'tower' | 'dungeon'>(inDungeon(game) ? 'dungeon' : 'tower');
+  // Behind the dungeon tab: the landscape of the run, or of the newest dungeon.
+  let scenery = $derived(
+    tab === 'tower' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
+  );
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function shakeEnemy(crit: boolean) {
@@ -233,9 +237,7 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
-{#if tab === 'tower'}
-  <Backdrop theme={info.index} color={info.color} />
-{/if}
+<Backdrop theme={scenery.index} color={scenery.color} />
 
 <main style:--theme={info.color} class={{ shake: view.respawn > 0, away: tab === 'dungeon' }}>
   <header>
@@ -254,7 +256,7 @@
   </header>
 
   {#if tab === 'dungeon'}
-    <section class="panel dungeon">
+    <section class="dungeon">
       <Dungeon {view} {act} floats={inDungeon(view) ? floats : []} done={removeFloat} bind:sprite={dungeonSprite} />
     </section>
   {/if}

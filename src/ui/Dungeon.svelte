@@ -15,7 +15,6 @@
   import Icon from './Icon.svelte';
   import { BUFF_ICONS, CURSE_ICONS, EVENT_ICONS } from './icons';
   import MonsterSprite from './MonsterSprite.svelte';
-  import Scene from './Scene.svelte';
   import SkillIcon from './SkillIcon.svelte';
 
   let { view, act, floats, done, sprite = $bindable() }: {
@@ -38,6 +37,8 @@
   );
   let enraged = $derived((run?.fight?.elapsed ?? 0) - DUNGEON.enrageAfter);
   let tiers = $derived(unlockedTiers(view.highestFloor).reverse());
+  // The lobby shows off the boss of the newest dungeon, or of the first one while it is still locked.
+  let preview = $derived(tiers[0] ?? nextTier(view.highestFloor));
 
   const clock = (ms: number) => {
     const seconds = Math.ceil(ms / 1000);
@@ -52,6 +53,8 @@
 </script>
 
 {#if !run}
+  <div class="lobby">
+  <div class="panel">
   <div class="head">
     <h2><Icon name="gate" /> Dungeons</h2>
     <span class="souls"><Icon name="soul" /> {view.dungeon.souls} Boss Souls</span>
@@ -79,21 +82,28 @@
       </div>
     {/each}
   </div>
-{:else}
-  <div class="head">
-    <h2><Icon name="gate" /> Floor {run.tier} dungeon · {info?.theme}</h2>
-    {#if run.phase !== 'over'}<button onclick={giveUp}>Give up</button>{/if}
   </div>
+  <div class="stage">
+    <div class={['monster', { sealed: !tiers.length }]}>
+      <svg viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class="big" aria-hidden="true">
+        <MonsterSprite theme={floorInfo(preview).index} index={0} rank="boss" />
+      </svg>
+    </div>
+    <h2>Ancient {floorInfo(preview).boss}</h2>
+    <small>{tiers.length ? `Waits at the end of the floor ${preview} dungeon.` : `Sealed until you reach floor ${preview}.`}</small>
+  </div>
+  </div>
+{:else}
   <div class="run">
-    <div class="stagebox">
+    <div class="stage">
+      <h2><Icon name="gate" /> Floor {run.tier} dungeon · {info?.theme}</h2>
       {#if run.phase === 'map'}
         {#if run.notice}<p class="notice">{run.notice}</p>{/if}
         <DungeonMap {run} pick={(id) => act((s) => enterRoom(s, id))} />
       {:else if run.phase === 'fight' && run.fight}
         <h3>{enemyName}</h3>
         <div class="monster">
-          <Scene theme={info!.index} />
-          <svg bind:this={sprite} viewBox="0 0 120 100" class={{ big: room?.kind !== 'monster' }} aria-hidden="true">
+          <svg bind:this={sprite} viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class={{ big: room?.kind !== 'monster' }} aria-hidden="true">
             <MonsterSprite theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'boss' : room?.kind === 'elite' ? 'elite' : 'monster'} />
           </svg>
           <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} {done} />
@@ -187,7 +197,8 @@
       {/if}
     </div>
 
-    <aside>
+    <div class="panel hero">
+      <h3>Climber</h3>
       {#if stats}
         <div class="hp">
           <Bar value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(run.hp)} / {formatHp(stats.maxHp)}" />
@@ -205,6 +216,9 @@
         {/each}
       {/if}
       <p class="glint"><Icon name="glint" /> {run.glint} Glint</p>
+      {#if run.phase !== 'over'}<button class="giveup" onclick={giveUp}>Give up</button>{/if}
+    </div>
+    <div class="panel buffs">
       <h3>Buffs</h3>
       {#each run.buffs as owned}
         <div class={['buff', { legendary: buffDef(owned.id)!.legendary }]}>
@@ -220,7 +234,7 @@
           <span><b>{curseDef(id)!.name}</b><small>{curseDef(id)!.text}</small></span>
         </div>
       {/each}
-    </aside>
+    </div>
   </div>
 {/if}
 
@@ -242,9 +256,36 @@
   .card .bad { color: #ff8080; }
   .buff.curse { border-color: #a8435a; }
   .buff.curse b { color: #ff8080; }
+  .panel {
+    background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 1rem;
+    display: flex; flex-direction: column; gap: 0.6rem;
+  }
+  /* The same columns as the tower: menus on the left, the scenery and its enemy on the right. */
+  .lobby, .run { display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
+  .lobby > .panel { grid-column: 1 / 3; }
+  .hero { grid-column: 1; grid-row: 1; }
+  .buffs { grid-column: 2; grid-row: 1; }
+  .stage {
+    grid-column: 3; grid-row: 1; position: sticky; top: 0.5rem; min-height: clamp(34rem, calc(100vh - 8rem), 52rem);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; text-align: center;
+  }
+  .stage > :global(*) { max-width: 100%; }
+  .stage h2, .stage h3, .stage p, .stage small { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+  .stage h2 { font-size: 1.6rem; }
+  .stage h3 { font-size: 1.3rem; }
+  .stage > :global(.bar) { width: min(100%, 34rem); }
+  @media (min-width: 1700px) {
+    .lobby, .run { grid-template-columns: minmax(18rem, 21rem) minmax(20rem, 25rem) minmax(24rem, 1fr); }
+  }
+  /* Too narrow for side by side: the stage goes on top. */
+  @media (max-width: 1150px) {
+    .lobby, .run { grid-template-columns: 1fr 1fr; }
+    .stage { grid-column: 1 / -1; grid-row: 1; position: static; min-height: 34rem; }
+    .lobby > .panel { grid-column: 1 / -1; grid-row: 2; }
+    .hero, .buffs { grid-row: 2; }
+  }
   .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
   h2, h3, p { margin: 0; }
-  h2 { font-size: 1.2rem; }
   h3 { font-size: 1rem; text-align: center; }
   small { color: var(--muted); }
   .souls { color: #c79bff; font-weight: 600; }
@@ -252,11 +293,15 @@
   .entry { display: flex; flex-direction: column; gap: 0.4rem; border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; }
   .entry button { margin-top: auto; }
   .locked { opacity: 0.55; border-style: dashed; }
-  .run { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; align-items: start; }
-  .stagebox { display: flex; flex-direction: column; gap: 0.8rem; min-height: 36rem; text-align: center; justify-content: center; }
-  .monster { position: relative; height: 16rem; width: min(100%, 22rem); align-self: center; border-radius: 8px; overflow: hidden; }
-  .monster > :global(svg:not([viewBox="0 0 200 160"])) { position: relative; width: 100%; height: 100%; }
+  .monster { position: relative; flex: 0 1 30rem; height: 30rem; width: 100%; }
+  .monster svg { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
+  .monster svg { filter: drop-shadow(0 8px 12px #0008); }
   .monster svg.big { filter: drop-shadow(0 0 12px var(--gold)); }
+  .monster.sealed { opacity: 0.35; }
+  /* Numbers to match the size of the enemy. */
+  .monster :global(.layer span) { font-size: 2rem; }
+  .monster :global(.layer span.crit) { font-size: 3.2rem; }
+  .monster :global(.layer span.miss) { font-size: 1.5rem; }
   .rage { color: #ff6b6b; font-weight: 600; }
   .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
   .card { display: flex; flex-direction: column; gap: 0.4rem; width: 12rem; min-height: 6rem; justify-content: center; align-items: center; align-self: center; }
@@ -264,7 +309,7 @@
   .card .up { color: #6ee7a0; }
   .legendary { border-color: var(--gold); }
   .legendary b { color: var(--gold); }
-  aside { display: flex; flex-direction: column; gap: 0.5rem; border-left: 1px solid var(--line); padding-left: 1rem; }
+  .giveup { margin-top: auto; }
   .hp { position: relative; }
   .art { display: flex; align-items: center; gap: 0.4rem; height: 40px; padding: 0 0.4rem; text-align: left; border-color: var(--gold); }
   .art b { flex: 1; font-size: 0.85rem; }
@@ -276,5 +321,4 @@
   .won { color: #6ee7a0; font-size: 1.6rem; }
   .lost { color: #ff6b6b; font-size: 1.6rem; }
   .gain { color: var(--gold); font-size: 1.2rem; }
-  .stagebox > button { align-self: center; }
 </style>
