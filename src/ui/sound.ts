@@ -127,6 +127,13 @@ const SOUNDS = {
     noise('highpass', 6500, 1.4, 0.15, 0.7);
   },
   boss: () => notes([523, 659, 784, 1047], 0.1, 'square', 0.2),
+  // The shockwave of a summit boss: a heavy blow, then its rush rolling outwards.
+  wave: () => {
+    tone('sine', 120, 32, 0.6, 0.9);
+    tone('sawtooth', 190, 45, 0.3, 0.3);
+    noise('lowpass', 320, 0.45, 0.9);
+    noise('bandpass', 900, 0.6, 0.35, 0.08);
+  },
   // A summit boss arrives: the gate grinds open, a horn swells and a bell tolls over thunder.
   summit: () => {
     noise('lowpass', 180, 2.6, 1);

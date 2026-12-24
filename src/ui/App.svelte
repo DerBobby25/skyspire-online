@@ -131,6 +131,7 @@
     const attacked = game.hits.some((hit) => hit.target === 'hero' && (hit.kind === 'damage' || hit.kind === 'miss'));
     if (!attacked || tab !== 'tower' || !game.fight.isBoss || !isSummit(game.floor) || !sprite) return;
     const box = sprite.getBoundingClientRect();
+    play('wave');
     waves = [...waves, { key: nextKey++, x: box.left + box.width / 2, y: box.top + box.height * 0.55 }].slice(-4);
   }
 
