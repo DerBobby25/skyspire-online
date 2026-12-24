@@ -26,7 +26,24 @@
   {/each}
 {/if}
 
-  <g class={['body', floating ? 'hover' : shape === 'blob' && rank !== 'boss' ? 'wobble' : 'breathe']} fill="var(--theme)" stroke="#0b1020" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+  {#if rank === 'boss'}
+    <g aria-hidden="true">
+      <ellipse class="halo" cx="60" cy="52" rx="54" ry="46" />
+      <g class="rays">
+        {#each Array.from({ length: 12 }, (_, i) => i * 30) as angle}
+          <path d="M60 52 L55 -12 L65 -12 Z" transform="rotate({angle} 60 52)" />
+        {/each}
+      </g>
+      <path class="blaze" d="M14 92 C0 66 14 56 12 36 C22 46 20 56 26 60 C18 36 34 28 32 8 C44 22 40 36 46 40 C44 20 56 14 60 -4 C66 14 78 22 74 40 C82 36 76 22 90 8 C86 28 102 38 94 60 C102 56 98 46 108 36 C106 56 120 66 106 92 Z" />
+      <path class="blaze inner" d="M26 92 C14 72 28 62 26 48 C36 58 34 66 40 68 C34 48 50 40 50 22 C62 36 56 46 62 50 C62 38 72 32 72 24 C78 42 88 52 82 68 C88 66 88 58 94 48 C94 66 106 74 94 92 Z" />
+      <ellipse class="shock" cx="60" cy="90" rx="40" ry="8" />
+      <ellipse class="shock late" cx="60" cy="90" rx="40" ry="8" />
+      <ellipse class="circle" cx="60" cy="91" rx="52" ry="10" />
+      <ellipse class="circle inner" cx="60" cy="91" rx="42" ry="7" />
+    </g>
+  {/if}
+
+  <g class={['body', { mighty: rank === 'boss' }, floating ? 'hover' : shape === 'blob' && rank !== 'boss' ? 'wobble' : 'breathe']} fill="var(--theme)" stroke="#0b1020" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
     {#if rank === 'boss'}
       <!-- Cloak -->
       <path class="dark flap-slow" d="M36 44 C14 52 8 76 4 92 L18 84 L24 92 L32 82 L40 90 Z" />
@@ -242,6 +259,19 @@
     {/if}
   </g>
 
+{#if rank === 'boss'}
+  <g aria-hidden="true">
+    <path class="bolt" d="M8 20 L18 36 L11 38 L22 58" />
+    <path class="bolt late" d="M114 14 L102 32 L110 34 L98 56" />
+    {#each [0, 1, 2, 3] as i}
+      <path class="shard" style:animation-delay="{-i * 1.5}s" d="M0 -5 L3 0 L0 5 L-3 0 Z" />
+    {/each}
+    {#each [[10, 88, 0], [24, 94, 0.9], [38, 90, 1.7], [80, 94, 0.4], [96, 90, 1.3], [112, 86, 2.1], [4, 70, 1.1], [116, 66, 0.2]] as [x, y, delay]}
+      <circle class="spark" style:animation-delay="{delay}s" cx={x} cy={y} r="1.7" />
+    {/each}
+  </g>
+{/if}
+
 <style>
   .dark { fill: color-mix(in srgb, var(--theme) 55%, #0b1020); }
   .light { fill: color-mix(in srgb, var(--theme) 68%, #fff); }
@@ -265,6 +295,21 @@
   .core-glow { fill: #fff; fill-opacity: 0.25; stroke: none; animation: throb 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
   .aura { fill: none; stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 10 6; animation: march 1.6s linear infinite; }
   .ember { fill: var(--gold); opacity: 0; animation: ember 2s ease-out infinite; }
+
+  /* A boss's presence. */
+  .mighty { filter: drop-shadow(0 0 3px var(--theme)) drop-shadow(0 0 7px var(--theme)); }
+  .halo { fill: var(--theme); opacity: 0.35; filter: blur(9px); animation: menace 1.4s ease-in-out infinite alternate; transform-origin: 60px 52px; }
+  .rays { fill: var(--theme); opacity: 0.16; transform-origin: 60px 52px; animation: spin 18s linear infinite; }
+  .blaze { fill: var(--theme); opacity: 0.3; transform-origin: 60px 92px; animation: flame 0.55s ease-in-out infinite alternate; }
+  .blaze.inner { fill: color-mix(in srgb, var(--theme) 45%, #fff); opacity: 0.28; animation-delay: -0.35s; }
+  .shock { fill: none; stroke: var(--theme); stroke-width: 2; transform-origin: 60px 90px; animation: shock 2s ease-out infinite; }
+  .shock.late { animation-delay: -1s; }
+  .circle { fill: none; stroke: var(--gold); stroke-width: 1.4; stroke-dasharray: 14 5 3 5; animation: march 1.8s linear infinite; }
+  .circle.inner { stroke: #fff; stroke-width: 0.8; stroke-dasharray: 3 7; animation-direction: reverse; }
+  .bolt { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--theme)); opacity: 0; animation: zap 2.3s linear infinite; }
+  .bolt.late { animation-delay: -1.2s; }
+  .shard { fill: color-mix(in srgb, var(--theme) 50%, #fff); stroke: #0b1020; stroke-width: 0.8; offset-path: path('M2 48 C2 74 118 74 118 48 C118 22 2 22 2 48'); animation: orbit 6s linear infinite; }
+  .spark { fill: color-mix(in srgb, var(--gold) 70%, var(--theme)); opacity: 0; animation: ember 2.4s ease-out infinite; }
 
   /* Idle movement. Origins are in the drawing's own coordinates. */
   .body { transform-origin: 60px 90px; }
@@ -303,6 +348,10 @@
   .arm.other { animation-delay: -1.2s; }
   .guard { transform-origin: 93px 66px; animation: swing 2.2s ease-in-out infinite alternate; }
 
+  @keyframes menace { to { opacity: 0.6; transform: scale(1.1); } }
+  @keyframes shock { from { opacity: 0.9; transform: scale(0.4); } to { opacity: 0; transform: scale(1.7); } }
+  @keyframes zap { 0%, 80%, 88%, 100% { opacity: 0; } 83%, 92% { opacity: 1; } }
+  @keyframes orbit { to { offset-distance: 100%; } }
   @keyframes breathe { 50% { transform: scale(1.025, 0.955); } }
   @keyframes wobble { 30% { transform: scale(1.07, 0.9); } 65% { transform: scale(0.94, 1.08); } }
   @keyframes hover { 50% { transform: translateY(-6px); } }
@@ -330,7 +379,7 @@
   @keyframes ember { 0% { opacity: 0; transform: translateY(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-48px); } }
 
   @media (prefers-reduced-motion: reduce) {
-    .body, .body *, .shadow, .aura, .ember { animation: none; }
-    .tongue, .glint { opacity: 0; }
+    .body, .body *, .shadow, .aura, .ember, .halo, .rays, .blaze, .circle { animation: none; }
+    .tongue, .glint, .shock, .bolt, .shard, .spark { display: none; }
   }
 </style>

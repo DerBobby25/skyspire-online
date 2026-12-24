@@ -540,4 +540,5 @@
     .gear { grid-row: 4; }
     .relics { grid-column: 1 / -1; grid-row: 5; }
   }
+  .arena svg.boss { overflow: visible; }
 </style>
