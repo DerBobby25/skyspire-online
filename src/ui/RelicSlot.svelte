@@ -57,7 +57,6 @@
       <span class="fx" aria-hidden="true">
         <span class="glow"></span>
         {#if relic.rarity === 4}<span class="rays"></span>{/if}
-        {#if relic.rarity >= 2}<span class="sheen"></span>{/if}
         {#each SPARKS.slice(0, SPARKS_PER_RARITY[relic.rarity]) as [x, y], i}
           <span class="spark" style:left="{x}%" style:top="{y}%" style:--turn={i}></span>
         {/each}
@@ -101,12 +100,6 @@
   .glow { inset: 0; box-shadow: inset 0 0 12px var(--rarity); opacity: 0.25; animation: breathe 4s var(--offset) ease-in-out infinite alternate; }
   .rarity-2 .glow { animation-duration: 3.4s; }
   .rarity-3 .glow { box-shadow: inset 0 0 16px var(--rarity); animation-duration: 2.8s; }
-  .sheen {
-    inset: -20% auto -20% 0; width: 40%; opacity: 0; transform: translateX(-160%) skewX(-18deg);
-    background: linear-gradient(90deg, #0000, color-mix(in srgb, var(--rarity) 35%, #fff), #0000);
-    animation: sweep 7s var(--offset) ease-in-out infinite;
-  }
-  .rarity-3 .sheen { animation-duration: 5s; }
   .spark {
     width: 9px; height: 9px; margin: -4px; background: color-mix(in srgb, var(--rarity) 45%, #fff); opacity: 0;
     clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
@@ -115,7 +108,6 @@
 
   /* Legendary may show off a little more. */
   .rarity-4 .glow { box-shadow: inset 0 0 20px 3px var(--rarity); opacity: 0.45; animation-duration: 1.8s; }
-  .rarity-4 .sheen { width: 55%; animation-duration: 3.2s; }
   .rarity-4 .spark { width: 11px; height: 11px; margin: -5px; background: #fff3c4; animation-duration: 2.4s; }
   .rays {
     inset: -30%; opacity: 0.4; animation: turn 9s var(--offset) linear infinite;
@@ -125,12 +117,11 @@
   .rarity-4 > :global(svg) { filter: drop-shadow(0 0 4px var(--rarity)); animation: float 2.6s var(--offset) ease-in-out infinite alternate; }
 
   @keyframes breathe { to { opacity: 0.75; } }
-  @keyframes sweep { 0%, 70% { opacity: 0.45; transform: translateX(-160%) skewX(-18deg); } 92%, 100% { opacity: 0.45; transform: translateX(360%) skewX(-18deg); } }
   @keyframes twinkle { 0%, 55%, 100% { opacity: 0; transform: scale(0.3); } 75% { opacity: 1; transform: scale(1) rotate(45deg); } }
   @keyframes turn { to { transform: rotate(360deg); } }
   @keyframes float { to { translate: 0 -12%; } }
   @media (prefers-reduced-motion: reduce) {
     .glow, .rays, .rarity-4 > :global(svg) { animation: none; }
-    .sheen, .spark { display: none; }
+    .spark { display: none; }
   }
 </style>
