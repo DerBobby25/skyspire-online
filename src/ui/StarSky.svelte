@@ -8,9 +8,9 @@
     return x - Math.floor(x);
   };
   const star = (i: number) => ({ x: random(i) * 1600, y: random(i + 1000) * 900, r: 0.5 + random(i + 2000) ** 3 * 2.2, late: -random(i + 3000) * 4 });
-  const dust = Array.from({ length: 320 }, (_, i) => star(i));
-  const twinkling = Array.from({ length: 50 }, (_, i) => star(i + 500));
-  const bright = Array.from({ length: 9 }, (_, i) => star(i + 700));
+  const dust = Array.from({ length: 950 }, (_, i) => star(i));
+  const twinkling = Array.from({ length: 130 }, (_, i) => star(i + 5000));
+  const bright = Array.from({ length: 26 }, (_, i) => star(i + 6000));
 </script>
 
 <div class={['sky', { on }]} style:--x="{origin.x}px" style:--y="{origin.y}px" aria-hidden="true">

@@ -84,6 +84,29 @@ function noise(filter: BiquadFilterType, frequency: number, length: number, volu
 const notes = (frequencies: number[], step: number, type: OscillatorType, volume: number) =>
   frequencies.forEach((f, i) => tone(type, f, f, step * 2, volume, i * step));
 
+/** Rushing air: noise through a filter that sweeps up and falls again, swelling and fading with it. */
+function whoosh(filter: BiquadFilterType, from: number, peak: number, to: number, length: number, volume: number): void {
+  const start = context!.currentTime;
+  const top = start + length * 0.4;
+  const source = context!.createBufferSource();
+  source.buffer = noiseBuffer;
+  // The buffer is shorter than the sweep.
+  source.loop = true;
+  const band = context!.createBiquadFilter();
+  band.type = filter;
+  band.Q.value = 1.4;
+  band.frequency.setValueAtTime(from, start);
+  band.frequency.exponentialRampToValueAtTime(peak, top);
+  band.frequency.exponentialRampToValueAtTime(to, start + length);
+  const gain = context!.createGain();
+  gain.gain.setValueAtTime(0.001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, top);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + length);
+  source.connect(band).connect(gain).connect(master);
+  source.start(start);
+  source.stop(start + length);
+}
+
 /** A note that holds its volume before it fades, for music rather than effects. */
 function hold(type: OscillatorType, frequency: number, length: number, volume: number, delay: number): void {
   const osc = context!.createOscillator();
@@ -143,16 +166,10 @@ const SOUNDS = {
     noise('highpass', 6500, 1.4, 0.15, 0.7);
   },
   boss: () => notes([523, 659, 784, 1047], 0.1, 'square', 0.2),
-  // The shockwave of a summit boss: a crack, an earth-shaking blow and its thunder rolling away.
+  // The shockwave of a summit boss: a great rush of air sweeping past.
   wave: () => {
-    noise('highpass', 2200, 0.09, 0.6);
-    tone('sawtooth', 520, 45, 0.28, 0.45);
-    tone('sine', 95, 22, 1, 1.3);
-    tone('square', 130, 28, 0.6, 0.5);
-    noise('lowpass', 650, 0.8, 1.2);
-    noise('bandpass', 1100, 0.75, 0.55, 0.1);
-    tone('sine', 62, 24, 0.6, 0.7, 0.22);
-    noise('lowpass', 260, 0.7, 0.8, 0.24);
+    whoosh('bandpass', 220, 2600, 180, 0.95, 2);
+    whoosh('lowpass', 120, 900, 90, 0.95, 1.3);
   },
   // A summit boss arrives: five seconds of dark fanfare in D minor.
   summit: () => {
