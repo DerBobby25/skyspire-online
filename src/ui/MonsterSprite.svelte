@@ -26,8 +26,6 @@
   {/each}
 {/if}
 
-<!-- The parent lunges this group when the monster attacks. -->
-<g class="lunge">
   <g class={['body', floating ? 'hover' : shape === 'blob' && rank !== 'boss' ? 'wobble' : 'breathe']} fill="var(--theme)" stroke="#0b1020" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
     {#if rank === 'boss'}
       <!-- Cloak -->
@@ -243,7 +241,6 @@
       <path fill="var(--gold)" d="M36 26 C20 22 18 10 22 2 C26 14 36 14 44 18 Z M84 26 C100 22 102 10 98 2 C94 14 84 14 76 18 Z" />
     {/if}
   </g>
-</g>
 
 <style>
   .dark { fill: color-mix(in srgb, var(--theme) 55%, #0b1020); }
