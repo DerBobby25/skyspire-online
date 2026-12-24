@@ -205,11 +205,11 @@
     </div>
 
     <div class="panel hero">
-      <h3>{view.name || 'Climber'}</h3>
       <div class="figure">
         <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} relics={view.equipped} /></div>
         <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} {done} />
       </div>
+      <h3>{view.name || 'Climber'}</h3>
       {#if stats}
         <div class="hp">
           <Bar value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(run.hp)} / {formatHp(stats.maxHp)}" />

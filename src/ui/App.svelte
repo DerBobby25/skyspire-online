@@ -297,6 +297,15 @@
     {#key levelFlash}
       {#if levelFlash}<div class="levelup" aria-hidden="true"></div>{/if}
     {/key}
+    <div class="figure">
+      <!-- What happens to the hero shows on the hero: damage and healing numbers, and the jolt. -->
+      <div class="portrait-box">
+        <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} relics={view.equipped} /></div>
+        <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
+      </div>
+      <HeroStats {view} {stats} />
+    </div>
+
     <h2><Icon name="hero" /> {view.name || 'Climber'} · Lv {format(view.level)}</h2>
     <div class="stage">
       <Bar value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(view.heroHp)} / {formatHp(stats.maxHp)}" />
@@ -307,15 +316,6 @@
         {#if levelFlash}<div class="levelup bright" aria-hidden="true"></div>{/if}
       {/key}
     </div>
-    <div class="figure">
-      <!-- What happens to the hero shows on the hero: damage and healing numbers, and the jolt. -->
-      <div class="portrait-box">
-        <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} relics={view.equipped} /></div>
-        <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
-      </div>
-      <HeroStats {view} {stats} />
-    </div>
-
     <div class="arts" role="group" aria-label="Sword arts">
       {#each artIds.filter((id) => hasArt(view, id)) as id (id)}
         {const left = $derived(view.arts[id].cooldown)}
