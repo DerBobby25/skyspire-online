@@ -285,7 +285,7 @@
   .hero { grid-column: 1; grid-row: 1; }
   .figure { position: relative; height: 17rem; flex-shrink: 0; }
   .jolt { height: 100%; }
-  .figure :global(.layer span.hero) { bottom: 42%; font-size: 1.4rem; }
+  .figure :global(.layer span.hero) { bottom: 42%; font-size: 2.2rem; }
   .buffs { grid-column: 2; grid-row: 1; }
   .stage {
     grid-column: 3; grid-row: 1; position: sticky; top: 0.5rem; min-height: var(--stage);
@@ -323,9 +323,9 @@
   .monster svg.big { filter: drop-shadow(0 0 12px var(--gold)); }
   .monster.sealed { opacity: 0.35; }
   /* Numbers to match the size of the enemy. */
-  .monster :global(.layer span) { font-size: 2rem; }
-  .monster :global(.layer span.crit) { font-size: 3.2rem; }
-  .monster :global(.layer span.miss) { font-size: 1.5rem; }
+  .monster :global(.layer span) { font-size: 2.6rem; }
+  .monster :global(.layer span.crit) { font-size: 4rem; }
+  .monster :global(.layer span.miss) { font-size: 1.8rem; }
   .rage { color: #ff6b6b; font-weight: 600; }
   .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
   .card { display: flex; flex-direction: column; gap: 0.4rem; width: 12rem; min-height: 6rem; justify-content: center; align-items: center; align-self: center; }
