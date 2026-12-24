@@ -341,9 +341,6 @@
     {#if inDungeon(view)}
       <p class="paused">The tower is paused while your dungeon run goes on.</p>
     {/if}
-    {#if view.respawn > 0}
-      <DeathOverlay left={view.respawn} total={BALANCE.respawnTime} />
-    {/if}
     <div class="row">
       <button disabled={view.floor <= 1} onclick={() => act((s) => goToFloor(s, s.floor - 1))} aria-label="Floor down">▼</button>
       <div class="title">
@@ -413,6 +410,10 @@
   {/if}
 
 </main>
+
+{#if view.respawn > 0 && tab === 'tower'}
+  <DeathOverlay left={view.respawn} total={BALANCE.respawnTime} />
+{/if}
 
 <style>
   main { max-width: 2560px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }

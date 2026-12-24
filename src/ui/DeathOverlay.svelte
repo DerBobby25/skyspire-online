@@ -1,32 +1,46 @@
+<!--
+  Darkens the whole page while the hero is down. Clicks pass through, so the menus stay usable
+  during the wait.
+-->
 <script lang="ts">
   let { left, total }: { left: number; total: number } = $props();
 </script>
 
+<div class="veil" aria-hidden="true"></div>
 <div class="flash" aria-hidden="true"></div>
-<div class="overlay" role="status">
+<div class="banner" role="status">
   <strong>DEFEATED</strong>
   <span>Respawning in {Math.ceil(left)}s</span>
   <div class="track"><div style:width="{(1 - left / total) * 100}%"></div></div>
 </div>
 
 <style>
-  .flash {
-    position: fixed; inset: 0; pointer-events: none; z-index: 10;
-    box-shadow: inset 0 0 180px 60px #d1203a; animation: flash 1.2s ease-out forwards;
+  .veil, .flash, .banner { position: fixed; pointer-events: none; }
+  .veil {
+    inset: 0; z-index: 30; animation: appear 0.6s ease-out;
+    background: radial-gradient(ellipse at center, #19050a80 30%, #19050ae0 100%);
+    box-shadow: inset 0 0 160px 40px #7a0f22;
   }
-  .overlay {
-    position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column;
-    justify-content: center; align-items: center; gap: 0.8rem; border-radius: inherit;
-    background: #19050ae0; animation: appear 0.6s ease-out;
+  .flash { inset: 0; z-index: 31; box-shadow: inset 0 0 220px 90px #ff2440; animation: flash 1.2s ease-out forwards; }
+  .banner {
+    left: 0; right: 0; top: 50%; translate: 0 -50%; z-index: 32; display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
+    padding: 1.6rem 0 1.8rem; color: #f3d9de; font-size: 1.1rem; text-shadow: 0 2px 4px #000;
+    background: linear-gradient(90deg, transparent, #14030af2 25%, #14030af2 75%, transparent);
+    animation: unroll 0.45s ease-out;
   }
-  strong { font-size: 2.4rem; letter-spacing: 0.3em; color: #ff4d63; text-shadow: 0 0 18px #d1203a; animation: slam 0.6s ease-out; }
-  .track { width: 60%; height: 6px; background: #000; border-radius: 3px; overflow: hidden; }
+  /* Thin red rules above and below, fading out to the sides. */
+  .banner::before, .banner::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent 8%, #d1203a 35%, #ff4d63, #d1203a 65%, transparent 92%); }
+  .banner::before { top: 0; }
+  .banner::after { bottom: 0; }
+  strong { font-size: clamp(3rem, 7vw, 6rem); line-height: 1; letter-spacing: 0.35em; margin-right: -0.35em; color: #ff4d63; text-shadow: 0 0 30px #d1203a, 0 4px 0 #3a0410; animation: slam 0.6s ease-out; }
+  .track { width: min(24rem, 60%); height: 8px; background: #000; border: 1px solid #5a1220; border-radius: 4px; overflow: hidden; }
   .track div { height: 100%; background: #ff4d63; transition: width 0.1s linear; }
   @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
   @keyframes appear { from { opacity: 0; } }
+  @keyframes unroll { from { opacity: 0; transform: scaleY(0); } }
   @keyframes slam { from { transform: scale(2.5); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
     .flash { display: none; }
-    strong { animation: none; }
+    .banner, strong { animation: none; }
   }
 </style>
