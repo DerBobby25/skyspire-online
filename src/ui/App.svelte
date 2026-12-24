@@ -292,7 +292,7 @@
     <div class="tools">
       <CurrencyPlate kind="coins" amount={format(view.coins)} />
       <CurrencyPlate kind="souls" amount={String(view.dungeon.souls)} />
-      <button aria-pressed={showLog} class={{ on: showLog }} onclick={() => (showLog = !showLog)}>Log</button>
+      <button aria-label="System log" title="System log" aria-pressed={showLog} class={["icon-button", { on: showLog }]} onclick={() => (showLog = !showLog)}><Icon name="page" size="1.45em" /></button>
       <SoundSettings />
       <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
       <Intro waiting={!view.name} />
@@ -468,6 +468,7 @@
   small { color: var(--muted); }
   p { margin: 0; }
   .tools { display: flex; align-items: center; gap: 1rem; }
+  .icon-button { display: flex; align-items: center; justify-content: center; width: 39px; height: 34px; padding: 0; }
   .on { border-color: var(--accent); }
   nav { display: flex; gap: 0.3rem; }
   nav .on { background: var(--accent); color: var(--bg); font-weight: 600; }

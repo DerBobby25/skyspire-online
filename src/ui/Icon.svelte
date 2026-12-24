@@ -34,6 +34,8 @@
     hood: 'M12 3c-6 2-8 8-7 18h14c1-10-1-16-7-18z M12 8c-3 1-4 4-3 7h6c1-3 0-6-3-7z',
     hammer: 'M4 6l5-4 6 6-4 5z M12 10l9 9-2 2-9-9',
     chest: 'M3 10c0-4 3-6 9-6s9 2 9 6v10H3z M3 11h18 M10 11v4h4v-4',
+    // A sheet with a turned corner and lines of writing.
+    page: 'M6 2h9l5 5v15H6z M15 2v5h5 M9 12h8 M9 15.500h8 M9 19h5',
     bag: 'M4 8h16l-1 13H5z M8 8V6a4 4 0 0 1 8 0v2',
   };
   export type IconName = keyof typeof PATHS;
