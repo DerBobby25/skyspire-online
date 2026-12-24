@@ -33,7 +33,8 @@ export const BALANCE = {
   bossTimeLimit: 30,
   bossRetryDelay: 30,
   enemyHpBase: 34,
-  enemyHpGrowth: 1.175,
+  enemyHpGrowth: 1.19,
+  enemyDamageGrowth: 1.145,
   killXpGrowth: 1.04,
   /** Boss HP relative to a normal enemy, rising over the first floors. */
   bossHpFactorStart: 8,
@@ -70,7 +71,7 @@ export const missChance = (evasion: number, accuracy: number): number =>
 export const afterBlock = (damage: Decimal, block: Decimal): Decimal =>
   Decimal.max(damage.times(damage).div(damage.plus(block)), Decimal.min(damage, BALANCE.minDamage));
 
-export const enemyDamage = (floor: number): Decimal => Decimal.pow(1.13, floor - 1).times(3);
+export const enemyDamage = (floor: number): Decimal => Decimal.pow(BALANCE.enemyDamageGrowth, floor - 1).times(3);
 export const killCoins = (floor: number): Decimal => Decimal.pow(1.15, floor - 1).times(2);
 export const killXp = (floor: number): Decimal => Decimal.pow(BALANCE.killXpGrowth, floor - 1).times(4);
 

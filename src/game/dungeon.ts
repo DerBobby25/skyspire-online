@@ -17,10 +17,10 @@ export const DUNGEON = {
   firstClearSeconds: 30 * 60,
   repeatSeconds: 10 * 60,
   /** After this many seconds an enemy hits harder and harder. */
-  enrageAfter: 90,
+  enrageAfter: 60,
   enragePerSecond: 0.1,
   /** Enemy strength relative to a tower monster of the dungeon's floor. */
-  hp: { monster: 23, elite: 46, boss: 105 },
+  hp: { monster: 15.4, elite: 31, boss: 70 },
   damage: { monster: 1.65, elite: 2.64, boss: 3.6 },
 };
 
