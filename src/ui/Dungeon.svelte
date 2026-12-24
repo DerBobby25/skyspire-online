@@ -115,7 +115,7 @@
           </svg>
           <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} {done} />
         </div>
-        <Bar value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} HP" />
+        <Bar trail value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} HP" />
         <small class={{ rage: enraged > 0 }}>
           {enraged > 0 ? `Enraged! Damage ×${format(Math.pow(1 + DUNGEON.enragePerSecond, enraged))}` : `Enrages in ${Math.ceil(-enraged)}s`}
         </small>

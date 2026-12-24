@@ -362,7 +362,7 @@
     </div>
 
     <h3>{enemyName}</h3>
-    <Bar value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(view.fight.enemyHp)} HP" />
+    <Bar trail value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(view.fight.enemyHp)} HP" />
     {#if view.fight.isBoss}
       <Bar value={view.fight.timeLeft / BALANCE.bossTimeLimit} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
     {/if}
