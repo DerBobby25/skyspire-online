@@ -107,7 +107,7 @@
   .map {
     --ink: #3f2b16;
     position: relative; display: flex; flex-direction: column; gap: 0.3rem; padding: 1.1rem 1.4rem 0.9rem;
-    width: min(100%, 44rem); height: max(38rem, calc(100vh - 5.5rem)); flex-shrink: 0;
+    width: min(100%, 44rem); height: max(38rem, calc(100vh - 6.1rem)); flex-shrink: 0;
     color: var(--ink); font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
     filter: drop-shadow(0 12px 22px #000b);
   }

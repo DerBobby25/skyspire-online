@@ -452,9 +452,9 @@
 {/if}
 
 <style>
-  main { max-width: 2560px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
+  main { max-width: 2560px; margin: 0 auto; padding: 1rem 1rem 0.25rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
   /* Equal side columns keep the tabs in the middle, however wide the title and the tools are. */
-  header { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; }
+  header { grid-column: 1 / -1; margin-bottom: 0.6rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; }
   header > h1 { justify-self: start; }
   header > .tools { justify-self: end; }
   h1 { position: relative; top: -0.3rem; isolation: isolate; margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; text-shadow: 0 2px 4px #000; }
