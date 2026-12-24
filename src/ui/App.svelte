@@ -25,6 +25,7 @@
   import Icon from './Icon.svelte';
   import MonsterSprite from './MonsterSprite.svelte';
   import RelicDrop from './RelicDrop.svelte';
+  import CoinPurse from './CoinPurse.svelte';
   import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
   import DeathOverlay from './DeathOverlay.svelte';
@@ -282,7 +283,7 @@
       <button class={{ on: tab === 'dungeon' }} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
     </nav>
     <div class="tools">
-      <div class="coins">◈ {format(view.coins)} coins</div>
+      <CoinPurse coins={view.coins} />
       <button aria-pressed={showLog} class={{ on: showLog }} onclick={() => (showLog = !showLog)}>Log</button>
       <SoundSettings />
       <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
@@ -461,7 +462,6 @@
   main.away > :not(header, .dungeon) { display: none; }
   /* No empty rows below the dungeon: their gaps would make the page scroll. */
   main.away { grid-template-rows: auto auto; }
-  .coins { color: var(--gold); font-size: 1.3rem; }
   .panel { background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
   .stage { position: relative; }
   .profile { position: relative; }
