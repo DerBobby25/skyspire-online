@@ -91,7 +91,11 @@
   .bar { position: relative; height: 1.4rem; background: #0a0f1f; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   /* Health. */
   .big { height: 1.9rem; border-radius: 9px; }
-  .big span { font-size: 0.95rem; line-height: 1.8rem; }
+  .big span {
+    font-size: 1.15rem; line-height: 1.8rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums;
+    /* Dark outline behind the letters plus a shadow: readable on red, green, orange and white. */
+    -webkit-text-stroke: 3px #0a0612; paint-order: stroke fill; text-shadow: 0 2px 3px #000, 0 0 6px #000a;
+  }
   .fill, .trail { position: absolute; inset: 0 auto 0 0; }
   .orange { background: linear-gradient(90deg, #f2780c calc(100% - 14px), #ffb02e calc(100% - 4px), #fff1c2); }
   .green { background: linear-gradient(90deg, #7ee8a2 calc(100% - 14px), #b4f7c8 calc(100% - 4px), #f0fff4); }
