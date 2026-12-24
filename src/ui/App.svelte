@@ -277,7 +277,14 @@
 
 <main style:--theme={info.color} class={{ shake: view.respawn > 0, away: tab === 'dungeon' }}>
   <header>
-    <h1><Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span></h1>
+    <h1>
+      <!-- A banner hanging from the top left corner of the page, swooping up past the title. -->
+      <svg class="banner" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true">
+        <path class="cloth" d="M0 0H400C382 12 376 52 326 56C236 66 112 52 0 62Z" />
+        <path class="rim" d="M400 0C382 12 376 52 326 56C236 66 112 52 0 62" />
+      </svg>
+      <Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span>
+    </h1>
     <nav>
       <button class={{ on: tab === 'tower' }} aria-pressed={tab === 'tower'} onclick={() => (tab = 'tower')}><Icon name="tower" /> Tower</button>
       <button class={{ on: tab === 'dungeon' }} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
@@ -447,7 +454,11 @@
 <style>
   main { max-width: 2560px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
   header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-  h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; }
+  h1 { position: relative; isolation: isolate; margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; text-shadow: 0 2px 4px #000; }
+  /* Reaches out to the page edges, past main's padding. */
+  .banner { position: absolute; z-index: -1; left: -1rem; top: calc(50% - 2.1rem); width: calc(100% + 5rem); height: 4rem; overflow: visible; filter: drop-shadow(0 3px 6px #000a); }
+  .banner .cloth { fill: #0d1428f2; }
+  .banner .rim { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
   h1 span { color: var(--accent); }
   h2 { margin: 0; font-size: 1.1rem; }
   h3 { margin: 0.5rem 0 0; font-size: 0.95rem; }
