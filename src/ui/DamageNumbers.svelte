@@ -30,7 +30,8 @@
   /* A critical hit runs a colour gradient through the number. It lies on top of the outlined copy,
      because text filled with a background cannot carry an outline of its own. */
   .enemy.crit b {
-    position: absolute; inset: 0; font-weight: inherit; -webkit-text-stroke: 0; text-shadow: none;
+    /* Wider than the number: italic glyphs lean past it, and the gradient only paints inside the box. */
+    position: absolute; inset: 0 -0.35em; padding: 0 0.35em; font-weight: inherit; -webkit-text-stroke: 0; text-shadow: none;
     background: linear-gradient(100deg, #fff3a0, #ffd21f, #ff7a1a, #ff2d6f, #ff7a1a, #ffd21f, #fff3a0) 0 0 / 200% 100%;
     background-clip: text; color: transparent; animation: shimmer 0.6s linear infinite;
   }
