@@ -18,7 +18,7 @@ export type RelicStat =
 /** Value of one effect at power 1: `scale * level ^ exponent`. */
 export const RELIC_STATS: Record<RelicStat, { label: string; percent: boolean; scale: number; exponent: number }> = {
   attack: { label: 'attack', percent: true, scale: 0.32, exponent: 1.1 },
-  hp: { label: 'max HP', percent: true, scale: 0.32, exponent: 1.1 },
+  hp: { label: 'max HP', percent: true, scale: 0.4, exponent: 1.1 },
   block: { label: 'block', percent: true, scale: 0.32, exponent: 1.1 },
   coins: { label: 'coins', percent: true, scale: 0.24, exponent: 1.1 },
   xp: { label: 'XP', percent: true, scale: 0.16, exponent: 1 },

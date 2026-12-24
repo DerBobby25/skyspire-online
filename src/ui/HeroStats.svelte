@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { healPerSecond } from '../game/balance';
   import { afterBlock, enemyAccuracy, enemyEvasion, missChance } from '../game/balance';
   import { enemyAttack } from '../game/engine';
   import { format, formatRate, formatStat } from '../game/format';
@@ -29,7 +30,7 @@
       text: `Reduces the damage you take. Currently ${percent(blocked)} of this enemy's hits.`,
     },
     {
-      icon: 'regen', value: `${formatRate(stats.maxHp.times(stats.regen))}/s`, name: 'HP regeneration',
+      icon: 'regen', value: `${formatRate(healPerSecond(stats.maxHp, stats.regen))}/s`, name: 'HP regeneration',
       text: 'Health you recover every second.',
     },
     {

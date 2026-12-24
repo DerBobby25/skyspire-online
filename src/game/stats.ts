@@ -1,6 +1,6 @@
 import Decimal from 'break_infinity.js';
 import { BALANCE } from './balance';
-import { powerMultiplier, shieldBlock } from './gear';
+import { hpMultiplier, powerMultiplier, shieldBlock } from './gear';
 import { bonusRanks, relicTotals } from './relics';
 import type { GameState } from './state';
 
@@ -15,9 +15,9 @@ export function computeStats(s: GameState) {
       .times(1 + 0.05 * rank('edge'))
       .times(1 + 0.02 * rank('endlessEdge'))
       .times(percent(relic.attack)),
-    maxHp: powerMultiplier(s.gear.coat)
+    maxHp: hpMultiplier(s.gear.coat)
       .times(60 + 12 * (s.level - 1))
-      .times(1 + 0.06 * rank('vigor'))
+      .times(1 + 0.07 * rank('vigor'))
       .times(1 + 0.02 * rank('endlessGuard'))
       .times(percent(relic.hp)),
     attackInterval: BALANCE.heroAttackInterval / speed / (s.haste > 0 ? 2 : 1),
@@ -28,7 +28,7 @@ export function computeStats(s: GameState) {
     evasion: 0.4 * s.gear.cloak + 0.5 * rank('footwork') + relic.evasion,
     accuracy: 0.5 * s.gear.gloves + rank('aim') + relic.accuracy,
     damageTaken: 1 - 0.02 * rank('parry'),
-    regen: BALANCE.regenPerSecond + 0.002 * rank('recovery'),
+    regen: BALANCE.regenPerSecond + 0.0015 * rank('recovery'),
     coinMultiplier: new Decimal(1 + 0.04 * s.gear.charm)
       .times(1 + 0.05 * rank('scavenger'))
       .times(1 + 0.03 * rank('endlessGreed'))

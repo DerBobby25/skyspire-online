@@ -127,11 +127,11 @@ describe('dungeons', () => {
     run.phase = 'reward';
     run.choices = ['heart'];
     chooseBuff(s, 'heart');
-    expect(runStats(run).maxHp.toNumber()).toBeCloseTo(78);
-    expect(run.hp.toNumber()).toBeCloseTo(48);
+    expect(runStats(run).maxHp.toNumber()).toBeCloseTo(84);
+    expect(run.hp.toNumber()).toBeCloseTo(54);
     run.phase = 'campfire';
     upgradeBuff(s, 0);
-    expect(runStats(run).maxHp.toNumber()).toBeCloseTo(87);
+    expect(runStats(run).maxHp.toNumber()).toBeCloseTo(96);
   });
 
   it('sells buffs for Glint once', () => {

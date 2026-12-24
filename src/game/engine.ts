@@ -1,8 +1,7 @@
 import Decimal from 'break_infinity.js';
 import {
   BALANCE, afterBlock, bossMaxHp, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion,
-  killCoins, killXp, missChance, xpToNext,
-} from './balance';
+  killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
 import { inDungeon } from './dungeon';
 import { floorInfo } from './floors';
 import {
@@ -248,7 +247,7 @@ export function tick(s: GameState, dt: number): void {
     if (s.respawn === 0) s.heroHp = maxHp;
     return;
   }
-  s.heroHp = Decimal.min(maxHp, s.heroHp.plus(maxHp.times(regen * dt)));
+  s.heroHp = Decimal.min(maxHp, s.heroHp.plus(healPerSecond(maxHp, regen).times(dt)));
 
   if (s.wait > 0) {
     s.wait -= dt;

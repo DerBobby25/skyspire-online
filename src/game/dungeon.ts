@@ -1,8 +1,7 @@
 /** Dungeon runs: a map of rooms, idle fights with carried-over HP, and buffs for this run only. */
 import Decimal from 'break_infinity.js';
 import {
-  BALANCE, afterBlock, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, killCoins, killXp, missChance, xpToNext
-} from './balance';
+  BALANCE, afterBlock, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
 import { offerBuffs, power, buffDef, type OwnedBuff } from './dungeonBuffs';
 import { GLINT, describe, rollEvent, rollShop, type DungeonEvent, type Effect, type ShopItem } from './dungeonEvents';
 import { generateMap, type Room, type RoomKind } from './dungeonMap';
@@ -167,14 +166,14 @@ export function runStats(run: Run) {
   return {
     ...hero,
     attack: hero.attack.times((1 + 0.25 * p('edge')) * (1 + 0.2 * p('titan')) * (1 + 0.6 * p('berserk')) * 0.85 ** c('dull')),
-    maxHp: hero.maxHp.times((1 + 0.3 * p('heart')) * (1 + 0.6 * p('titan')) * 0.85 ** c('frail')),
+    maxHp: hero.maxHp.times((1 + 0.4 * p('heart')) * (1 + 0.75 * p('titan')) * 0.85 ** c('frail')),
     attackInterval:
       hero.attackInterval / (1 + 0.15 * p('quick') + 0.2 * p('berserk')) / 0.88 ** c('slow') / ((run.fight?.haste ?? 0) > 0 ? 2 : 1),
     critChance: Math.min(1, hero.critChance + 0.12 * p('instinct')),
     critMultiplier: Math.max(1, hero.critMultiplier + 0.4 * p('savage') + 0.5 * p('rhythm') - 0.4 * c('blunt')),
     damageTaken: hero.damageTaken * 0.88 ** p('skin') * 1.12 ** c('exposed'),
     dodge: 1 - Math.pow(0.88, p('blur')),
-    regen: hero.regen + 0.015 * p('mending'),
+    regen: hero.regen + 0.01 * p('mending'),
   };
 }
 
@@ -414,7 +413,7 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
   if (!run || run.phase !== 'fight') return;
   const fight = run.fight!;
   const { maxHp, regen } = runStats(run);
-  run.hp = Decimal.min(maxHp, run.hp.plus(maxHp.times(regen * dt)));
+  run.hp = Decimal.min(maxHp, run.hp.plus(healPerSecond(maxHp, regen).times(dt)));
   fight.elapsed += dt;
   fight.haste = Math.max(0, fight.haste - dt);
 

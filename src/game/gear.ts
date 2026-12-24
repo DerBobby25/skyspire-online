@@ -20,7 +20,7 @@ export const MILESTONE = 25;
 export const GEAR: GearDef[] = [
   { id: 'blade', slot: 'Weapon', effect: '×1.08 attack', baseCost: 15, growth: 1.145, unlockFloor: 1, max: Infinity,
     names: ['Practice Sword', 'Iron Edge', 'Tempered Saber', 'Moonsteel Blade', 'Starforged Brand'] },
-  { id: 'coat', slot: 'Armor', effect: '×1.08 max HP', baseCost: 12, growth: 1.145, unlockFloor: 1, max: Infinity,
+  { id: 'coat', slot: 'Armor', effect: '×1.085 max HP', baseCost: 12, growth: 1.145, unlockFloor: 1, max: Infinity,
     names: ['Linen Shirt', 'Leather Coat', 'Ranger Mantle', 'Drakehide Coat', 'Aegis Shroud'] },
   { id: 'shield', slot: 'Shield', effect: 'more block', baseCost: 40, growth: 1.25, unlockFloor: 6, max: Infinity,
     names: ['Plank Buckler', 'Iron Buckler', 'Kite Shield', 'Bastion Wall', 'Worldguard'] },
@@ -45,9 +45,12 @@ export function gearName(id: GearId, level: number): string {
   return names[Math.min(names.length - 1, Math.floor(level / MILESTONE))]!;
 }
 
-/** Blade and coat: exponential, doubled at every milestone. */
-export const powerMultiplier = (level: number): Decimal =>
-  Decimal.pow(1.08, level).times(Decimal.pow(2, Math.floor(level / MILESTONE)));
+const exponential = (base: number, level: number): Decimal =>
+  Decimal.pow(base, level).times(Decimal.pow(2, Math.floor(level / MILESTONE)));
+
+/** Blade and coat: exponential, doubled at every milestone. The coat grows a little faster. */
+export const powerMultiplier = (level: number): Decimal => exponential(1.08, level);
+export const hpMultiplier = (level: number): Decimal => exponential(1.085, level);
 
 /** Flat block granted by a shield of this level. */
 export const shieldBlock = (level: number): Decimal => Decimal.pow(1.195, level).minus(1).times(3);

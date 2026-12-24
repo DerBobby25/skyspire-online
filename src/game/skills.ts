@@ -33,12 +33,12 @@ export const SKILLS: SkillDef[] = [
   skill('blade', 'mastery', 'Cleave Mastery', '+20% Cleave damage', 15, 30),
   skill('blade', 'endlessEdge', 'Limit Break', '+2% total attack', Infinity, 60),
 
-  skill('guard', 'vigor', 'Vigor', '+6% max HP', 20, 0),
+  skill('guard', 'vigor', 'Vigor', '+7% max HP', 20, 0),
   skill('guard', 'wind', 'Art: Second Wind', 'Heals 35% HP when hurt', 1, 3, 3, 'wind'),
   skill('guard', 'bulwark', 'Bulwark', '+5% block from your shield', 20, 5),
   skill('guard', 'parry', 'Parry', '-2% damage taken', 20, 10),
   skill('guard', 'footwork', 'Footwork', '+0.5 evasion', 20, 15),
-  skill('guard', 'recovery', 'Recovery', '+0.2% of max HP regen per second', 15, 20),
+  skill('guard', 'recovery', 'Recovery', '+0.15% HP regen per second', 15, 20),
   skill('guard', 'endlessGuard', 'Unbroken', '+2% total HP', Infinity, 50),
 
   skill('fortune', 'scavenger', 'Scavenger', '+5% coins', 20, 0),

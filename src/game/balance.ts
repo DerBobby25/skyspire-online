@@ -29,6 +29,10 @@ export const BALANCE = {
   enemyAccuracyStep: 0.12,
   /** Share of max HP healed per second. */
   regenPerSecond: 0.01,
+  /** Up to this much max HP the whole share is healed. */
+  regenFullUpTo: 1000,
+  /** Beyond it the share shrinks, so healing grows more slowly than max HP does. */
+  regenFalloff: 0.2,
   killsPerFloor: 10,
   bossTimeLimit: 30,
   bossRetryDelay: 30,
@@ -70,6 +74,10 @@ export const missChance = (evasion: number, accuracy: number): number =>
 /** hit² / (hit + block): small block takes off about its value, large block never everything. */
 export const afterBlock = (damage: Decimal, block: Decimal): Decimal =>
   Decimal.max(damage.times(damage).div(damage.plus(block)), Decimal.min(damage, BALANCE.minDamage));
+
+/** HP healed per second: a share of max HP that counts for less the larger the pool is. */
+export const healPerSecond = (maxHp: Decimal, share: number): Decimal =>
+  maxHp.times(share * Math.min(1, Decimal.pow(maxHp.div(BALANCE.regenFullUpTo), -BALANCE.regenFalloff).toNumber()));
 
 export const enemyDamage = (floor: number): Decimal => Decimal.pow(BALANCE.enemyDamageGrowth, floor - 1).times(3);
 export const killCoins = (floor: number): Decimal => Decimal.pow(1.15, floor - 1).times(2);
