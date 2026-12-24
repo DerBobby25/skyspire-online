@@ -1,6 +1,6 @@
 <script lang="ts">
   export type IconName = 
-    'damage' | 'block' | 'accuracy' | 'evasion' | 'xp' | 'coins' | 'aps' | 'regen' | 'critChance' | 'critDamage';
+    'damage' | 'block' | 'accuracy' | 'evasion' | 'xp' | 'coins' | 'aps' | 'regen' | 'critChance' | 'critDamage' | 'hp';
   let { name }: { name: IconName } = $props();
 
   const paths: Record<IconName, string> = {
@@ -15,6 +15,7 @@
     regen: 'M12 21C5 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1.500A4.500 4.500 0 0 1 21 9c0 3.500-2 7-9 12z M12 9v6 M9 12h6',
     critChance: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z M12 1v6 M12 17v6 M1 12h6 M17 12h6',
     critDamage: 'M12 2l2 6 6-3-3 6 5 3-6 1 1 7-5-5-5 5 1-7-6-1 5-3-3-6 6 3z',
+    hp: 'M12 21C5 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1.500A4.500 4.500 0 0 1 21 9c0 3.500-2 7-9 12z',
   };
 </script>
 
