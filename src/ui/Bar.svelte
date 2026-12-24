@@ -74,7 +74,7 @@
   $effect(() => () => cancelAnimationFrame(frame));
 </script>
 
-<div class="bar" bind:this={bar}>
+<div class={['bar', { big: trail }]} bind:this={bar}>
   <!-- The trail lies under the fill, so only the difference shows. -->
   {#if trail}<div class="trail" style:width="{behind}%"></div>{/if}
   <div class="fill" style:width="{width}%" style:background={color}></div>
@@ -86,6 +86,9 @@
 
 <style>
   .bar { position: relative; height: 1.4rem; background: #0a0f1f; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  /* The enemy's health. */
+  .big { height: 1.9rem; border-radius: 9px; }
+  .big span { font-size: 0.95rem; line-height: 1.8rem; }
   .fill, .trail { position: absolute; inset: 0 auto 0 0; }
   .trail { background: linear-gradient(90deg, #f2780c calc(100% - 14px), #ffb02e calc(100% - 4px), #fff1c2); }
   .flash { position: absolute; top: 0; bottom: 0; background: #fff; }
