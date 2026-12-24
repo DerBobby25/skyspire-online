@@ -1,0 +1,76 @@
+<!--
+  What drifts through the air of each theme: fireflies, dust, snow, embers, bubbles or rain.
+  Plain elements moved by transform only, so it costs next to nothing.
+-->
+<script lang="ts">
+  import { noise } from './biomes';
+
+  let { theme }: { theme: number } = $props();
+
+  const KINDS = [
+    { name: 'firefly', count: 28, seconds: 9 },
+    { name: 'dust', count: 30, seconds: 22 },
+    { name: 'snow', count: 70, seconds: 12 },
+    { name: 'ember', count: 46, seconds: 8 },
+    { name: 'bubble', count: 30, seconds: 13 },
+    { name: 'rain', count: 90, seconds: 0.9 },
+  ];
+  let kind = $derived(KINDS[theme]!);
+</script>
+
+<div class="weather" aria-hidden="true">
+  {#if theme === 5}
+    <div class="flash"></div>
+  {/if}
+  {#each { length: kind.count }, i}
+    {const seconds = $derived(kind.seconds * (0.7 + noise(i, 1) * 0.6))}
+    <span
+      class={kind.name}
+      style:left="{noise(i, 2) * 100}%"
+      style:top="{noise(i, 3) * 100}%"
+      style:--size="{0.5 + noise(i, 4)}"
+      style:animation-duration="{seconds}s"
+      style:animation-delay="{-seconds * noise(i, 5)}s"
+    ></span>
+  {/each}
+</div>
+
+<style>
+  .weather { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  span { position: absolute; width: calc(var(--size) * 6px); height: calc(var(--size) * 6px); border-radius: 50%; animation: linear infinite; }
+  .firefly { background: #e6ff8a; box-shadow: 0 0 10px 3px #b8f04a99; animation-name: wander; animation-timing-function: ease-in-out; }
+  .dust { background: #c9ab8a; opacity: 0.35; animation-name: fall; }
+  .snow { background: #eaf8ff; opacity: 0.75; animation-name: fall; }
+  .ember { background: #ffb347; box-shadow: 0 0 8px 2px #ff5a1f; animation-name: rise; }
+  .bubble { width: calc(var(--size) * 11px); height: calc(var(--size) * 11px); border: 1px solid #a8f0e4; opacity: 0.45; animation-name: rise; }
+  .rain { width: 1.5px; height: calc(var(--size) * 34px); border-radius: 0; background: linear-gradient(#0000, #cfc4ff99); animation-name: pour; }
+  .flash { position: absolute; inset: 0; background: #d8d0ff; opacity: 0; animation: flash 9s linear infinite; }
+  @keyframes fall {
+    from { transform: translate(0, -110vh); }
+    50% { transform: translate(30px, 0); }
+    to { transform: translate(0, 110vh); }
+  }
+  @keyframes rise {
+    from { transform: translate(0, 110vh); }
+    50% { transform: translate(-26px, 0); }
+    to { transform: translate(0, -110vh); }
+  }
+  @keyframes pour {
+    from { transform: translate(20vh, -110vh) rotate(10deg); }
+    to { transform: translate(-20vh, 110vh) rotate(10deg); }
+  }
+  @keyframes wander {
+    0%, 100% { transform: translate(0, 0); opacity: 0.15; }
+    30% { transform: translate(34px, -22px); opacity: 0.95; }
+    65% { transform: translate(-20px, -40px); opacity: 0.4; }
+  }
+  @keyframes flash {
+    0%, 91%, 94%, 100% { opacity: 0; }
+    92% { opacity: 0.16; }
+    93% { opacity: 0.02; }
+    93.5% { opacity: 0.1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .weather { display: none; }
+  }
+</style>

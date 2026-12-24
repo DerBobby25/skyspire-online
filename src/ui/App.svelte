@@ -449,6 +449,7 @@
   .arena :global(.layer span.miss), .arena :global(.layer span.overkill), .arena :global(.layer span.relic) { font-size: 1.5rem; }
   .arena h3 { font-size: 1.3rem; }
   .arena .title, .arena h3, .arena p, .arena label { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+  .arena .title small { color: var(--text); }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   .row small { display: block; }
   .title { flex: 1; }
