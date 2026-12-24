@@ -27,7 +27,7 @@
     text-shadow: 0 3px 6px #000c; animation: rise 1.1s ease-out forwards;
   }
   .enemy { font-size: 1.2rem; color: #fff; z-index: 1; }
-  .enemy.crit { font-size: 2rem; font-style: italic; color: #0a0612; z-index: 2; animation-name: burst; animation-duration: 1.3s; }
+  .enemy.crit { font-size: 2rem; font-style: italic; color: #0a0612; z-index: 2; animation-name: burst; animation-duration: 1.3s; animation-timing-function: linear; }
   /* A critical hit runs a colour gradient through the number. It lies on top of the outlined copy,
      because text filled with a background cannot carry an outline of its own. */
   .enemy.crit b {
@@ -42,17 +42,38 @@
   span.miss { color: #c4d0ee; font-size: 0.95rem; font-weight: 800; }
   span.overkill { bottom: 60%; font-size: 1rem; letter-spacing: 0.1em; color: #ff8a3d; }
   span.relic { bottom: 45%; font-size: 1.1rem; animation-duration: 1.8s; }
+  /* Misses, healing and notices just float up. */
   @keyframes rise {
     0% { transform: scale(1.35); }
     15% { transform: translateY(-8px) scale(1); }
     65% { opacity: 1; }
     100% { transform: translateY(-64px); opacity: 0; }
   }
+  /* Damage slams in, in step with the health bar: white and oversized for four frames, then a
+     short rattle where it landed before it drifts away. */
+  span.damage { animation-name: slam; animation-timing-function: linear; }
+  @keyframes slam {
+    0% { transform: scale(2.1); filter: brightness(6); }
+    4% { transform: scale(0.85) translate(-6px, 3px); filter: brightness(6); }
+    6% { transform: scale(1.1) translate(6px, -3px); filter: brightness(6); }
+    7% { filter: brightness(1); }
+    10% { transform: translate(-4px, 2px); }
+    13% { transform: translate(2px, -1px); }
+    16% { transform: none; }
+    40% { transform: translateY(-10px); }
+    65% { opacity: 1; }
+    100% { transform: translateY(-58px); opacity: 0; }
+  }
   @keyframes burst {
-    0% { transform: scale(0.5); }
-    20% { transform: scale(1.4) translateY(-10px); opacity: 1; }
-    40% { transform: scale(1) translateY(-20px); opacity: 1; }
+    0% { transform: scale(3); filter: brightness(6); }
+    4% { transform: scale(0.85) translate(-11px, 6px) rotate(-7deg); filter: brightness(6); }
+    7% { transform: scale(1.4) translate(10px, -5px) rotate(5deg); filter: brightness(1); }
+    10% { transform: scale(1.2) translate(-8px, 3px) rotate(-3deg); }
+    13% { transform: scale(1.25) translate(5px, -2px) rotate(2deg); }
+    17% { transform: scale(1.2); }
+    40% { transform: translateY(-16px) scale(1); }
     70% { opacity: 1; }
     100% { transform: translateY(-70px); opacity: 0; }
   }
+  @media (prefers-reduced-motion: reduce) { span.damage, .enemy.crit { animation-name: rise; } }
 </style>
