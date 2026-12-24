@@ -438,9 +438,9 @@ describe('summit floors', () => {
     expect(s.heroHp.gte(hp)).toBe(true);
     expect(canChallengeBoss(s)).toBe(true);
     challengeBoss(s);
-    expect(s.fight.enemyMaxHp.div(bossMaxHp(99)).toNumber()).toBeCloseTo(5 * 1.19);
-    expect(s.fight.timeLeft).toBe(4 * BALANCE.bossTimeLimit);
-    expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(0.8 * BALANCE.bossDamageFactor);
+    expect(s.fight.enemyMaxHp.div(bossMaxHp(99)).toNumber()).toBeCloseTo(5.5 * 1.19);
+    expect(s.fight.timeLeft).toBe(150);
+    expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(0.84 * BALANCE.bossDamageFactor);
   });
 
   it('pays little and clears nothing when beaten again', () => {

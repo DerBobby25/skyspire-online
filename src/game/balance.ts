@@ -48,9 +48,9 @@ export const BALANCE = {
   bossDamageFactor: 2,
   bossRewardFactor: 10,
   /** A summit boss compared to a normal boss of the same floor. */
-  summitHpFactor: 5,
-  summitTimeFactor: 4,
-  summitDamageFactor: 0.8,
+  summitHpFactor: 5.5,
+  summitTimeFactor: 5,
+  summitDamageFactor: 0.84,
   /** Reward for beating a summit boss again, in normal monsters: not worth farming. */
   summitRepeatReward: 1,
   /** A ready art waits this long for a click before it fires by itself. */
