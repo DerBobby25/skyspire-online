@@ -14,6 +14,8 @@
   let behind = $state(0);
   let target = 0;
   let frame = 0;
+  /** What the latest hit took off, for the white blink. */
+  let lost = $state.raw<{ from: number; size: number }>();
 
   function drain() {
     let hold = HOLD;
@@ -33,6 +35,16 @@
     frame = requestAnimationFrame(step);
   }
 
+  /** Takes the white away again after two frames on screen. A newer hit keeps its own two. */
+  function blink(mine: typeof lost) {
+    let frames = 0;
+    const count = () => {
+      if (++frames < 2) requestAnimationFrame(count);
+      else if (lost === mine) lost = undefined;
+    };
+    requestAnimationFrame(count);
+  }
+
   $effect(() => {
     const next = width;
     if (!trail) return;
@@ -42,6 +54,10 @@
         cancelAnimationFrame(frame);
         frame = 0;
         behind = next;
+        lost = undefined;
+      } else if (next < target) {
+        lost = { from: next, size: target - next };
+        blink(lost);
       }
       target = next;
       if (behind > target && !frame) drain();
@@ -55,6 +71,9 @@
   <!-- The trail lies under the fill, so only the difference shows. -->
   {#if trail}<div class="trail" style:width="{behind}%"></div>{/if}
   <div class="fill" style:width="{width}%" style:background={color}></div>
+  {#if trail}
+    {#if lost}<div class="flash" style:left="{lost.from}%" style:width="{lost.size}%"></div>{/if}
+  {/if}
   <span>{label}</span>
 </div>
 
@@ -62,5 +81,6 @@
   .bar { position: relative; height: 1.4rem; background: #0a0f1f; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .fill, .trail { position: absolute; inset: 0 auto 0 0; }
   .trail { background: linear-gradient(90deg, #f2780c calc(100% - 14px), #ffb02e calc(100% - 4px), #fff1c2); }
+  .flash { position: absolute; top: 0; bottom: 0; background: #fff; }
   span { position: relative; display: block; text-align: center; font-size: 0.8rem; line-height: 1.3rem; text-shadow: 0 0 3px #000; }
 </style>
