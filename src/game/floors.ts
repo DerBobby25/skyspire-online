@@ -5,6 +5,10 @@ const THEMES = [
   { name: 'Ember Wastes', color: '#f08a4b', enemies: ['Cinder Hound', 'Ash Crawler', 'Flare Imp', 'Magma Snail', 'Ember Skull', 'Ash Stinger'], boss: 'Pyre Colossus' },
   { name: 'Sunken Ruins', color: '#4bb8a9', enemies: ['Drowned Sentry', 'Tide Eel', 'Coral Husk', 'Reef Jelly', 'Barnacle Turtle', 'Mire Toad'], boss: 'Abyss Regent' },
   { name: 'Storm Heights', color: '#a48cf2', enemies: ['Gale Harpy', 'Spark Golem', 'Cloud Stalker', 'Storm Eye', 'Roc Hatchling', 'Static Shroom'], boss: 'Tempest Sovereign' },
+  { name: 'Sunscorch Dunes', color: '#d9a441', enemies: ['Tomb Wrapper', 'Needle Cactus', 'Dune Scorpion', 'Sand Viper', 'Grave Warden', 'Sunbleached Skull'], boss: 'Pharaoh of Glass' },
+  { name: 'Crimson Court', color: '#d94f6a', enemies: ['Candle Shade', 'Hungry Chest', 'Court Bat', 'Blood Imp', 'Crimson Guard', 'Gazing Portrait'], boss: 'The Red Countess' },
+  { name: 'Gearwork Foundry', color: '#93a9c4', enemies: ['Tin Sentinel', 'Cog Spider', 'Brass Golem', 'Steam Beetle', 'Clockwork Hound', 'Lens Drone'], boss: 'The Grand Engine' },
+  { name: 'Astral Throne', color: '#ffe3a0', enemies: ['Seraph of Dawn', 'Star Wraith', 'Void Watcher', 'Fallen Paragon', 'Comet Wyrm', 'Rift Colossus'], boss: 'Aethon, Heart of the Spire' },
 ];
 
 export const FLOORS_PER_THEME = 10;

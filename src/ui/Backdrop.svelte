@@ -66,7 +66,12 @@
       case 2: return `M${x - s} ${y + s * 0.5}l${s * 1.4} ${-s}M${x - s * 0.2} ${y + s * 0.6}l${s} ${-s * 0.7}`;
       case 3: return `M${x - s * 1.4} ${y}l${s} ${s * 0.3}l${s * 0.5} ${-s * 0.6}l${s} ${s * 0.5}l${s * 0.6} ${-s * 0.2}`;
       case 4: return `M${x - s * 1.6} ${y}a${s * 1.6} ${s * 0.55} 0 1 0 ${s * 3.2} 0a${s * 1.6} ${s * 0.55} 0 1 0 ${-s * 3.2} 0z`;
-      default: return `M${x - s * 1.5} ${y - s * 0.4}q${s} ${s * 0.9} ${s * 1.6} ${s * 0.2}t${s * 1.4} ${s * 0.5}`;
+      case 5: return `M${x - s * 1.5} ${y - s * 0.4}q${s} ${s * 0.9} ${s * 1.6} ${s * 0.2}t${s * 1.4} ${s * 0.5}`;
+      // Ripples of sand, rose petals, bolts and stars.
+      case 6: return `M${x - s * 1.6} ${y}q${s * 0.8} ${-s * 0.7} ${s * 1.6} 0t${s * 1.6} 0`;
+      case 7: return `M${x} ${y}q${s * 0.6} ${-s * 0.9} ${s} ${-s * 0.1}q${-s * 0.3} ${s * 0.6} ${-s} ${s * 0.1}z`;
+      case 8: return `M${x - s} ${y}h.1M${x + s} ${y}h.1M${x - s * 0.5} ${y - s * 0.5}h${s}`;
+      default: return `M${x} ${y - s}L${x + s * 0.3} ${y - s * 0.25}L${x + s * 1.3} ${y}L${x + s * 0.3} ${y + s * 0.25}L${x} ${y + s}L${x - s * 0.3} ${y + s * 0.25}L${x - s * 1.3} ${y}L${x - s * 0.3} ${y - s * 0.25}Z`;
     }
   }
   const MARKS = [
@@ -76,10 +81,23 @@
     { fill: 'none', stroke: '#ff8a2a', opacity: 0.85 },
     { fill: '#3fd0c0', stroke: '#9ff0e6', opacity: 0.22 },
     { fill: 'none', stroke: '#cdc2ff', opacity: 0.3 },
+    { fill: 'none', stroke: '#ffdc9a', opacity: 0.3 },
+    { fill: '#c92a4a', stroke: 'none', opacity: 0.6 },
+    { fill: 'none', stroke: '#c5d3e6', opacity: 0.4 },
+    { fill: '#ffe9b0', stroke: 'none', opacity: 0.55 },
   ];
 
   /** Vines, stalactites or icicles hanging from the top of the page. */
   let ceiling = $derived.by(() => {
+    if (theme === 7 || theme === 8) {
+      // Curtain swags, or chains with hooks.
+      const gap = theme === 7 ? 120 : 150;
+      return Array.from({ length: Math.ceil(width / gap) + 1 }, (_, i) =>
+        theme === 7
+          ? `M${i * gap - 2} -2q${gap / 2} ${58 + noise(i, 8) * 30} ${gap + 4} 0z`
+          : `M${i * gap + noise(i, 8) * 40} 0v${40 + noise(i, 9) * 90}q0 14 10 12t6-12`,
+      ).join('');
+    }
     if (theme > 2) return '';
     const step = theme === 0 ? 74 : theme === 1 ? 66 : 34;
     return Array.from({ length: Math.ceil(width / step) + 1 }, (_, i) => {
@@ -116,7 +134,7 @@
 <div class={['backdrop', { boss }]} bind:this={box} style:--theme={color} aria-hidden="true">
   <svg>
     <defs>
-      <pattern id="stones" width={[50, 120, 64, 90, 84, 60][theme]} height={[26, 90, 40, 80, 60, 60][theme]} patternUnits="userSpaceOnUse" patternTransform="translate({tx} {ty}) scale({scale})">
+      <pattern id="stones" width={[50, 120, 64, 90, 84, 60, 96, 72, 100, 120][theme]} height={[26, 90, 40, 80, 60, 60, 48, 96, 100, 120][theme]} patternUnits="userSpaceOnUse" patternTransform="translate({tx} {ty}) scale({scale})">
         <g fill="none" stroke={biome.joint} stroke-opacity="0.16">
           {#if theme === 0}
             <path d="M0 0H50 M0 13H50 M12 0V13 M37 13V26" />
@@ -134,6 +152,24 @@
         {:else if theme === 4}
             <path d="M0 0H84 M0 30H84 M28 0V30 M70 30V60" stroke-width="2.5" stroke-opacity="0.2" />
             <circle cx="52" cy="15" r="6" />
+          {:else if theme === 6}
+            <!-- Sandstone blocks with old picture writing. -->
+            <path d="M0 0H96 M0 24H96 M32 0V24 M80 24V48" stroke-width="2" stroke-opacity="0.28" />
+            <path d="M8 8h10v8H8z M13 6v-3 M46 6l6 12h-12z M62 8a5 5 0 1 0 .1 0 M20 32q8-6 16 0q-8 6-16 0z M28 32h.1 M54 30v12 M50 34h8" stroke-opacity="0.35" />
+          {:else if theme === 7}
+            <!-- Damask wallpaper. -->
+            <path d="M36 8q18 18 0 36q-18-18 0-36z M36 44q10 14 0 30q-10-16 0-30z M0 56q18 18 0 36 M72 56q-18 18 0 36 M36 74v22" stroke-opacity="0.22" />
+            <circle cx="36" cy="26" r="3" fill={biome.joint} fill-opacity="0.25" stroke="none" />
+          {:else if theme === 8}
+            <!-- Riveted plates. -->
+            <path d="M0 0H100 M0 50H100 M0 0V50 M50 50V100" stroke-width="3" stroke-opacity="0.25" />
+            <path d="M8 8h.1 M42 8h.1 M8 42h.1 M92 8h.1 M58 58h.1 M92 92h.1 M58 92h.1" stroke-width="4" stroke-linecap="round" stroke-opacity="0.45" />
+            <circle cx="75" cy="25" r="13" stroke-dasharray="5 3" stroke-width="4" /><circle cx="24" cy="76" r="9" stroke-dasharray="4 3" stroke-width="3" />
+          {:else if theme === 9}
+            <!-- Open space, crossed by constellations. -->
+            <path d="M10 14l26 22l30-10l20 34 M66 26l10 62l-40 16" stroke-opacity="0.3" />
+            <path d="M10 14h.1 M36 36h.1 M66 26h.1 M86 60h.1 M76 88h.1 M36 104h.1" stroke-width="3.5" stroke-linecap="round" stroke-opacity="0.9" />
+            <path d="M104 12h.1 M18 80h.1 M112 104h.1 M54 62h.1" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.7" />
           {:else}
             <!-- Open sky above the clouds: no wall, only stars. -->
             <path d="M8 10h2v2H8z M41 34h1.5v1.5h-1.5z M25 52h1v1h-1z" stroke-opacity="0.55" />
@@ -189,6 +225,37 @@
           <path opacity="0.35" d="M105 370V190h-10v-16h56v16h-10v180z M230 370V250h-10v-16h56v16h-10v120z M350 370V210l14-24 9 30 15-17v171z" />
           <path opacity="0.3" d="M70 320q30-18 60 0t60 0t60 0t60 0t60 0t60 0v50H70z" />
           <path opacity="0.45" d="M70 345q30-14 60 0t60 0t60 0t60 0t60 0t60 0v25H70z" />
+        {:else if theme === 6}
+          <circle cx="160" cy="160" r="48" fill="#ffd98a" opacity="0.85" />
+          <path fill="#8a5a22" opacity="0.7" d="M205 320l75-150 75 150z M320 320l50-95 55 95z M80 320l45-80 45 80z" />
+          <path fill="#000" opacity="0.25" d="M280 170l75 150h-60z M370 225l55 95h-42z" />
+          <path fill="#c98a35" opacity="0.8" d="M70 370v-55q60-40 130-5q50 25 110-10q60-30 120 5v65z" />
+          <path fill="#a86d24" d="M70 370v-25q80-30 160 5q90-30 200-5v25z" />
+        {:else if theme === 7}
+          <circle cx="250" cy="150" r="56" fill="#ff5b6e" opacity="0.85" />
+          <circle cx="268" cy="138" r="56" fill="#3a0a18" opacity="0.35" />
+          <path fill="#12050a" d="M70 370V300h30v-70l15-40 15 40v40h40v-90h20v-50l15-45 15 45v50h20v90h30v-70l20-60 20 60v70h25v-40h20l12-30 12 30v100z" />
+          <path fill="#ffb03a" opacity="0.8" d="M112 250h6v14h-6z M232 210h8v16h-8z M262 240h6v12h-6z M346 232h6v14h-6z M406 290h5v12h-5z" />
+          <path fill="#12050a" d="M150 110q10-10 18 0q8-10 18 0q-10-4-18 6q-8-10-18-6z M320 80q8-8 14 0q6-8 14 0q-8-3-14 5q-6-8-14-5z" />
+        {:else if theme === 8}
+          <path fill="#241c14" opacity="0.9" d="M70 370V250h25v-80h22v80h30v-50l20-15v15h20v-15l0 0 20 15v-90h26v90h22v60h40v-110h18v110h25v-70h30v70h22v80z" />
+          <g fill="none" stroke="#b08a56" opacity="0.75" stroke-width="14">
+            <circle class="wheel" cx="160" cy="180" r="44" stroke-dasharray="14 9" />
+            <circle class="wheel back" cx="330" cy="140" r="62" stroke-dasharray="17 11" />
+            <circle class="wheel" cx="276" cy="262" r="30" stroke-dasharray="11 7" />
+          </g>
+          <g fill="#cfd8e6" opacity="0.18"><circle cx="106" cy="140" r="20" /><circle cx="124" cy="112" r="28" /><circle cx="272" cy="80" r="22" /><circle cx="300" cy="62" r="30" /></g>
+        {:else if theme === 9}
+          <g class="galaxy" fill="none" stroke-linecap="round">
+            <path d="M250 190q60-10 55 45q-10 60-90 45q-85-25-55-110q35-85 150-55" stroke="#c9a6ff" stroke-width="16" opacity="0.28" />
+            <path d="M250 190q-60 10-55-45q10-60 90-45q85 25 55 110q-35 85-150 55" stroke="#ff8fe0" stroke-width="10" opacity="0.28" />
+          </g>
+          <circle cx="250" cy="190" r="46" fill="#fff6d8" opacity="0.22" />
+          <circle cx="250" cy="190" r="26" fill="#fff6d8" opacity="0.5" />
+          <path fill="#fff" opacity="0.85" d="M110 90h4v4h-4z M150 190h3v3h-3z M190 80h3v3h-3z M300 70h4v4h-4z M380 140h3v3h-3z M350 250h4v4h-4z M120 270h3v3h-3z M400 220h3v3h-3z M230 110h3v3h-3z M330 180h3v3h-3z" />
+          <!-- The throne itself, far away. -->
+          <path fill="#0d0720" d="M180 370v-40h20v-30h20v-20h8v-70l12 16 10-30 10 30 12-16v70h8v20h20v30h20v40z" />
+          <path fill="none" stroke="#e8c56a" stroke-width="2.5" d="M180 370v-40h20v-30h20v-20h8v-70l12 16 10-30 10 30 12-16v70h8v20h20v30h20v40" />
         {:else}
           <path opacity="0.3" d="M90 150q-5-35 35-35 15-32 52-14 40-18 52 20 42-6 36 29z M290 215q-4-27 27-27 12-24 40-11 32-12 40 16 30-4 27 22z" />
           <path opacity="0.6" d="M180 150l-24 62h22l-18 66 56-86h-26l18-42z" />
@@ -208,6 +275,13 @@
         </g>
       {/if}
 
+      {#if theme === 9}
+        <g fill="none" stroke="#e8c56a">
+          <circle class="wheel" cx="250" cy="220" r="214" stroke-width="3" stroke-dasharray="60 14 6 14" opacity="0.7" />
+          <circle class="wheel back" cx="250" cy="220" r="238" stroke-width="10" stroke-dasharray="2 22" opacity="0.55" />
+        </g>
+      {/if}
+
       <!-- The gate. -->
       <path d={rim} fill="none" stroke={biome.trim} stroke-width={theme === 1 ? 20 : 13} stroke-linejoin={theme === 0 ? 'round' : 'miter'} />
       {#if theme === 1 || theme === 3}
@@ -217,6 +291,16 @@
       {/if}
       {#if theme === 3}
         <path d={rim} fill="none" stroke="#ff7a2a" stroke-width="2.5" stroke-dasharray="26 14 8 20" />
+      {:else if theme === 6}
+        <path d={rim} fill="none" stroke="#1d5f8a" stroke-width="4" stroke-dasharray="14 10" />
+      {:else if theme === 7}
+        <path d={rim} fill="none" stroke="#d9a441" stroke-width="2" />
+      {:else if theme === 8}
+        <path d={rim} fill="none" stroke="#d9c29a" stroke-width="7" stroke-dasharray="0.1 24" stroke-linecap="round" />
+      {:else if theme === 9}
+        <path d={rim} fill="none" stroke="#fff6d8" stroke-width="3" />
+        <path d={rim} fill="none" stroke="#ffe3a0" stroke-width="34" stroke-opacity="0.16" />
+        <path class="runes" d={rim} fill="none" stroke="#c9a6ff" stroke-width="5" stroke-dasharray="3 9 12 9" />
       {:else if theme === 5}
         <path d={rim} fill="none" stroke="#e4dcff" stroke-width="2.5" />
         <path d={rim} fill="none" stroke="#b6a8ff" stroke-width="28" stroke-opacity="0.18" />
@@ -257,6 +341,31 @@
             <path d="M-8 {top + 24}V356 M2 {top + 24}V356 M12 {top + 24}V356" stroke="#23494a" stroke-width="3" />
             <path d="M-23 354h46v16h-46z" fill="#5d958a" />
             <path d="M-20 370q-6-40 6-60t-2-50" stroke="#2f8a63" stroke-width="5" fill="none" stroke-linecap="round" />
+          {:else if theme === 6}
+            <!-- A seated guardian on a stone plinth, then an obelisk. -->
+            <path d="M-14 370l6-290 8-22 8 22 6 290z" fill="#b98a45" stroke="#5c3f16" stroke-width="2" />
+            <path d="M-26 370v-26h52v26z" fill="#8a6330" />
+            <path d="M-4 110h8v10h-8z M-5 150l10 0-5 14z M0 190a6 6 0 1 0 .1 0 M-5 236h10 M-5 244h10 M0 270v24 M-6 278h12" fill="none" stroke="#5c3f16" stroke-width="2.5" />
+            <path d="M-8 80l8-22 8 22z" fill="#ffd166" />
+          {:else if theme === 7}
+            <path d="M-16 370V70h32v300z" fill="#2a0f1a" stroke="#6e2f42" stroke-width="2" />
+            <path d="M-8 76V356 M8 76V356" stroke="#471827" stroke-width="3" />
+            <path d="M-24 370v-18h48v18z M-24 70v-14h48v14z" fill="#6e2f42" />
+            <path d="M-18 56q18-34 36 0z" fill="#9c2540" />
+            <path d="M-22 150q-6 60 6 100q10-20 16 0q6-30 0-100z" fill="#8e1f3a" opacity="0.85" />
+            <path class="flame" d="M0 6c4 9 9 11 7 19-2 6-12 6-14 0-2-8 4-11 7-19z" transform="translate(0 12)" fill="#ffb03a" />
+          {:else if theme === 8}
+            <path d="M-13 370V40h26v330z" fill="#6d5a44" stroke="#3a2f22" stroke-width="2" />
+            <path d="M-6 44V366" stroke="#a89070" stroke-width="3" />
+            <path d="M-19 110h38v14h-38z M-19 230h38v14h-38z M-22 356h44v14h-44z" fill="#8b7355" stroke="#3a2f22" stroke-width="2" />
+            <g transform="translate(0 176)"><circle class="wheel" r="26" fill="none" stroke="#b08a56" stroke-width="10" stroke-dasharray="11 7" /><circle r="8" fill="#3a2f22" /></g>
+            <circle cy="296" r="14" fill="#e8e0cf" stroke="#3a2f22" stroke-width="3" /><path d="M0 296l6-8" stroke="#c23b4a" stroke-width="2.5" />
+          {:else if theme === 9}
+            <!-- Broken golden spires that float. -->
+            <path d="M-14 370l5-80h18l5 80z" fill="#3b2a66" stroke="#e8c56a" stroke-width="2" />
+            <path class="float" d="M0 60l16 50-8 150-8 16-8-16-8-150z" fill="#2a1a52" stroke="#e8c56a" stroke-width="2.5" />
+            <path class="float" d="M0 90l6 26-6 34-6-34z" fill="#fff6d8" />
+            <path class="float slow" d="M0 4l12 18-12 24-12-24z" fill="#c9a6ff" stroke="#fff6d8" stroke-width="2" />
           {:else}
             <path d="M-14 330l5-230 9-22 9 22 5 230-14 16z" fill="#4a3f8a" />
             <path d="M-16 370l4-18h24l4 18z M-10 346h20l-10-10z" fill="#3a2f6e" />
@@ -318,6 +427,10 @@
       <path d={ceiling} fill="#3a2d23" />
     {:else if theme === 2}
       <path d={ceiling} fill="#bfe8fb" opacity="0.6" />
+    {:else if theme === 7}
+      <path d={ceiling} fill="#5e1226" stroke="#d9a441" stroke-width="2" />
+    {:else if theme === 8}
+      <path d={ceiling} fill="none" stroke="#8b7355" stroke-width="5" stroke-dasharray="9 3" stroke-linecap="round" />
     {/if}
   </svg>
 </div>
@@ -334,10 +447,19 @@
   .eyes { animation: pulse 0.7s ease-in-out infinite alternate; }
   .flame { transform-origin: 0 0; animation: flicker 0.8s ease-in-out infinite alternate; }
   .flame.inner { animation-duration: 0.5s; }
+  .wheel { transform-box: fill-box; transform-origin: center; animation: turn 40s linear infinite; }
+  .wheel.back { animation-duration: 60s; animation-direction: reverse; }
+  .galaxy { transform-origin: 250px 190px; animation: turn 90s linear infinite; }
+  .runes { animation: march 6s linear infinite; }
+  .float { animation: bob 4s ease-in-out infinite alternate; }
+  .float.slow { animation-duration: 5.5s; animation-delay: -2s; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @keyframes march { to { stroke-dashoffset: -66; } }
+  @keyframes bob { to { transform: translateY(-14px); } }
   @keyframes appear { from { opacity: 0; } }
   @keyframes pulse { from { opacity: 0.35; } }
   @keyframes flicker { to { transform: scale(0.9, 1.12) skewX(4deg); } }
   @media (prefers-reduced-motion: reduce) {
-    .danger, .pulse, .eyes, .flame { animation: none; }
+    .danger, .pulse, .eyes, .flame, .wheel, .galaxy, .runes, .float { animation: none; }
   }
 </style>

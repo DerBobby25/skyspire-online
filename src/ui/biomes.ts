@@ -27,6 +27,15 @@ const TEMPLE: Point[] = [[70, 370], [96, 130], [120, 130], [124, 92], [172, 92],
 /** An almost closed ring. */
 const RING: Point[] = [[70, 370], [112, 338], ...arc(250, 215, 180, 140, 400, 30), [388, 338], [430, 370]];
 
+/** A tomb entrance with a heavy, flat lintel under a low pyramid. */
+const TOMB: Point[] = [[70, 370], [104, 150], [88, 138], [96, 108], [172, 100], [250, 40], [328, 100], [404, 108], [412, 138], [396, 150], [430, 370]];
+/** Two gothic points with a dip between them. */
+const GOTHIC: Point[] = [[70, 370], [74, 200], ...arc(190, 205, 114, 195, 290, 8), [250, 132], ...arc(310, 205, 114, 250, 345, 8), [426, 200], [430, 370]];
+/** A riveted hatch with cut corners. */
+const HATCH: Point[] = [[70, 370], [70, 150], [140, 70], [200, 70], [214, 48], [286, 48], [300, 70], [360, 70], [430, 150], [430, 370]];
+/** A tall, wide ring crowned by points. */
+const THRONE: Point[] = [[70, 370], ...arc(250, 235, 180, 180, 250, 8), [214, 62], [232, 66], [250, 30], [268, 66], [286, 62], ...arc(250, 235, 180, 290, 360, 8), [430, 370]];
+
 export interface Biome {
   gate: Point[];
   /** Wall colour, and the colour of the joints or patterns on it. */
@@ -54,6 +63,14 @@ export const BIOMES: Biome[] = [
   { gate: TEMPLE, wall: '#0f2e30', joint: '#57b9a8', floor: [176, 32, 15], gap: '#061719', trim: '#5d958a', shade: '#123b39', sky: ['#031c2c', '#1f8f86'] },
   // Storm Heights
   { gate: RING, wall: '#1c1840', joint: '#b6a8ff', floor: [255, 20, 21], gap: '#120e2c', trim: '#9787d4', shade: '#3a2f6e', sky: ['#120c30', '#6a57b8'] },
+  // Sunscorch Dunes
+  { gate: TOMB, wall: '#3a2a17', joint: '#e6bd6a', floor: [36, 40, 24], gap: '#1c1207', trim: '#c9a05a', shade: '#6b4a1f', sky: ['#4a2350', '#f4a94a'] },
+  // Crimson Court
+  { gate: GOTHIC, wall: '#1e0b14', joint: '#b0455c', floor: [345, 30, 13], gap: '#0a0306', trim: '#6e2f42', shade: '#250a14', sky: ['#14040f', '#8e1f3a'] },
+  // Gearwork Foundry
+  { gate: HATCH, wall: '#1b2129', joint: '#93a9c4', floor: [213, 14, 19], gap: '#0a0d12', trim: '#8b7355', shade: '#3a2f22', sky: ['#10151d', '#6d5a44'] },
+  // Astral Throne
+  { gate: THRONE, wall: '#0b0618', joint: '#ffe3a0', floor: [262, 34, 11], gap: '#c99b3b', trim: '#e8c56a', shade: '#4a3670', sky: ['#05020f', '#3b1d6e'] },
 ];
 
 export const pathOf = (points: Point[]) => `M${points.map(([x, y]) => `${x} ${y}`).join('L')}`;
