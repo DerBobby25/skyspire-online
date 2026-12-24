@@ -150,7 +150,7 @@
 <style>
   .souls { color: #c79bff; font-weight: 600; margin-left: auto; margin-right: 0.8rem; }
   h3 { margin: 0; font-size: 0.95rem; }
-  .layout { display: grid; grid-template-columns: 15rem 1fr; gap: 1.5rem; align-items: start; }
+  .layout { display: grid; grid-template-columns: 18rem 1fr; gap: 1.5rem; align-items: start; }
   .column { display: flex; flex-direction: column; gap: 0.6rem; }
   small { color: var(--muted); }
   label { font-size: 0.85rem; }
@@ -166,5 +166,9 @@
   /* In its own narrow column the inventory goes below the equipped relics. */
   @media (min-width: 1700px) {
     .layout { grid-template-columns: 1fr; gap: 0.8rem; }
+    /* Five wide, like the equipped row, so both have slots of the same size. */
+    .inventory { grid-template-columns: repeat(5, 1fr); }
+    /* On a low window the slots shrink rather than push the page into scrolling. */
+    .grid { width: 100%; max-width: calc((100vh - 29rem) * 0.84); min-width: 18rem; align-self: center; }
   }
 </style>

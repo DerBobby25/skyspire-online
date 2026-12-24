@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { format } from '../game/format';
   import { RARITIES, type Relic } from '../game/relics';
   import RelicIcon from './RelicIcon.svelte';
 
@@ -19,7 +20,7 @@
 <button
   class={['slot', { filled: relic, over }]}
   style:--rarity={relic ? RARITIES[relic.rarity]!.color : null}
-  aria-label={relic ? `${label}: ${relic.name}` : `${label}: empty`}
+  aria-label={relic ? `${label}: ${relic.name}, level ${relic.level}` : `${label}: empty`}
   draggable={relic ? 'true' : 'false'}
   onclick={onpick}
   ondragstart={(e) => {
@@ -44,12 +45,15 @@
   onfocus={(e) => relic && onhover(relic.id, e.currentTarget)}
   onblur={() => onhover(null)}
 >
-  {#if relic}<RelicIcon kind={relic.kind} />{/if}
+  {#if relic}
+    <span class="level">{format(relic.level)}</span>
+    <RelicIcon kind={relic.kind} />
+  {/if}
 </button>
 
 <style>
   .slot {
-    aspect-ratio: 1; width: 100%; padding: 0; display: grid; place-items: center;
+    position: relative; aspect-ratio: 1; width: 100%; min-width: 0; padding: 0; display: grid; place-items: center;
     background: #0a0f1f; border: 2px solid; border-color: #05080f #3a4a75 #3a4a75 #05080f; border-radius: 3px;
   }
   .filled {
@@ -57,5 +61,10 @@
     background: color-mix(in srgb, var(--rarity) 18%, #0a0f1f);
   }
   .filled:hover:not(:disabled) { border-color: var(--rarity); filter: brightness(1.35); }
+  .slot :global(svg) { width: 58%; height: 58%; }
+  .level {
+    position: absolute; top: 1px; left: 4px; font-size: 0.8rem; font-weight: 800; line-height: 1.2; color: #fff;
+    text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none;
+  }
   .over { outline: 2px solid var(--accent); }
 </style>
