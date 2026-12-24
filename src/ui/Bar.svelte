@@ -14,6 +14,9 @@
   let behind = $state(0);
   let target = 0;
   let frame = 0;
+  let bar: HTMLDivElement;
+  /** How long a hit shows as white and as a jolt of the bar. */
+  const IMPACT_FRAMES = 4;
   /** What the latest hit took off, for the white blink. */
   let lost = $state.raw<{ from: number; size: number }>();
 
@@ -35,11 +38,11 @@
     frame = requestAnimationFrame(step);
   }
 
-  /** Takes the white away again after two frames on screen. A newer hit keeps its own two. */
+  /** Takes the white away again after its frames on screen. A newer hit keeps its own. */
   function blink(mine: typeof lost) {
     let frames = 0;
     const count = () => {
-      if (++frames < 2) requestAnimationFrame(count);
+      if (++frames < IMPACT_FRAMES) requestAnimationFrame(count);
       else if (lost === mine) lost = undefined;
     };
     requestAnimationFrame(count);
@@ -58,6 +61,10 @@
       } else if (next < target) {
         lost = { from: next, size: target - next };
         blink(lost);
+        bar.animate(
+          [{ translate: '0 0' }, { translate: '-6px 2px' }, { translate: '5px -2px' }, { translate: '-3px 1px' }, { translate: '0 0' }],
+          { duration: (IMPACT_FRAMES * 1000) / 60 },
+        );
       }
       target = next;
       if (behind > target && !frame) drain();
@@ -67,7 +74,7 @@
   $effect(() => () => cancelAnimationFrame(frame));
 </script>
 
-<div class="bar">
+<div class="bar" bind:this={bar}>
   <!-- The trail lies under the fill, so only the difference shows. -->
   {#if trail}<div class="trail" style:width="{behind}%"></div>{/if}
   <div class="fill" style:width="{width}%" style:background={color}></div>
