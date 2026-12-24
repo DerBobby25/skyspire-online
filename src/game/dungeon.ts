@@ -29,8 +29,14 @@ export const DUNGEON = {
   recommendedExtra: 6,
 };
 
-/** Higher dungeons need tougher enemies, because late heroes gain more from buffs than early ones. */
-export const tierFactor = (tier: number): number => 1 + (Math.min(tier, 100) - 10) / 180;
+/**
+ * Higher dungeons need more enemy HP, because late heroes gain more from buffs than early ones.
+ * The curve bends upwards and climbs steeply over the last twenty floors, so win rates stay level.
+ */
+export const tierFactor = (tier: number): number => {
+  const t = Math.min(tier, 100);
+  return 1 + (t - 10) / 180 + 0.4 * ((t - 10) / 90) ** 2 + 1.7 * Math.max(0, (t - 80) / 20);
+};
 
 /** The hero's values, frozen on entry. */
 export interface Hero {
