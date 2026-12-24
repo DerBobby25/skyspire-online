@@ -26,6 +26,7 @@
   import MonsterSprite from './MonsterSprite.svelte';
   import RelicDrop from './RelicDrop.svelte';
   import CurrencyPlate from './CurrencyPlate.svelte';
+  import SummitWaves from './SummitWaves.svelte';
   import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
   import DeathOverlay from './DeathOverlay.svelte';
@@ -123,11 +124,22 @@
   /** Relics that just dropped. They have their own list, so damage numbers cannot crowd them out. */
   let drops = $state.raw<{ key: number; rarity: number; shift: number }[]>([]);
 
+  /** One shockwave for every attack of a summit boss, starting where the boss stands. */
+  let waves = $state.raw<{ key: number; x: number; y: number }[]>([]);
+
+  function sendWave() {
+    const attacked = game.hits.some((hit) => hit.target === 'hero' && (hit.kind === 'damage' || hit.kind === 'miss'));
+    if (!attacked || tab !== 'tower' || !game.fight.isBoss || !isSummit(game.floor) || !sprite) return;
+    const box = sprite.getBoundingClientRect();
+    waves = [...waves, { key: nextKey++, x: box.left + box.width / 2, y: box.top + box.height * 0.55 }].slice(-4);
+  }
+
   /** Turns the engine's new hits into floating numbers. */
   function collectHits() {
     if (!game.hits.length) return;
     // Hidden tabs do not animate, so nothing is queued there.
     if (!document.hidden) {
+      sendWave();
       // Misses do not move the enemy; one shake per update, the critical one wins.
       const landed = game.hits.filter((hit) => hit.target === 'enemy' && hit.kind === 'damage');
       if (landed.length) shakeEnemy(landed.some((hit) => hit.crit));
@@ -294,6 +306,10 @@
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
 <Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} summit={tab === 'tower' && summit} />
+
+{#if tab === 'tower'}
+  <SummitWaves {waves} done={(key) => (waves = waves.filter((w) => w.key !== key))} />
+{/if}
 
 {#if arrival && tab === 'tower'}
   <!-- A summit boss arriving: the page flashes and its name is called out. -->
