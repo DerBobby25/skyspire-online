@@ -18,7 +18,7 @@
 
 <div class="avatar" style:--aura={color}>
   {#if best >= 1}
-    <svg class="layer" viewBox="0 0 100 140" aria-hidden="true">
+    <svg class={['layer', { mythic: best >= 5 }]} viewBox="0 0 100 140" aria-hidden="true">
       <ellipse class="ring" cx="50" cy="132" rx="38" ry="7" />
       {#if best >= 2}<ellipse class={['glow', { pulse: best >= 3 }]} cx="50" cy="78" rx="44" ry="62" />{/if}
       {#if best >= 4}
@@ -85,6 +85,10 @@
 </div>
 
 <style>
+  /* A mythic relic turns the aura through all colours. */
+  .mythic { animation: mythic 3s linear infinite; }
+  @keyframes mythic { to { filter: hue-rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .mythic { animation: none; } }
   .avatar { position: relative; height: 100%; }
   .layer, .body, .ghost { position: absolute; inset: 0; }
   .layer { width: 100%; height: 100%; overflow: visible; pointer-events: none; }

@@ -287,6 +287,13 @@ const SOUNDS = {
     for (let i = 0; i < 10; i++) tone('sine', 2093 + ((i * 397) % 1600), 2093 + ((i * 397) % 1600), 0.16, 0.1, 0.8 + i * 0.12);
     noise('highpass', 6500, 1.4, 0.15, 0.7);
   },
+  // Mythic: the legendary fanfare, crowned with a rising run of glass and a long bright chord.
+  relic5: () => {
+    SOUNDS.relic4();
+    [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => tone('sine', f, f, 0.5, 0.2, 1.7 + i * 0.1));
+    for (const f of [523, 784, 1047, 1319, 1568, 2093]) tone('triangle', f, f * 1.002, 2.4, 0.14, 2.35);
+    tone('sine', 65, 40, 1.4, 0.7, 2.35);
+  },
   boss: () => notes([523, 659, 784, 1047], 0.1, 'square', 0.2),
   // The shockwave of a summit boss: an otherworldly chord that swells past and echoes away.
   wave: () => {

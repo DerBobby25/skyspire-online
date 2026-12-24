@@ -164,7 +164,7 @@
       }
       for (const hit of game.hits) {
         if (hit.kind === 'miss') play('miss');
-        else if (hit.kind === 'relic') play(`relic${hit.amount.toNumber() as 0 | 1 | 2 | 3 | 4}`);
+        else if (hit.kind === 'relic') play(`relic${hit.amount.toNumber() as 0 | 1 | 2 | 3 | 4 | 5}`);
         else if (hit.kind === 'heal') play('heal');
         else if (hit.kind === 'damage') play(hit.target === 'hero' ? 'hurt' : hit.crit ? 'crit' : 'hit');
       }
@@ -607,7 +607,7 @@
   .arena :global(.layer span.crit) { font-size: 4rem; }
   .arena :global(.layer span.miss), .arena :global(.layer span.overkill) { font-size: 1.8rem; }
   /* A legendary drop lights up the whole page, over the panels beside the arena. */
-  .arena:has(:global(.drop.r4)) { z-index: 20; }
+  .arena:has(:global(.drop.r4)), .arena:has(:global(.drop.r5)) { z-index: 20; }
   .arena h3 { font-size: 1.3rem; }
   .arena .title, .arena h3, .arena p, .arena label { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
   .arena .title small { color: var(--text); }

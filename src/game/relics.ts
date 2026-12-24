@@ -9,7 +9,12 @@ export const RARITIES = [
   { name: 'Rare', color: '#4da6ff', effects: 2, power: 1.3, skillRanks: 1, sell: 5, weight: 7, bossWeight: 18 },
   { name: 'Epic', color: '#b57bff', effects: 2, power: 1.7, skillRanks: 2, sell: 12, weight: 2.5, bossWeight: 9 },
   { name: 'Legendary', color: '#ffa53d', effects: 3, power: 1.8, skillRanks: 3, sell: 30, weight: 0.5, bossWeight: 3 },
+  // Never found by chance: only the first victory over a summit boss gives one.
+  { name: 'Mythic', color: '#ff4fa3', effects: 4, power: 2.3, skillRanks: 5, sell: 150, weight: 0, bossWeight: 0 },
 ];
+
+export const LEGENDARY = 4;
+export const MYTHIC = 5;
 
 export type RelicStat =
   | 'attack' | 'hp' | 'block' | 'coins' | 'xp'
@@ -72,7 +77,7 @@ function relicName(kind: RelicKind, rarity: number, theme: Theme | undefined, ra
   const noun = choose(RELIC_KINDS[kind], random);
   const prefix = choose(PREFIXES[rarity]!, random);
   if (!theme) return `${prefix} ${noun}`;
-  return `${rarity === RARITIES.length - 1 ? `${prefix} ` : ''}${noun} of ${theme.name}`;
+  return `${rarity >= LEGENDARY ? `${prefix} ` : ''}${noun} of ${theme.name}`;
 }
 
 /** Random stats; a theme takes its own first, the two defining ones in random order. */
@@ -83,22 +88,30 @@ function rollStats(count: number, theme: Theme | undefined, random: () => number
   }
   const [first, second, third] = theme.stats;
   const core = random() < 0.5 ? [first, second] : [second, first];
-  return [...core, third].slice(0, count);
+  const stats = [...core, third];
+  // A theme names three stats; anything beyond that is drawn from the rest.
+  const rest = (Object.keys(RELIC_STATS) as RelicStat[]).filter((s) => !stats.includes(s));
+  while (stats.length < count) stats.push(rest.splice(Math.floor(random() * rest.length), 1)[0]!);
+  return stats.slice(0, count);
 }
 
-export function rollRelic(id: number, floor: number, boss: boolean, random = Math.random): Relic {
+/** A relic of `floor`. With `fixed` it has that rarity and the best level and rolls close to it. */
+export function rollRelic(id: number, floor: number, boss: boolean, random = Math.random, fixed?: number): Relic {
   const weights = RARITIES.map((r) => (boss ? r.bossWeight : r.weight));
   let pick = random() * weights.reduce((a, b) => a + b, 0);
   let rarity = 0;
   while (rarity < weights.length - 1 && pick >= weights[rarity]!) pick -= weights[rarity++]!;
 
+  if (fixed !== undefined) rarity = fixed;
+
   const theme = random() < THEME_CHANCE[rarity]! ? choose(THEMES, random) : undefined;
   const kind = choose(Object.keys(RELIC_KINDS) as RelicKind[], random);
   const effects = rollStats(RARITIES[rarity]!.effects, theme, random).map((stat) => ({
     stat,
-    roll: Math.round((0.85 + random() * 0.3) * 100) / 100,
+    roll: Math.round((fixed === undefined ? 0.85 + random() * 0.3 : 1 + random() * 0.15) * 100) / 100,
   }));
-  const level = Math.max(1, floor + Math.floor(random() * (2 * LEVEL_SPREAD + 1)) - LEVEL_SPREAD);
+  const spread = fixed === undefined ? Math.floor(random() * (2 * LEVEL_SPREAD + 1)) - LEVEL_SPREAD : LEVEL_SPREAD;
+  const level = Math.max(1, floor + spread);
   const skill = RARITIES[rarity]!.skillRanks
     ? choose(theme ? theme.skills : RELIC_SKILLS, random)
     : undefined;

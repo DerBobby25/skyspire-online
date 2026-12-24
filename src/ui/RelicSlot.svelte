@@ -19,7 +19,7 @@
 
   // Where the sparks of the rarer relics sit, in percent of the slot.
   const SPARKS = [[78, 18], [16, 58], [66, 62], [30, 14], [86, 44], [48, 74]];
-  const SPARKS_PER_RARITY = [0, 0, 0, 2, 6];
+  const SPARKS_PER_RARITY = [0, 0, 0, 2, 6, 6];
 </script>
 
 <button
@@ -56,7 +56,8 @@
       <!-- What makes rarer relics stand out; it all lies behind the relic itself. -->
       <span class="fx" aria-hidden="true">
         <span class="glow"></span>
-        {#if relic.rarity === 4}<span class="rays"></span>{/if}
+        {#if relic.rarity >= 4}<span class="rays"></span>{/if}
+        {#if relic.rarity === 5}<span class="rainbow"></span>{/if}
         {#if relic.rarity === 2}<span class="ripple"></span>{/if}
         {#each SPARKS.slice(0, SPARKS_PER_RARITY[relic.rarity]) as [x, y], i}
           <span class="spark" style:left="{x}%" style:top="{y}%" style:--turn={i}></span>
@@ -119,13 +120,29 @@
   }
   .rarity-4 > :global(svg) { filter: drop-shadow(0 0 4px var(--rarity)); animation: float 2.6s var(--offset) ease-in-out infinite alternate; }
 
+  /* Mythic: everything legendary does, in all colours of the rainbow. */
+  .rarity-5 .glow { box-shadow: inset 0 0 22px 5px #fff; opacity: 0.35; animation-duration: 1.6s; }
+  .rarity-5 .spark { width: 12px; height: 12px; margin: -6px; background: #fff; animation-duration: 2s; }
+  .rarity-5 .rays { opacity: 0.8; animation-duration: 6s; background: repeating-conic-gradient(#ff3b5c 0 9deg, #0000 16deg 30deg, #ffb52e 36deg 45deg, #0000 52deg 66deg, #5fff7a 72deg 81deg, #0000 88deg 102deg, #35c8ff 108deg 117deg, #0000 124deg 138deg, #b56bff 144deg 153deg, #0000 160deg 180deg); }
+  .rainbow {
+    inset: 0; padding: 4px; animation: spin-hue 2.4s linear infinite;
+    background: conic-gradient(from var(--spin), #ff3b5c, #ffb52e, #fff15a, #5fff7a, #35c8ff, #b56bff, #ff3b5c);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .rarity-5 .fx { z-index: -1; }
+  .slot.rarity-5 { border-color: #fff; background: #1a1030; }
+  .rarity-5 > :global(svg) { color: #fff; filter: drop-shadow(0 0 5px #fff); animation: float 2.2s var(--offset) ease-in-out infinite alternate; }
+  .rarity-5 .stats { --mark: 0.72rem; gap: 0; }
+  @property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @keyframes spin-hue { to { --spin: 360deg; } }
+
   @keyframes breathe { to { opacity: 0.75; } }
   @keyframes ripple { 0% { opacity: 0; transform: scale(0.4); } 17% { opacity: 0.25; } 77%, 100% { opacity: 0; transform: scale(1.4); } }
   @keyframes twinkle { 0%, 55%, 100% { opacity: 0; transform: scale(0.3); } 75% { opacity: 1; transform: scale(1) rotate(45deg); } }
   @keyframes turn { to { transform: rotate(360deg); } }
   @keyframes float { to { translate: 0 -12%; } }
   @media (prefers-reduced-motion: reduce) {
-    .glow, .rays, .rarity-4 > :global(svg) { animation: none; }
+    .glow, .rays, .rainbow, .rarity-4 > :global(svg), .rarity-5 > :global(svg) { animation: none; }
     .spark, .ripple { display: none; }
   }
 </style>

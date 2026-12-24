@@ -3,7 +3,7 @@ import { BALANCE } from './balance';
 import { reviveDungeon } from './dungeonSave';
 import { noGear, type GearId } from './gear';
 import { PREFIXES, RELIC_KINDS, type RelicKind } from './relicNames';
-import { INVENTORY_SIZE, RARITIES, RELIC_SKILLS, RELIC_SLOTS, RELIC_STATS, type Relic, type RelicStat } from './relics';
+import { INVENTORY_SIZE, LEGENDARY, RARITIES, RELIC_SKILLS, RELIC_SLOTS, RELIC_STATS, type Relic, type RelicStat } from './relics';
 import { SKILLS, pointsSpent, type Ranks } from './skills';
 import { NAME_LENGTH, newFight, newGame, type GameState } from './state';
 import { cleanLook } from './look';
@@ -79,7 +79,8 @@ function relics(value: unknown, limit: number): Relic[] {
     const kinds = Object.keys(RELIC_KINDS) as RelicKind[];
     const kind = Object.hasOwn(RELIC_KINDS, r.kind) ? (r.kind as RelicKind) : kinds[id % kinds.length]!;
     const name =
-      typeof r.name === 'string' ? r.name.slice(0, 60) : `${PREFIXES[r.rarity]![id % 4]} ${RELIC_KINDS[kind][id % 3]}`;
+      // Legendaries were once called "Mythic ...", which is now a rarity of its own.
+      typeof r.name === 'string' ? r.name.slice(0, 60).replace(/^Mythic /, r.rarity === LEGENDARY ? 'Exalted ' : 'Mythic ') : `${PREFIXES[r.rarity]![id % 4]} ${RELIC_KINDS[kind][id % 3]}`;
     const slot = Number.isInteger(r.slot) && r.slot >= 0 && r.slot < INVENTORY_SIZE ? (r.slot as number) : undefined;
     return { id, rarity: r.rarity, level: count(r.level, 1), kind, name, slot, effects, skill };
   });
@@ -126,7 +127,7 @@ export function deserialize(text: string): GameState {
   }
   s.equipped = relics(data.equipped, RELIC_SLOTS).map(({ slot, ...relic }) => relic);
   s.inventory = placed(relics(data.inventory, INVENTORY_SIZE));
-  s.autoSell = Number.isInteger(data.autoSell) ? Math.min(RARITIES.length - 1, Math.max(-1, data.autoSell)) : -1;
+  s.autoSell = Number.isInteger(data.autoSell) ? Math.min(LEGENDARY - 1, Math.max(-1, data.autoSell)) : -1;
   s.nextRelicId = Math.max(1, ...[...s.equipped, ...s.inventory].map((r) => r.id + 1), count(data.nextRelicId ?? 1, 1));
   s.highestFloor = count(data.highestFloor, 1);
   s.floor = Math.min(count(data.floor, 1), s.highestFloor);

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { equipRelic, moveRelic, sellRelic, sortInventory, unequipRelic } from '../game/engine';
   import { format } from '../game/format';
-  import { INVENTORY_SIZE, RARITIES, RELIC_SLOTS, sellPrice } from '../game/relics';
+  import { INVENTORY_SIZE, LEGENDARY, RARITIES, RELIC_SLOTS, sellPrice } from '../game/relics';
   import type { GameState } from '../game/state';
   import RelicCard from './RelicCard.svelte';
   import RelicSlot from './RelicSlot.svelte';
@@ -127,7 +127,7 @@
   Sell new drops automatically:
   <select value={view.autoSell} onchange={(e) => act((s) => (s.autoSell = Number(e.currentTarget.value)))}>
     <option value={-1}>never</option>
-    {#each RARITIES.slice(0, -1) as rarity, i (rarity.name)}
+    {#each RARITIES.slice(0, LEGENDARY) as rarity, i (rarity.name)}
       <option value={i}>{rarity.name}{i ? ' and below' : ''}</option>
     {/each}
   </select>

@@ -8,9 +8,9 @@
   let rarity = $derived(RARITIES[relic.rarity]!);
 </script>
 
-<div class="card" style:--rarity={rarity.color}>
+<div class={['card', `tier-${relic.rarity}`]} style:--rarity={rarity.color}>
   <b class="rarity-{relic.rarity}">{relic.name}</b>
-  <small>{rarity.name} · Lv {relic.level}</small>
+  <small class="tier">{rarity.name} · Lv {relic.level}</small>
   {#each relic.effects as effect (effect.stat)}
     <span class="line"><RelicMark stat={effect.stat} />+{formatStat(effectValue(relic, effect))}{RELIC_STATS[effect.stat].percent ? '%' : ''} {RELIC_STATS[effect.stat].label}</span>
   {/each}
@@ -32,6 +32,20 @@
     background: linear-gradient(100deg, #ffd35a, #ff8a1f, #ff3b30, #ff8a1f, #ffd35a) 0 0 / 200% 100%;
     background-clip: text; animation: shimmer 2.4s linear infinite;
   }
+  /* Mythic: a running rainbow through the name, the rarity and the frame. */
+  .tier-5 {
+    --rainbow: linear-gradient(100deg, #ff3b5c, #ffb52e, #fff15a, #5fff7a, #35c8ff, #b56bff, #ff3b5c);
+    border-color: transparent;
+    background: linear-gradient(#0a0f1ff5, #0a0f1ff5) padding-box, var(--rainbow) 0 0 / 200% 100% border-box;
+    animation: shimmer 2s linear infinite; box-shadow: 0 0 16px #ff4fa380, 0 0 28px #35c8ff50, 0 6px 20px #000a;
+  }
+  .tier-5 b, .tier-5 .tier {
+    width: fit-content; background: var(--rainbow) 0 0 / 200% 100%; background-clip: text; color: transparent;
+    animation: shimmer 1.6s linear infinite;
+  }
+  .tier-5 b { font-size: 1.1rem; }
+  .tier-5 .tier { font-weight: 800; letter-spacing: 0.06em; }
+  @media (prefers-reduced-motion: reduce) { .tier-5, .tier-5 b, .tier-5 .tier { animation: none; } }
   @keyframes shimmer { to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { b.rarity-4 { animation: none; } }
   .line { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; line-height: 1.6; }

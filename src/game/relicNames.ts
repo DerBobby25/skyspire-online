@@ -20,11 +20,12 @@ export const PREFIXES = [
   ['Polished', 'Sturdy', 'Engraved', 'Fine'],
   ['Gleaming', 'Runed', 'Silvered', 'Vivid'],
   ['Arcane', 'Ancient', 'Radiant', 'Sovereign'],
-  ['Mythic', 'Celestial', 'Eternal', 'Transcendent'],
+  ['Exalted', 'Celestial', 'Eternal', 'Transcendent'],
+  ['Primordial', 'Genesis', 'Empyrean', 'Worldheart'],
 ];
 
 /** How often a relic of each rarity follows a theme. */
-export const THEME_CHANCE = [0.15, 0.3, 0.55, 0.8, 0.95];
+export const THEME_CHANCE = [0.15, 0.3, 0.55, 0.8, 0.95, 0.95];
 
 export interface Theme {
   name: string;

@@ -5,7 +5,7 @@ import {
 import { inDungeon } from './dungeon';
 import { floorInfo, isSummit } from './floors';
 import {
-  BOSS_DROP_CHANCE, DROP_CHANCE, INVENTORY_SIZE, RARITIES, RELIC_SLOTS, relicScore, rollRelic, sellPrice, type Relic,
+  BOSS_DROP_CHANCE, DROP_CHANCE, INVENTORY_SIZE, MYTHIC, RARITIES, RELIC_SLOTS, relicScore, rollRelic, sellPrice, type Relic,
 } from './relics';
 import { GEAR, gearDef, type GearId } from './gear';
 import { pointsSpent, rankCost, skillDef, type ArtId } from './skills';
@@ -96,7 +96,10 @@ export function collectRelic(s: GameState, relic: Relic): void {
     return;
   }
   if (s.inventory.length >= INVENTORY_SIZE) {
-    const weakest = [...s.inventory, relic].reduce((x, y) => (relicScore(y) < relicScore(x) ? y : x));
+    // Mythic relics are one of a kind, so they are never sold to make room.
+    const all = [...s.inventory, relic];
+    const sellable = all.filter((r) => r.rarity < MYTHIC);
+    const weakest = (sellable.length ? sellable : all).reduce((x, y) => (relicScore(y) < relicScore(x) ? y : x));
     s.coins = s.coins.plus(sellPrice(weakest));
     addLog(s, 'Inventory full: sold the weakest relic.');
     if (weakest === relic) return;
@@ -116,6 +119,13 @@ function dropRelics(s: GameState, boss: boolean, count: number): void {
   }
 }
 
+/** The one relic a summit boss leaves behind the first time it falls. */
+function dropMythic(s: GameState): void {
+  const relic = rollRelic(s.nextRelicId++, s.floor, true, Math.random, MYTHIC);
+  addHit(s, 'enemy', new Decimal(relic.rarity), false, 'relic');
+  collectRelic(s, relic);
+}
+
 function winFight(s: GameState, count: number): void {
   const stats = computeStats(s);
   const boss = s.fight.isBoss;
@@ -125,7 +135,9 @@ function winFight(s: GameState, count: number): void {
   s.coins = s.coins.plus(reward.coins.times(count));
   gainXp(s, reward.xp.times(count));
   if (count > 1) addHit(s, 'enemy', new Decimal(count), false, 'overkill');
-  if (!repeat) dropRelics(s, boss, count);
+  if (boss && isSummit(s.floor)) {
+    if (!repeat) dropMythic(s);
+  } else dropRelics(s, boss, count);
 
   if (repeat) {
     addLog(s, `${floorInfo(s.floor).boss} fell again. There was little left to take.`);

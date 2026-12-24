@@ -6,7 +6,7 @@ import {
 } from './engine';
 import { format } from './format';
 import { RELIC_KINDS, THEMES } from './relicNames';
-import { INVENTORY_SIZE, effectValue, rollRelic, type Relic } from './relics';
+import { INVENTORY_SIZE, MYTHIC, effectValue, rollRelic, type Relic } from './relics';
 import { computeStats } from './stats';
 import { deserialize, serialize } from './save';
 import { playIdle } from './simulate';
@@ -441,6 +441,24 @@ describe('summit floors', () => {
     expect(s.fight.enemyMaxHp.div(bossMaxHp(99)).toNumber()).toBeCloseTo(5.5 * 1.19);
     expect(s.fight.timeLeft).toBe(150);
     expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(0.84 * BALANCE.bossDamageFactor);
+  });
+
+  it('leaves a mythic relic behind the first time, and only then', () => {
+    const beat = (s: GameState) => {
+      s.level = 5000;
+      s.gear.blade = 400;
+      s.gear.coat = 400;
+      challengeBoss(s);
+      s.fight.enemyHp = new Decimal(1);
+      for (let i = 0; i < 100 && s.fight.isBoss; i++) tick(s, 0.1);
+      return [...s.equipped, ...s.inventory].filter((r) => r.rarity === MYTHIC);
+    };
+    const first = beat(at(100));
+    expect(first).toHaveLength(1);
+    expect(first[0]!.level).toBe(103);
+    expect(first[0]!.effects).toHaveLength(4);
+    expect(new Set(first[0]!.effects.map((e) => e.stat)).size).toBe(4);
+    expect(beat(at(101, 100))).toHaveLength(0);
   });
 
   it('pays little and clears nothing when beaten again', () => {

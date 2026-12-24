@@ -11,6 +11,7 @@
     { time: 1.8, rings: 2, sparks: 10 },
     { time: 2.3, rings: 2, sparks: 16 },
     { time: 3.2, rings: 3, sparks: 30 },
+    { time: 4.5, rings: 4, sparks: 44 },
   ];
   let show = $derived(SHOWS[rarity]!);
 </script>
@@ -56,13 +57,19 @@
   .rays { width: 340px; height: 340px; left: -170px; top: -170px; border-radius: 50%; background: repeating-conic-gradient(var(--c) 0 9deg, transparent 9deg 30deg); mask-image: radial-gradient(closest-side, #000 20%, transparent); animation: rays var(--time) linear forwards; }
 
   /* Epic and up: the gem turns as it arrives. */
-  .r3 .gem, .r4 .gem { animation-name: spin-in; }
-  .r4 .gem { width: 76px; height: 91px; left: -38px; top: -46px; }
-  .r4 .label { top: 60px; font-size: 2.6rem; letter-spacing: 0.08em; text-transform: uppercase; }
-  .r4 .beam { width: 150px; left: -75px; }
-  .r4 .rays { width: 620px; height: 620px; left: -310px; top: -310px; }
-  .r4 .ring { width: 340px; height: 80px; left: -170px; top: -4px; }
+  .r3 .gem, .r4 .gem, .r5 .gem { animation-name: spin-in; }
+  .r4 .gem, .r5 .gem { width: 76px; height: 91px; left: -38px; top: -46px; }
+  .r4 .label, .r5 .label { top: 60px; font-size: 2.6rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .r4 .beam, .r5 .beam { width: 150px; left: -75px; }
+  .r4 .rays, .r5 .rays { width: 620px; height: 620px; left: -310px; top: -310px; }
+  .r4 .ring, .r5 .ring { width: 340px; height: 80px; left: -170px; top: -4px; }
   .flash { position: fixed; inset: -100vmax; background: radial-gradient(circle, #fff6d0 0, var(--c) 12%, transparent 40%); opacity: 0; animation: flash 0.7s ease-out forwards; }
+
+  /* Mythic: the whole show keeps turning through the rainbow. */
+  /* The colour itself runs, not a filter on the whole drop: that would pin the page-wide flash inside the page and make it scroll. */
+  .drop.r5 { animation: life var(--time) linear forwards, hues 1.2s linear infinite; }
+  .r5 .label { -webkit-text-stroke: 0; color: transparent; text-shadow: none; filter: drop-shadow(0 0 6px #000) drop-shadow(0 2px 2px #000); background: linear-gradient(90deg, #ff3b5c, #ffb52e, #fff15a, #5fff7a, #35c8ff, #b56bff); background-clip: text; }
+  @keyframes hues { 0%, 100% { --c: #ff3b5c; } 17% { --c: #ffb52e; } 34% { --c: #fff15a; } 50% { --c: #5fff7a; } 67% { --c: #35c8ff; } 84% { --c: #b56bff; } }
 
   @keyframes life { to { opacity: 1; } }
   @keyframes pop {
@@ -97,6 +104,7 @@
   /* Without animations: the gem and its name, standing still until it goes. */
   @media (prefers-reduced-motion: reduce) {
     .flash, .rays, .beam, .ring, .spark { display: none; }
+    .drop.r5 { animation: life var(--time) linear forwards; }
     .gem, .label, .r3 .gem, .r4 .gem { animation: none; }
   }
 </style>
