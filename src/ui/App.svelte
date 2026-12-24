@@ -56,6 +56,8 @@
   let nextKey = 0;
 
   let sprite: SVGSVGElement;
+  let figure: HTMLDivElement;
+  let dungeonFigure = $state<HTMLDivElement>();
   let dungeonSprite = $state<SVGSVGElement>();
   // A run in progress is where the player left off.
   let tab = $state<'tower' | 'dungeon'>(inDungeon(game) ? 'dungeon' : 'tower');
@@ -87,6 +89,21 @@
     );
   }
 
+  /** A hit on the hero: a short jolt with a red flash. */
+  function shakeHero() {
+    if (reducedMotion.matches) return;
+    (inDungeon(game) ? dungeonFigure : figure)?.animate(
+      [
+        { transform: 'none' },
+        { transform: 'translateX(-7px) rotate(-4deg)', filter: 'brightness(1.4) sepia(1) hue-rotate(-50deg) saturate(4)' },
+        { transform: 'translateX(6px) rotate(3deg)' },
+        { transform: 'translateX(-3px)' },
+        { transform: 'none' },
+      ],
+      { duration: 240, easing: 'ease-out' },
+    );
+  }
+
   const monster = (s: GameState) => `${s.floor}-${s.fight.enemyIndex}-${s.fight.isBoss}`;
   let lastMonster = monster(game);
 
@@ -104,6 +121,7 @@
       // Misses do not move the enemy; one shake per update, the critical one wins.
       const landed = game.hits.filter((hit) => hit.target === 'enemy' && hit.kind === 'damage');
       if (landed.length) shakeEnemy(landed.some((hit) => hit.crit));
+      if (game.hits.some((hit) => hit.target === 'hero' && hit.kind === 'damage')) shakeHero();
       const fresh = game.hits.map((hit) => ({ ...hit, key: nextKey++, x: 30 + Math.random() * 40 }));
       floats = [...floats, ...fresh].slice(-24);
       for (const hit of game.hits) {
@@ -271,7 +289,7 @@
 
   {#if tab === 'dungeon'}
     <section class="dungeon">
-      <Dungeon {view} {act} floats={inDungeon(view) ? floats : []} done={removeFloat} bind:sprite={dungeonSprite} />
+      <Dungeon {view} {act} floats={inDungeon(view) ? floats : []} done={removeFloat} bind:sprite={dungeonSprite} bind:figure={dungeonFigure} />
     </section>
   {/if}
 
@@ -282,7 +300,6 @@
     <h2><Icon name="hero" /> {view.name || 'Climber'} · Lv {format(view.level)}</h2>
     <div class="stage">
       <Bar value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(view.heroHp)} / {formatHp(stats.maxHp)}" />
-      <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
     </div>
     <div class="stage">
       <Bar value={view.xp.div(xpToNext(view.level)).toNumber()} color="#3b6fd4" label="XP {format(view.xp)} / {format(xpToNext(view.level))}" />
@@ -291,7 +308,11 @@
       {/key}
     </div>
     <div class="figure">
-      <HeroPortrait gear={view.gear} />
+      <!-- What happens to the hero shows on the hero: damage and healing numbers, and the jolt. -->
+      <div class="portrait-box">
+        <div class="jolt" bind:this={figure}><HeroPortrait gear={view.gear} /></div>
+        <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
+      </div>
       <HeroStats {view} {stats} />
     </div>
 
@@ -480,7 +501,8 @@
   .side > :global(*) { flex-shrink: 0; }
   /* Same tiles as in the skill tree. */
   .figure { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.6rem; align-items: center; height: 9.8rem; flex-shrink: 0; }
-  .figure > :global(svg) { height: 9.8rem; }
+  .portrait-box, .jolt { position: relative; height: 9.8rem; }
+  .portrait-box :global(.layer span.hero) { bottom: 42%; font-size: 1.25rem; }
   .arts { display: flex; flex-direction: column; gap: 0.3rem; }
   .tile { position: relative; }
   .art { width: 100%; height: 40px; display: flex; align-items: center; gap: 0.4rem; padding: 0 0.4rem; text-align: left; border-color: var(--gold); }

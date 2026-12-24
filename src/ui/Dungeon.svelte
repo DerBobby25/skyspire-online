@@ -18,12 +18,13 @@
   import MonsterSprite from './MonsterSprite.svelte';
   import SkillIcon from './SkillIcon.svelte';
 
-  let { view, act, floats, done, sprite = $bindable() }: {
+  let { view, act, floats, done, sprite = $bindable(), figure = $bindable() }: {
     view: GameState;
     act: (action: (s: GameState) => unknown) => void;
     floats: Float[];
     done: (key: number) => void;
     sprite?: SVGSVGElement;
+    figure?: HTMLDivElement;
   } = $props();
 
   // `view` is replaced ten times a second, which also moves the countdowns along.
@@ -204,11 +205,13 @@
 
     <div class="panel hero">
       <h3>{view.name || 'Climber'}</h3>
-      <div class="figure"><HeroPortrait gear={view.gear} /></div>
+      <div class="figure">
+        <div class="jolt" bind:this={figure}><HeroPortrait gear={view.gear} /></div>
+        <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} {done} />
+      </div>
       {#if stats}
         <div class="hp">
           <Bar value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(run.hp)} / {formatHp(stats.maxHp)}" />
-          <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} {done} />
         </div>
         <small>Attack {format(stats.attack)} · {(1 / stats.attackInterval).toFixed(2)}/s · Crit {Math.round(stats.critChance * 100)}%</small>
       {/if}
@@ -271,7 +274,9 @@
   .lobby, .run { display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
   .lobby > .panel { grid-column: 1 / 3; }
   .hero { grid-column: 1; grid-row: 1; }
-  .figure { height: 11rem; }
+  .figure { position: relative; height: 11rem; flex-shrink: 0; }
+  .jolt { height: 100%; }
+  .figure :global(.layer span.hero) { bottom: 42%; font-size: 1.4rem; }
   .buffs { grid-column: 2; grid-row: 1; }
   .stage {
     grid-column: 3; grid-row: 1; position: sticky; top: 0.5rem; min-height: var(--stage);
