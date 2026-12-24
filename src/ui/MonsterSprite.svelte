@@ -1,6 +1,10 @@
 <!-- The figure of a monster, drawn inside a 120×100 svg owned by the parent. -->
 <script lang="ts">
-  let { theme, index, rank = 'monster' }: { theme: number; index: number; rank?: 'monster' | 'elite' | 'boss' } = $props();
+  let { theme, index, rank: given = 'monster' }: { theme: number; index: number; rank?: 'monster' | 'elite' | 'boss' | 'ancient' } = $props();
+
+  /** The ancient boss of a dungeon: a tower boss with everything turned up once more. */
+  let ancient = $derived(given === 'ancient');
+  let rank = $derived(given === 'ancient' ? 'boss' : given);
 
   // Same order as the enemy names of each theme.
   const SHAPES = [
@@ -43,6 +47,20 @@
     <circle class="ember" style:animation-delay="{delay}s" cx={x} cy={y} r="1.8" />
   {/each}
 {/if}
+
+  {#if ancient}
+    <g aria-hidden="true">
+      <!-- A dark sun with a rune wheel. -->
+      <circle class="abyss" cx="60" cy="40" r="66" />
+      <g class="wheel"><circle cx="60" cy="40" r="68" /><circle class="teeth" cx="60" cy="40" r="74" /></g>
+      <g class="wheel back"><circle cx="60" cy="40" r="56" /></g>
+      <!-- Great torn wings. -->
+      <path class="great left" d="M48 44 C30 8 2 -12 -40 -10 C-26 2 -26 10 -32 16 C-18 14 -14 22 -20 32 C-6 26 0 34 -6 46 C8 38 16 44 12 58 C24 48 36 54 46 62 Z" />
+      <path class="great right" d="M72 44 C90 8 118 -12 160 -10 C146 2 146 10 152 16 C138 14 134 22 140 32 C126 26 120 34 126 46 C112 38 104 44 108 58 C96 48 84 54 74 62 Z" />
+      <path class="bones left" d="M48 44 C30 12 2 -8 -38 -9 M30 24 L-31 15 M32 30 L-19 31 M36 38 L-5 45" />
+      <path class="bones right" d="M72 44 C90 12 118 -8 158 -9 M90 24 L151 15 M88 30 L139 31 M84 38 L125 45" />
+    </g>
+  {/if}
 
   {#if rank === 'boss'}
     <g aria-hidden="true">
@@ -535,6 +553,22 @@
   </g>
 {/if}
 
+{#if ancient}
+  <g aria-hidden="true">
+    <!-- Horns that float above the head, and a third eye between them. -->
+    <g class="horns">
+      <path class="horn" d="M38 4 C18 0 8 -14 10 -30 C16 -16 30 -12 46 -8 Z M82 4 C102 0 112 -14 110 -30 C104 -16 90 -12 74 -8 Z" />
+      <path class="third" d="M48 -16 Q60 -28 72 -16 Q60 -4 48 -16 Z" />
+      <ellipse class="pupil" cx="60" cy="-16" rx="2.5" ry="6" />
+    </g>
+    <!-- Crystals circling the whole figure. -->
+    {#each [0, 1, 2, 3, 4, 5] as i}
+      <path class="shard" style:animation-delay="{-i * 2}s" d="M0 -9L4.5 0L0 9L-4.5 0Z" />
+    {/each}
+    <path class="arc" d="M2 6 L14 22 L6 28 L22 50 M118 6 L106 22 L114 28 L98 50" />
+  </g>
+{/if}
+
 <style>
   .dark { fill: color-mix(in srgb, var(--theme) 55%, #0b1020); }
   .light { fill: color-mix(in srgb, var(--theme) 68%, #fff); }
@@ -560,6 +594,28 @@
   .ember { fill: var(--gold); opacity: 0; animation: ember 2s ease-out infinite; }
 
   /* A boss's presence. */
+  /* The ancient boss of a dungeon. */
+  .abyss { fill: #07020f; opacity: 0.75; stroke: #ff2d55; stroke-width: 1.5; filter: drop-shadow(0 0 8px #ff2d55); }
+  .wheel { transform-origin: 60px 40px; animation: spin 26s linear infinite; }
+  .wheel.back { animation-duration: 17s; animation-direction: reverse; }
+  .wheel circle { fill: none; stroke: #ff5470; stroke-width: 1.2; stroke-dasharray: 18 5 3 5; opacity: 0.85; }
+  .wheel .teeth { stroke: var(--theme); stroke-width: 6; stroke-dasharray: 2 13; }
+  .great { fill: color-mix(in srgb, var(--theme) 30%, #12061f); stroke: #ff2d55; stroke-width: 1.4; stroke-linejoin: round; }
+  .bones { fill: none; stroke: var(--theme); stroke-width: 1.6; stroke-linecap: round; }
+  .great.left, .bones.left { transform-origin: 48px 46px; animation: beat-l 2.4s ease-in-out infinite alternate; }
+  .great.right, .bones.right { transform-origin: 72px 46px; animation: beat-r 2.4s ease-in-out infinite alternate; }
+  .horns { animation: levitate 2.8s ease-in-out infinite alternate; }
+  .horn { fill: #1a0a14; stroke: #ff2d55; stroke-width: 1.4; stroke-linejoin: round; }
+  .third { fill: #fff0d0; stroke: #ff2d55; stroke-width: 1.6; filter: drop-shadow(0 0 5px #ff2d55); }
+  .pupil { fill: #b3002d; animation: peer 4s ease-in-out infinite; }
+  .shard { fill: #ff5470; stroke: #fff0d0; stroke-width: 0.8; offset-path: path('M-28 40 C-28 96 148 96 148 40 C148 -10 -28 -10 -28 40'); offset-rotate: 0deg; animation: orbit 12s linear infinite; }
+  .arc { fill: none; stroke: #ffd0dc; stroke-width: 1.6; opacity: 0; filter: drop-shadow(0 0 4px #ff2d55); animation: strike 3.1s steps(1) infinite; }
+  @keyframes beat-l { from { transform: rotate(-6deg); } to { transform: rotate(7deg); } }
+  @keyframes beat-r { from { transform: rotate(6deg); } to { transform: rotate(-7deg); } }
+  @keyframes levitate { to { transform: translateY(-4px); } }
+  @keyframes peer { 0%, 30%, 100% { transform: translateX(0); } 40%, 55% { transform: translateX(-5px); } 70%, 85% { transform: translateX(5px); } }
+  @keyframes strike { 0%, 100% { opacity: 0; } 62% { opacity: 1; } 66% { opacity: 0; } 70% { opacity: 0.8; } 74% { opacity: 0; } }
+
   .mighty { filter: drop-shadow(0 0 3px var(--theme)) drop-shadow(0 0 7px var(--theme)); }
   .halo { fill: var(--theme); opacity: 0.35; filter: blur(9px); animation: menace 1.4s ease-in-out infinite alternate; transform-origin: 60px 52px; }
   .rays { fill: var(--theme); opacity: 0.16; transform-origin: 60px 52px; animation: spin 18s linear infinite; }
@@ -681,6 +737,7 @@
   @media (prefers-reduced-motion: reduce) {
     .body, .body *, .shadow, .aura, .ember, .halo, .rays, .blaze, .circle { animation: none; }
     .astral-ring, .star, .seraph-wing, .crown, .blade, .cog, .scan, .antenna-spin, .lid-jaw { animation: none; }
+    .wheel, .great, .bones, .horns, .pupil, .shard, .arc { animation: none; }
     .tongue, .glint, .shock, .bolt, .shard, .spark { display: none; }
   }
 </style>

@@ -87,9 +87,9 @@
   </div>
   <div class="stage" data-stage>
     <i class="groundline" data-ground aria-hidden="true"></i>
-    <div class={['monster', { sealed: !tiers.length }]}>
-      <svg viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class="big" aria-hidden="true">
-        <MonsterSprite theme={floorInfo(preview).index} index={0} rank="boss" />
+    <div class={['monster', { sealed: !tiers.length }]} style:--theme={floorInfo(preview).color}>
+      <svg viewBox="-4 -20 128 116" preserveAspectRatio="xMidYMax meet" class="big ancient" aria-hidden="true">
+        <MonsterSprite theme={floorInfo(preview).index} index={0} rank="ancient" />
       </svg>
     </div>
     <h2>Ancient {floorInfo(preview).boss}</h2>
@@ -108,9 +108,9 @@
         <DungeonMap {run} title="Floor {run.tier} dungeon · {info?.theme}" pick={(id) => act((s) => enterRoom(s, id))} />
       {:else if run.phase === 'fight' && run.fight}
         <h3>{enemyName}</h3>
-        <div class="monster">
-          <svg bind:this={sprite} viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class={{ big: room?.kind !== 'monster' }} aria-hidden="true">
-            <MonsterSprite theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'boss' : room?.kind === 'elite' ? 'elite' : 'monster'} />
+        <div class="monster" style:--theme={info!.color}>
+          <svg bind:this={sprite} viewBox={room?.kind === 'boss' ? '-4 -20 128 116' : '0 0 120 100'} preserveAspectRatio="xMidYMax meet" class={{ big: room?.kind !== 'monster', ancient: room?.kind === 'boss' }} aria-hidden="true">
+            <MonsterSprite theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'ancient' : room?.kind === 'elite' ? 'elite' : 'monster'} />
           </svg>
           <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} {done} />
         </div>
@@ -326,7 +326,10 @@
   .monster svg { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
   .monster svg { filter: drop-shadow(0 8px 12px #0008); }
   .monster svg.big { filter: drop-shadow(0 0 12px var(--gold)); }
+  /* The ancient boss reaches beyond its box with wings and horns. */
+  .monster svg.ancient { overflow: visible; padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
   .monster.sealed { opacity: 0.35; }
+  .lobby h2, .lobby .monster ~ small { position: relative; z-index: 1; text-shadow: 0 0 6px #000, 0 2px 3px #000; }
   /* Numbers to match the size of the enemy. */
   .monster :global(.layer span) { font-size: 2.6rem; }
   .monster :global(.layer span.crit) { font-size: 4rem; }
