@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import Decimal from 'break_infinity.js';
 import {
-  abandonRun, buyItem, canEnter, chooseBuff, chooseOption, leaveShop, closeRun, difficultyFloor, dungeonTick, enterDungeon, enterRoom, inDungeon,
+  abandonRun, buyItem, canChoose, canEnter, chooseBuff, chooseOption, leaveShop, closeRun, difficultyFloor, dungeonTick, enterDungeon, enterRoom, inDungeon,
   reachable, rest, runStats, unlockedTiers, upgradeBuff, DUNGEON,
 } from './dungeon';
 import { EVENTS, rollShop } from './dungeonEvents';
@@ -32,7 +32,8 @@ function clear(s: GameState): void {
     else if (run.phase === 'reward') chooseBuff(s, run.choices[0]!);
     else if (run.phase === 'campfire') rest(s);
     else if (run.phase === 'shop') leaveShop(s);
-    else if (run.phase === 'event') chooseOption(s, run.event!.options.length - 1);
+    // Not always the same option: some cost more Glint than the run has.
+    else if (run.phase === 'event') chooseOption(s, run.event!.options.findIndex((o) => canChoose(run, o.effects)));
     else dungeonTick(s, 0.1, 0);
   }
 }

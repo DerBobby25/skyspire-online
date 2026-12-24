@@ -12,6 +12,10 @@
   import Bar from './Bar.svelte';
   import DamageNumbers, { type Float } from './DamageNumbers.svelte';
   import DungeonMap from './DungeonMap.svelte';
+  import Icon from './Icon.svelte';
+  import { BUFF_ICONS, CURSE_ICONS, EVENT_ICONS } from './icons';
+  import MonsterSprite from './MonsterSprite.svelte';
+  import Scene from './Scene.svelte';
   import SkillIcon from './SkillIcon.svelte';
 
   let { view, act, floats, done, sprite = $bindable() }: {
@@ -49,8 +53,8 @@
 
 {#if !run}
   <div class="head">
-    <h2>Dungeons</h2>
-    <span class="souls">✦ {view.dungeon.souls} Boss Souls</span>
+    <h2><Icon name="gate" /> Dungeons</h2>
+    <span class="souls"><Icon name="soul" /> {view.dungeon.souls} Boss Souls</span>
   </div>
   <small>
     Entering freezes your gear, skills and relics, and the tower pauses. HP carries over from room to room and only
@@ -58,12 +62,14 @@
   </small>
   <div class="list">
     <div class="entry locked">
+      <span class="art-gate"><Icon name="lock" size="3rem" /></span>
       <b>Floor {nextTier(view.highestFloor)} dungeon</b>
       <small>Unlocks when you reach floor {nextTier(view.highestFloor)}.</small>
     </div>
     {#each tiers as tier (tier)}
       {const left = $derived(cooldownLeft(view, tier, now))}
-      <div class="entry">
+      <div class="entry" style:--theme={floorInfo(tier).color}>
+        <span class="art-gate"><Icon name="gate" size="3.5rem" /></span>
         <b>Floor {tier} dungeon · {floorInfo(tier).theme}</b>
         <small>Recommended strength: floor {difficultyFloor(tier)}</small>
         <small>{view.dungeon.cleared.includes(tier) ? '✔ Cleared' : 'First clear: Boss Soul and a bigger reward'}</small>
@@ -75,7 +81,7 @@
   </div>
 {:else}
   <div class="head">
-    <h2>Floor {run.tier} dungeon</h2>
+    <h2><Icon name="gate" /> Floor {run.tier} dungeon · {info?.theme}</h2>
     {#if run.phase !== 'over'}<button onclick={giveUp}>Give up</button>{/if}
   </div>
   <div class="run">
@@ -86,17 +92,9 @@
       {:else if run.phase === 'fight' && run.fight}
         <h3>{enemyName}</h3>
         <div class="monster">
+          <Scene theme={info!.index} />
           <svg bind:this={sprite} viewBox="0 0 120 100" class={{ big: room?.kind !== 'monster' }} aria-hidden="true">
-            <ellipse cx="60" cy="90" rx="34" ry="6" fill="#000" opacity="0.4" />
-            {#if room?.kind === 'boss'}
-              <path d="M25 85 L30 40 L18 12 L45 30 L60 8 L75 30 L102 12 L90 40 L95 85 Z" fill={info?.color} />
-            {:else if room?.kind === 'elite'}
-              <path d="M22 86 L30 45 L14 22 L42 34 L60 18 L78 34 L106 22 L90 45 L98 86 Z" fill={info?.color} />
-            {:else}
-              <path d="M30 85 Q25 35 60 32 Q95 35 90 85 Z" fill={info?.color} />
-            {/if}
-            <circle cx="50" cy="55" r="4" fill="#0b1020" />
-            <circle cx="70" cy="55" r="4" fill="#0b1020" />
+            <MonsterSprite theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'boss' : room?.kind === 'elite' ? 'elite' : 'monster'} />
           </svg>
           <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} {done} />
         </div>
@@ -106,9 +104,11 @@
         </small>
       {:else if run.phase === 'reward'}
         <h3>{room?.kind === 'elite' ? 'Choose a legendary buff' : 'Choose a buff'}</h3>
+        <span class={['emblem', { gold: room?.kind === 'elite' }]}><Icon name={room?.kind === 'elite' ? 'crown' : 'chest'} size="3.5rem" /></span>
         <div class="cards">
           {#each run.choices as id (id)}
             <button class={['card', { legendary: buffDef(id)!.legendary }]} onclick={() => act((s) => chooseBuff(s, id))}>
+              <Icon name={BUFF_ICONS[id]!} size="2.4rem" />
               <b>{buffDef(id)!.name}</b>
               <span>{effect(id, false)}</span>
             </button>
@@ -116,19 +116,22 @@
         </div>
       {:else if run.phase === 'shop'}
         <h3>Shop</h3>
-        <p class="glint">◆ {run.glint} Glint</p>
+        <span class="emblem shop"><Icon name="bag" size="3.5rem" /></span>
+        <p class="glint"><Icon name="glint" /> {run.glint} Glint</p>
         <div class="cards">
           {#each run.shop as item, i}
             <button class={['card', { legendary: buffDef(item.id)!.legendary }]} disabled={item.sold || run.glint < item.price} onclick={() => act((s) => buyItem(s, i))}>
+              <Icon name={BUFF_ICONS[item.id]!} size="2.4rem" />
               <b>{buffDef(item.id)!.name}</b>
               <span>{effect(item.id, false)}</span>
-              <span class="glint">{item.sold ? 'Sold' : `◆ ${item.price}`}</span>
+              <span class="glint">{#if item.sold}Sold{:else}<Icon name="glint" /> {item.price}{/if}</span>
             </button>
           {/each}
         </div>
         <button onclick={() => act(leaveShop)}>Leave the shop</button>
       {:else if run.phase === 'event' && run.event}
         <h3>{run.event.title}</h3>
+        <span class="emblem event"><Icon name={EVENT_ICONS[run.event.title] ?? 'eye'} size="4.5rem" /></span>
         <p class="story">{run.event.story}</p>
         <div class="cards">
           {#each run.event.options as option, i}
@@ -148,6 +151,11 @@
         </div>
       {:else if run.phase === 'campfire'}
         <h3>Campfire</h3>
+        <svg class="fire" viewBox="0 0 60 60" aria-hidden="true">
+          <path class="flame" d="M30 4c4 12 18 16 16 30-1 9-8 14-16 14s-15-5-16-14c-1-8 4-12 7-16 0 7 2 9 5 10 0-9-3-14 4-24z" fill="#f0893b" />
+          <path class="flame inner" d="M30 24c3 8 10 10 9 17-1 5-5 7-9 7s-9-3-9-8c0-4 2-6 4-8 0 3 1 4 3 5 0-5-1-8 2-13z" fill="#ffd35a" />
+          <path d="M8 46l44 12 M52 46L8 58" stroke="#8a5a3b" stroke-width="5" stroke-linecap="round" />
+        </svg>
         <button class="card" onclick={() => act(rest)}>
           <b>Rest</b>
           <span>Heal to full HP</span>
@@ -157,6 +165,7 @@
           {#each run.buffs as owned, i}
             {#if !owned.plus}
               <button class={['card', { legendary: buffDef(owned.id)!.legendary }]} onclick={() => act((s) => upgradeBuff(s, i))}>
+                <Icon name={BUFF_ICONS[owned.id]!} size="2.4rem" />
                 <b>{label(owned)}+</b>
                 <span>{effect(owned.id, false)}</span>
                 <span class="up">→ {effect(owned.id, true)}</span>
@@ -165,11 +174,12 @@
           {/each}
         </div>
       {:else if run.result}
+        <span class={['emblem', run.result.won ? 'gold' : 'bad-end']}><Icon name={run.result.won ? 'crown' : 'skull'} size="5rem" /></span>
         <h3 class={run.result.won ? 'won' : 'lost'}>{run.result.won ? 'Dungeon cleared!' : 'Run failed'}</h3>
         {#if run.result.won}
           <p class="gain">+{format(run.result.coins)} coins</p>
           <p class="gain">+{format(run.result.xp)} XP</p>
-          {#if run.result.first}<p class="souls">+1 Boss Soul</p>{/if}
+          {#if run.result.first}<p class="souls"><Icon name="soul" /> +1 Boss Soul</p>{/if}
         {:else}
           <p><small>You leave with nothing this time.</small></p>
         {/if}
@@ -194,20 +204,20 @@
           </button>
         {/each}
       {/if}
-      <p class="glint">◆ {run.glint} Glint</p>
+      <p class="glint"><Icon name="glint" /> {run.glint} Glint</p>
       <h3>Buffs</h3>
       {#each run.buffs as owned}
         <div class={['buff', { legendary: buffDef(owned.id)!.legendary }]}>
-          <b>{label(owned)}</b>
-          <small>{effect(owned.id, owned.plus)}</small>
+          <Icon name={BUFF_ICONS[owned.id]!} size="1.6rem" />
+          <span><b>{label(owned)}</b><small>{effect(owned.id, owned.plus)}</small></span>
         </div>
       {:else}
         <small>Win fights to collect buffs.</small>
       {/each}
       {#each run.curses as id}
         <div class="buff curse">
-          <b>{curseDef(id)!.name}</b>
-          <small>{curseDef(id)!.text}</small>
+          <Icon name={CURSE_ICONS[id]!} size="1.6rem" />
+          <span><b>{curseDef(id)!.name}</b><small>{curseDef(id)!.text}</small></span>
         </div>
       {/each}
     </aside>
@@ -215,6 +225,17 @@
 {/if}
 
 <style>
+  .art-gate { display: flex; justify-content: center; padding: 0.6rem; border-radius: 6px; color: var(--theme, var(--muted)); background: color-mix(in srgb, var(--theme, #888) 16%, transparent); }
+  .emblem { display: flex; justify-content: center; color: var(--muted); }
+  .emblem.gold { color: var(--gold); }
+  .emblem.shop { color: #6ee7a0; }
+  .emblem.event { color: #c79bff; }
+  .emblem.bad-end { color: #ff6b6b; }
+  .fire { width: 6rem; height: 6rem; align-self: center; filter: drop-shadow(0 0 16px #f0893b99); }
+  .flame { transform-origin: 30px 48px; animation: flicker 0.9s ease-in-out infinite alternate; }
+  .flame.inner { animation-duration: 0.55s; }
+  @keyframes flicker { to { transform: scale(0.92, 1.08) skewX(3deg); } }
+  @media (prefers-reduced-motion: reduce) { .flame { animation: none; } }
   .glint { color: #7fe7e0; font-weight: 600; }
   .notice { color: #7fe7e0; }
   .story { color: var(--muted); }
@@ -233,8 +254,8 @@
   .locked { opacity: 0.55; border-style: dashed; }
   .run { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; align-items: start; }
   .stagebox { display: flex; flex-direction: column; gap: 0.8rem; min-height: 36rem; text-align: center; justify-content: center; }
-  .monster { position: relative; height: 16rem; }
-  .monster svg { width: 100%; height: 100%; }
+  .monster { position: relative; height: 16rem; width: min(100%, 22rem); align-self: center; border-radius: 8px; overflow: hidden; }
+  .monster > :global(svg:not([viewBox="0 0 200 160"])) { position: relative; width: 100%; height: 100%; }
   .monster svg.big { filter: drop-shadow(0 0 12px var(--gold)); }
   .rage { color: #ff6b6b; font-weight: 600; }
   .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
@@ -248,7 +269,8 @@
   .art { display: flex; align-items: center; gap: 0.4rem; height: 40px; padding: 0 0.4rem; text-align: left; border-color: var(--gold); }
   .art b { flex: 1; font-size: 0.85rem; }
   .art span { font-size: 0.75rem; color: var(--accent); }
-  .buff { border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; }
+  .buff { display: flex; align-items: center; gap: 0.5rem; border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; }
+  .buff small { display: block; }
   .buff.legendary { border-color: var(--gold); }
   .buff b { display: block; font-size: 0.85rem; }
   .won { color: #6ee7a0; font-size: 1.6rem; }

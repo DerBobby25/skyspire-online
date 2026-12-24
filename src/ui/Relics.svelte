@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { equipRelic, moveRelic, sellRelic, sortInventory, unequipRelic } from '../game/engine';
   import { format } from '../game/format';
   import { INVENTORY_SIZE, RARITIES, RELIC_SLOTS, sellPrice } from '../game/relics';
@@ -124,7 +125,7 @@
 <div class="column">
 <div class="row">
   <h3>Inventory {view.inventory.length} / {INVENTORY_SIZE}</h3>
-  <span class="souls" title="Boss Souls from dungeons">✦ {view.dungeon.souls}</span>
+  <span class="souls" title="Boss Souls from dungeons"><Icon name="soul" /> {view.dungeon.souls}</span>
   <button onclick={() => act(sortInventory)}>Sort</button>
 </div>
 <div class="grid inventory">

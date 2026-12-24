@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { buyGear, buyMaxGear, gearCost, gearUnlocked } from '../game/engine';
   import { format } from '../game/format';
   import { GEAR, MILESTONE, gearName } from '../game/gear';
@@ -10,7 +11,7 @@
 </script>
 
 <div class="row">
-  <h3>Equipment <small>Shift-click buys 10</small></h3>
+  <h3><Icon name="anvil" /> Equipment <small>Shift-click buys 10</small></h3>
   <button onclick={() => act(buyMaxGear)}>Buy max</button>
 </div>
 

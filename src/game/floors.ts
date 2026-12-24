@@ -32,6 +32,8 @@ export function floorInfo(floor: number) {
   const tier = Math.floor(block / THEMES.length) + 1;
   const suffix = tier > 1 ? ` ${roman(tier)}` : '';
   return {
+    /** Which of the themes this is, for artwork. */
+    index: block % THEMES.length,
     theme: theme.name + suffix,
     color: theme.color,
     boss: theme.boss + suffix,

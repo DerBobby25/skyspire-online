@@ -19,6 +19,10 @@
   import type { ArtId } from '../game/skills';
   import { computeStats } from '../game/stats';
   import Bar from './Bar.svelte';
+  import Icon from './Icon.svelte';
+  import MonsterSprite from './MonsterSprite.svelte';
+  import Scene from './Scene.svelte';
+  import TowerRail from './TowerRail.svelte';
   import DeathOverlay from './DeathOverlay.svelte';
   import EnemyStats from './EnemyStats.svelte';
   import HeroStats from './HeroStats.svelte';
@@ -230,10 +234,10 @@
 
 <main style:--theme={info.color} class={{ shake: view.respawn > 0, logging: showLog && tab === 'tower', away: tab === 'dungeon' }}>
   <header>
-    <h1>SKYSPIRE <span>ONLINE</span></h1>
+    <h1><Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span></h1>
     <nav>
-      <button class={{ on: tab === 'tower' }} aria-pressed={tab === 'tower'} onclick={() => (tab = 'tower')}>Tower</button>
-      <button class={{ on: tab === 'dungeon' }} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}>Dungeon</button>
+      <button class={{ on: tab === 'tower' }} aria-pressed={tab === 'tower'} onclick={() => (tab = 'tower')}><Icon name="tower" /> Tower</button>
+      <button class={{ on: tab === 'dungeon' }} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
     </nav>
     <div class="tools">
       <div class="coins">◈ {format(view.coins)} coins</div>
@@ -245,17 +249,21 @@
 
   {#if tab === 'dungeon'}
     <section class="panel dungeon">
-      <Dungeon {view} {act} {floats} done={removeFloat} bind:sprite={dungeonSprite} />
+      <Dungeon {view} {act} floats={inDungeon(view) ? floats : []} done={removeFloat} bind:sprite={dungeonSprite} />
     </section>
   {:else if inDungeon(view)}
     <p class="paused">The tower is paused while your dungeon run goes on.</p>
   {/if}
 
+  <aside class="panel rail" aria-label="Tower">
+    <TowerRail {view} {act} />
+  </aside>
+
   <section class="panel profile">
     {#key levelFlash}
       {#if levelFlash}<div class="levelup" aria-hidden="true"></div>{/if}
     {/key}
-    <h2>Climber · Lv {format(view.level)}</h2>
+    <h2><Icon name="hero" /> Climber · Lv {format(view.level)}</h2>
     <div class="stage">
       <Bar value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {format(view.heroHp)} / {format(stats.maxHp)}" />
       <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
@@ -268,7 +276,7 @@
     </div>
     <HeroStats {view} {stats} />
 
-    <h3>Sword arts</h3>
+    <h3><Icon name="sword" /> Sword arts</h3>
     <div class="arts">
       {#each artIds.filter((id) => hasArt(view, id)) as id (id)}
         <div class="tile">
@@ -305,20 +313,10 @@
     </div>
 
     <div class="stage monster">
+    <Scene theme={info.index} />
     <svg bind:this={sprite} viewBox="0 0 120 100" class={{ boss: view.fight.isBoss, dead: view.wait > 0 }} aria-hidden="true">
-      <ellipse cx="60" cy="90" rx="34" ry="6" fill="#000" opacity="0.4" />
-      {#if view.fight.isBoss}
-        <path d="M25 85 L30 40 L18 12 L45 30 L60 8 L75 30 L102 12 L90 40 L95 85 Z" fill="var(--theme)" />
-      {:else if view.fight.enemyIndex % 3 === 0}
-        <path d="M30 85 Q25 35 60 32 Q95 35 90 85 Z" fill="var(--theme)" />
-      {:else if view.fight.enemyIndex % 3 === 1}
-        <path d="M60 22 L92 55 L76 86 L44 86 L28 55 Z" fill="var(--theme)" />
-      {:else}
-        <path d="M60 45 L98 28 L84 68 L66 62 L60 82 L54 62 L36 68 L22 28 Z" fill="var(--theme)" />
-      {/if}
-      <circle cx="50" cy="55" r="4" fill="#0b1020" />
-      <circle cx="70" cy="55" r="4" fill="#0b1020" />
-    </svg>
+      <MonsterSprite theme={info.index} index={view.fight.enemyIndex} rank={view.fight.isBoss ? 'boss' : 'monster'} />
+          </svg>
       <EnemyStats {view} {stats} />
       <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} done={removeFloat} />
     </div>
@@ -378,7 +376,7 @@
 </main>
 
 <style>
-  main { max-width: 1100px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: 1fr 1.2fr 1.3fr; grid-template-rows: auto auto auto auto auto; align-items: start; gap: 1rem; }
+  main { max-width: 1200px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: 5.5rem 1fr 1.2fr 1.3fr; grid-template-rows: auto auto auto auto auto; align-items: start; gap: 1rem; }
   header, footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   footer { justify-content: flex-end; }
   h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; }
@@ -387,7 +385,7 @@
   h3 { margin: 0.5rem 0 0; font-size: 0.95rem; }
   small { color: var(--muted); }
   p { margin: 0; }
-  main.logging { max-width: 1420px; grid-template-columns: 1fr 1.2fr 1.3fr 0.9fr; }
+  main.logging { max-width: 1520px; grid-template-columns: 5.5rem 1fr 1.2fr 1.3fr 0.9fr; }
   .tools { display: flex; align-items: center; gap: 1rem; }
   .on { border-color: var(--accent); }
   nav { display: flex; gap: 0.3rem; }
@@ -421,11 +419,13 @@
   @media (prefers-reduced-motion: reduce) {
     .shake { animation: none; }
   }
-  .relics { grid-column: 1 / 4; }
+  .relics { grid-column: 2 / 5; }
   /* The log runs down the right edge; like the skills it scrolls instead of stretching rows. */
-  .log { grid-column: 4; grid-row: 2 / span 3; align-self: stretch; contain: size; overflow: hidden; }
-  .gear { grid-column: 1 / 3; }
-  .side { grid-column: 3; grid-row: span 2; }
+  .log { grid-column: 5; grid-row: 2 / span 3; align-self: stretch; contain: size; overflow: hidden; }
+  .gear { grid-column: 2 / 4; }
+  .side { grid-column: 4; grid-row: span 2; }
+  /* As tall as the two rows beside it, and never taller. */
+  .rail { grid-column: 1; grid-row: 2 / span 2; align-self: stretch; contain: size; padding: 0.5rem 0.4rem; gap: 0.3rem; }
   /* Fixed, so boss fights and three sword arts never resize the top row. */
   .profile, .arena { height: 31rem; }
   .monster { flex: 1; min-height: 0; }
@@ -434,6 +434,8 @@
   .row small { display: block; }
   .title { flex: 1; }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.2s; }
+  /* Room on both sides, so wide figures stay clear of the enemy stats. */
+  .monster > svg { box-sizing: border-box; padding: 0.5rem 2.5rem 0; }
   svg.boss { filter: drop-shadow(0 0 12px var(--theme)); }
   svg.dead { opacity: 0.15; }
   /* Exactly as tall as both rows beside it: its own content never stretches them, it scrolls. */
@@ -456,9 +458,9 @@
   li { padding: 0.15rem 0; }
   li:first-child { color: var(--text); }
   /* Too narrow for a fourth column: the log moves below. */
-  @media (max-width: 1240px) {
-    main.logging { grid-template-columns: 1fr 1.2fr 1.3fr; }
-    .relics { grid-column: 1 / -1; }
+  @media (max-width: 1340px) {
+    main.logging { grid-template-columns: 5.5rem 1fr 1.2fr 1.3fr; }
+    .relics { grid-column: 2 / -1; }
     .log { grid-column: 1 / -1; grid-row: auto; contain: none; max-height: 16rem; }
   }
 </style>

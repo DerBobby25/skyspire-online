@@ -45,7 +45,10 @@
 </small>
 
 <style>
-  .map { position: relative; margin: 0 auto; flex-shrink: 0; }
+  .map {
+    position: relative; margin: 0 auto; flex-shrink: 0; border-inline: 6px solid #2b3658; border-radius: 6px;
+    background: repeating-linear-gradient(#0000 0 49px, #8fa3d61a 49px 50px), #0e1426;
+  }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   line { stroke: var(--line); stroke-width: 2; stroke-dasharray: 5 4; }
   line.open { stroke: var(--accent); }
