@@ -24,3 +24,6 @@ export function format(value: Decimal | number): string {
   if (suffix === undefined) return `${d.mantissa.toFixed(2)}e${d.exponent}`;
   return `${scaled.toFixed(scaled < 10 ? 2 : scaled < 100 ? 1 : 0)}${suffix}`;
 }
+
+/** Rounded up, so anything still alive never reads as 0 HP. */
+export const formatHp = (value: Decimal): string => format(value.max(0).ceil());

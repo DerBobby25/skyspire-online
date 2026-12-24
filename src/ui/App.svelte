@@ -13,7 +13,7 @@
   import { dungeonTick, inDungeon } from '../game/dungeon';
   import Dungeon from './Dungeon.svelte';
   import { floorInfo } from '../game/floors';
-  import { format } from '../game/format';
+  import { format, formatHp } from '../game/format';
   import { loadGame, saveGame, serialize, deserialize } from '../game/save';
   import { newGame, type GameState } from '../game/state';
   import type { ArtId } from '../game/skills';
@@ -265,7 +265,7 @@
     {/key}
     <h2><Icon name="hero" /> Climber · Lv {format(view.level)}</h2>
     <div class="stage">
-      <Bar value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {format(view.heroHp)} / {format(stats.maxHp)}" />
+      <Bar value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(view.heroHp)} / {formatHp(stats.maxHp)}" />
       <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
     </div>
     <div class="stage">
@@ -322,7 +322,7 @@
     </div>
 
     <h3>{enemyName}</h3>
-    <Bar value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{format(view.fight.enemyHp.max(0))} HP" />
+    <Bar value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(view.fight.enemyHp)} HP" />
     {#if view.fight.isBoss}
       <Bar value={view.fight.timeLeft / BALANCE.bossTimeLimit} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
     {/if}

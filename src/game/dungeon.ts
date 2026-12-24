@@ -21,7 +21,7 @@ export const DUNGEON = {
   enragePerSecond: 0.1,
   /** Enemy strength relative to a tower monster of the dungeon's floor. */
   hp: { monster: 23, elite: 46, boss: 105 },
-  damage: { monster: 0.55, elite: 0.88, boss: 1.2 },
+  damage: { monster: 1.65, elite: 2.64, boss: 3.6 },
 };
 
 /** Higher dungeons need tougher enemies, because late heroes gain more from buffs than early ones. */

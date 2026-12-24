@@ -7,7 +7,7 @@
   import { curseDef, describe } from '../game/dungeonEvents';
   import { ARTS } from '../game/engine';
   import { floorInfo } from '../game/floors';
-  import { format } from '../game/format';
+  import { format, formatHp } from '../game/format';
   import type { GameState } from '../game/state';
   import Bar from './Bar.svelte';
   import DamageNumbers, { type Float } from './DamageNumbers.svelte';
@@ -98,7 +98,7 @@
           </svg>
           <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} {done} />
         </div>
-        <Bar value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{format(run.fight.enemyHp.max(0))} HP" />
+        <Bar value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} HP" />
         <small class={{ rage: enraged > 0 }}>
           {enraged > 0 ? `Enraged! Damage ×${format(Math.pow(1 + DUNGEON.enragePerSecond, enraged))}` : `Enrages in ${Math.ceil(-enraged)}s`}
         </small>
@@ -190,7 +190,7 @@
     <aside>
       {#if stats}
         <div class="hp">
-          <Bar value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {format(run.hp)} / {format(stats.maxHp)}" />
+          <Bar value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(run.hp)} / {formatHp(stats.maxHp)}" />
           <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} {done} />
         </div>
         <small>Attack {format(stats.attack)} · {(1 / stats.attackInterval).toFixed(2)}/s · Crit {Math.round(stats.critChance * 100)}%</small>
