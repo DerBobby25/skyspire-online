@@ -1,4 +1,4 @@
-<!-- The floor's landscape behind the stage, seen through a great arch and fading out to the left. -->
+<!-- The tower hall behind the whole page: the floor's landscape seen through a great arch under the stage. -->
 <script lang="ts">
   import { onMount } from 'svelte';
 
@@ -15,6 +15,33 @@
   // The arch is drawn around (250, 370) and then moved under the enemy, wherever the layout puts it.
   let tx = $derived(cx - 250 * scale);
   let ty = $derived(floor - 370 * scale);
+
+  // Flagstones in perspective: rows grow towards the viewer, joints run towards a point behind the gate.
+  const TILE = 96;
+  // A fixed pseudo-random number per stone, so the floor looks the same on every redraw.
+  const noise = (a: number, b: number) => Math.abs(Math.sin(a * 127.1 + b * 311.7) * 43758.5453) % 1;
+  let paving = $derived.by(() => {
+    const stones: { d: string; fill: string; crack: string; moss: string }[] = [];
+    const horizon = floor - 150 * scale;
+    const x = (at: number, y: number) => cx + at * TILE * scale * ((y - horizon) / (floor - horizon));
+    const columns = Math.ceil(Math.max(cx, width - cx) / (TILE * scale)) + 1;
+    for (let row = 0, top = floor, deep = 20 * scale; top < height && row < 40; row++, top += deep, deep *= 1.22) {
+      const bottom = top + deep;
+      for (let column = -columns; column < columns; column++) {
+        const left = column + (row % 2) / 2;
+        const n = noise(left, row);
+        const mid = x(left + 0.5, top + deep / 2);
+        const size = deep * 0.3;
+        stones.push({
+          d: `M${x(left, top)} ${top}L${x(left + 1, top)} ${top}L${x(left + 1, bottom)} ${bottom}L${x(left, bottom)} ${bottom}Z`,
+          fill: `hsl(226 34% ${16 + Math.floor(n * 4) * 2.2}%)`,
+          crack: n > 0.86 ? `M${mid - size} ${top + deep * 0.2}l${size * 0.7} ${deep * 0.25}l${-size * 0.2} ${deep * 0.2}l${size * 0.8} ${deep * 0.25}` : '',
+          moss: n < 0.09 ? `M${x(left, bottom)} ${bottom}q${size} ${-size} ${size * 2} ${-size * 0.3}t${size} ${size * 0.3}z` : '',
+        });
+      }
+    }
+    return stones;
+  });
 
   onMount(() => {
     let frame = 0;
@@ -36,7 +63,7 @@
   });
 </script>
 
-<div class="backdrop" bind:this={box} style:--theme={color} style:--fade="{Math.max(80, tx)}px" aria-hidden="true">
+<div class="backdrop" bind:this={box} style:--theme={color} aria-hidden="true">
   <svg>
     <defs>
       <pattern id="stones" width="50" height="26" patternUnits="userSpaceOnUse" patternTransform="translate({tx} {ty}) scale({scale})">
@@ -45,6 +72,10 @@
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="var(--theme)" stop-opacity="0.08" />
         <stop offset="1" stop-color="var(--theme)" stop-opacity="0.45" />
+      </linearGradient>
+      <linearGradient id="foot" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#000" stop-opacity="0.6" />
+        <stop offset="1" stop-color="#000" stop-opacity="0" />
       </linearGradient>
       <clipPath id="arch"><path d="M70 370V220a180 180 0 0 1 360 0v150z" /></clipPath>
     </defs>
@@ -90,23 +121,35 @@
       <path d="M24 70h30v300H24z M446 70h30v300h-30z M18 56h42v16H18z M440 56h42v16h-42z M18 358h42v12H18z M440 358h42v12h-42z" fill="#2a3660" />
     </g>
 
-    <!-- The floor, its joints running towards the gate. -->
-    <rect y={floor} {width} height={Math.max(0, height - floor)} fill="#1b2442" />
-    <g stroke="#54689c" stroke-width="2" fill="none" opacity="0.7">
-      {#each [0, 34, 80, 140] as depth}
-        <path d="M0 {floor + depth * scale}H{width}" />
-      {/each}
-      {#each [-4, -3, -2, -1, 0, 1, 2, 3, 4] as i}
-        <path d="M{cx + i * 90 * scale} {floor}L{cx + i * 180 * scale} {floor + 140 * scale}" />
+    <!-- The floor. -->
+    <rect y={floor} {width} height={Math.max(0, height - floor)} fill="#10162c" />
+    <g stroke="#0b1020" stroke-width="3">
+      {#each paving as stone}
+        <path d={stone.d} fill={stone.fill} />
       {/each}
     </g>
+    <g fill="none" stroke="#070b17" stroke-width="2" stroke-linejoin="round">
+      {#each paving as stone}
+        {#if stone.crack}<path d={stone.crack} />{/if}
+      {/each}
+    </g>
+    <g fill="#3f7a55" opacity="0.45">
+      {#each paving as stone}
+        {#if stone.moss}<path d={stone.moss} />{/if}
+      {/each}
+    </g>
+    <!-- A worn runner leading to the gate, in the colour of the floor's theme. -->
+    <path d="M{cx - 74 * scale} {floor}H{cx + 74 * scale}L{cx + 74 * scale * ((height - floor) / (150 * scale) + 1)} {height}H{cx - 74 * scale * ((height - floor) / (150 * scale) + 1)}Z"
+      fill="var(--theme)" fill-opacity="0.14" stroke="var(--theme)" stroke-opacity="0.4" stroke-width="3" />
+    <!-- Shade where wall and floor meet. -->
+    <rect y={floor} {width} height={14 * scale} fill="url(#foot)" />
+    <path d="M0 {floor}H{width}" stroke="#54689c" stroke-width="3" />
   </svg>
 </div>
 
 <style>
   .backdrop {
-    position: fixed; inset: 0 0 0 auto; width: 66vw; z-index: -1; pointer-events: none; opacity: 0.85;
-    mask-image: linear-gradient(to right, #0000, #000 var(--fade));
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.85;
   }
   svg { width: 100%; height: 100%; }
 </style>
