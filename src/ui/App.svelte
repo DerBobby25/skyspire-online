@@ -232,7 +232,7 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
-<main style:--theme={info.color} class={{ shake: view.respawn > 0, logging: showLog && tab === 'tower', away: tab === 'dungeon' }}>
+<main style:--theme={info.color} class={{ shake: view.respawn > 0, logging: showLog && tab === 'tower', away: tab === 'dungeon', halted: tab === 'tower' && inDungeon(view) }}>
   <header>
     <h1><Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span></h1>
     <nav>
@@ -457,10 +457,14 @@
   ul { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex: 1; min-height: 0; overflow: auto; }
   li { padding: 0.15rem 0; }
   li:first-child { color: var(--text); }
+  /* The pause notice takes a row of its own, so everything placed by row moves down one. */
+  .paused { grid-row: 2; }
+  main.halted .rail { grid-row: 3 / span 2; }
+  main.halted .log { grid-row: 3 / span 3; }
   /* Too narrow for a fourth column: the log moves below. */
   @media (max-width: 1340px) {
     main.logging { grid-template-columns: 5.5rem 1fr 1.2fr 1.3fr; }
     .relics { grid-column: 2 / -1; }
-    .log { grid-column: 1 / -1; grid-row: auto; contain: none; max-height: 16rem; }
+    .log, main.halted .log { grid-column: 1 / -1; grid-row: auto; contain: none; max-height: 16rem; }
   }
 </style>
