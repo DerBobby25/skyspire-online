@@ -102,7 +102,7 @@
   .rarity-2 .glow { animation-duration: 3.4s; }
   .rarity-3 .glow { box-shadow: inset 0 0 16px var(--rarity); animation-duration: 2.8s; }
   /* Rare: now and then a soft ring spreads from the relic. */
-  .ripple { inset: 18%; border: 1px solid var(--rarity); border-radius: 50%; opacity: 0; animation: ripple 6s var(--offset) ease-out infinite; }
+  .ripple { inset: 18%; border: 1px solid var(--rarity); border-radius: 50%; opacity: 0; animation: ripple 3.5s var(--offset) ease-out infinite; }
   .spark {
     width: 9px; height: 9px; margin: -4px; background: color-mix(in srgb, var(--rarity) 45%, #fff); opacity: 0;
     clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
@@ -120,7 +120,7 @@
   .rarity-4 > :global(svg) { filter: drop-shadow(0 0 4px var(--rarity)); animation: float 2.6s var(--offset) ease-in-out infinite alternate; }
 
   @keyframes breathe { to { opacity: 0.75; } }
-  @keyframes ripple { 0% { opacity: 0; transform: scale(0.4); } 10% { opacity: 0.25; } 45%, 100% { opacity: 0; transform: scale(1.4); } }
+  @keyframes ripple { 0% { opacity: 0; transform: scale(0.4); } 17% { opacity: 0.25; } 77%, 100% { opacity: 0; transform: scale(1.4); } }
   @keyframes twinkle { 0%, 55%, 100% { opacity: 0; transform: scale(0.3); } 75% { opacity: 1; transform: scale(1) rotate(45deg); } }
   @keyframes turn { to { transform: rotate(360deg); } }
   @keyframes float { to { translate: 0 -12%; } }
