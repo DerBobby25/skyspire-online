@@ -5,15 +5,14 @@
 
 <script lang="ts">
   import { formatRate } from '../game/format';
-  import { RARITIES } from '../game/relics';
 
   let { floats, done }: { floats: Float[]; done: (key: number) => void } = $props();
 </script>
 
 <div class="layer" aria-hidden="true">
   {#each floats as f (f.key)}
-    <span class={[f.target, f.kind, { crit: f.crit }]} style:left="{f.x}%" style:color={f.kind === 'relic' ? RARITIES[f.amount.toNumber()]!.color : null} onanimationend={(e) => e.target === e.currentTarget && done(f.key)}>
-      {#if f.kind === 'miss'}MISS{:else if f.kind === 'overkill'}OVERKILL ×{f.amount.toNumber()}{:else if f.kind === 'relic'}{RARITIES[f.amount.toNumber()]!.name} relic!{:else if f.crit && f.target === 'enemy'}{const text = $derived(formatRate(f.amount))}{text}<b>{text}</b>{:else}{f.kind === 'heal' ? '+' : f.target === 'hero' ? '−' : ''}{formatRate(f.amount)}{/if}
+    <span class={[f.target, f.kind, { crit: f.crit }]} style:left="{f.x}%" onanimationend={(e) => e.target === e.currentTarget && done(f.key)}>
+      {#if f.kind === 'miss'}MISS{:else if f.kind === 'overkill'}OVERKILL ×{f.amount.toNumber()}{:else if f.crit && f.target === 'enemy'}{const text = $derived(formatRate(f.amount))}{text}<b>{text}</b>{:else}{f.kind === 'heal' ? '+' : f.target === 'hero' ? '−' : ''}{formatRate(f.amount)}{/if}
     </span>
   {/each}
 </div>
@@ -41,7 +40,6 @@
   .hero.heal { color: #52f08f; }
   span.miss { color: #c4d0ee; font-size: 0.95rem; font-weight: 800; }
   span.overkill { bottom: 60%; font-size: 1rem; letter-spacing: 0.1em; color: #ff8a3d; }
-  span.relic { bottom: 45%; font-size: 1.1rem; animation-duration: 1.8s; }
   /* Misses, healing and notices just float up. */
   @keyframes rise {
     0% { transform: scale(1.35); }

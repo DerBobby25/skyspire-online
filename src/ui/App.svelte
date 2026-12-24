@@ -24,6 +24,7 @@
   import Bar from './Bar.svelte';
   import Icon from './Icon.svelte';
   import MonsterSprite from './MonsterSprite.svelte';
+  import RelicDrop from './RelicDrop.svelte';
   import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
   import DeathOverlay from './DeathOverlay.svelte';
@@ -113,6 +114,9 @@
     sprite?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-in' });
   }
 
+  /** Relics that just dropped. They have their own list, so damage numbers cannot crowd them out. */
+  let drops = $state.raw<{ key: number; rarity: number; shift: number }[]>([]);
+
   /** Turns the engine's new hits into floating numbers. */
   function collectHits() {
     if (!game.hits.length) return;
@@ -122,11 +126,16 @@
       const landed = game.hits.filter((hit) => hit.target === 'enemy' && hit.kind === 'damage');
       if (landed.length) shakeEnemy(landed.some((hit) => hit.crit));
       if (game.hits.some((hit) => hit.target === 'hero' && hit.kind === 'damage')) shakeHero();
-      const fresh = game.hits.map((hit) => ({ ...hit, key: nextKey++, x: 30 + Math.random() * 40 }));
+      const fresh = game.hits.filter((hit) => hit.kind !== 'relic').map((hit) => ({ ...hit, key: nextKey++, x: 30 + Math.random() * 40 }));
       floats = [...floats, ...fresh].slice(-24);
+      for (const hit of game.hits.filter((h) => h.kind === 'relic')) {
+        // Relics that drop together stand side by side.
+        const shift = [0, -130, 130][drops.length % 3]!;
+        drops = [...drops, { key: nextKey++, rarity: hit.amount.toNumber(), shift }].slice(-3);
+      }
       for (const hit of game.hits) {
         if (hit.kind === 'miss') play('miss');
-        else if (hit.kind === 'relic') play('relic');
+        else if (hit.kind === 'relic') play(`relic${hit.amount.toNumber() as 0 | 1 | 2 | 3 | 4}`);
         else if (hit.kind === 'heal') play('heal');
         else if (hit.kind === 'damage') play(hit.target === 'hero' ? 'hurt' : hit.crit ? 'crit' : 'hit');
       }
@@ -356,6 +365,9 @@
           </svg>
       <EnemyStats {view} {stats} />
       <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} done={removeFloat} />
+      {#each drops as drop (drop.key)}
+        <RelicDrop rarity={drop.rarity} shift={drop.shift} done={() => (drops = drops.filter((d) => d.key !== drop.key))} />
+      {/each}
     </div>
 
     <h3>{enemyName}</h3>
@@ -484,7 +496,9 @@
   /* Numbers to match the size of the enemy. */
   .arena :global(.layer span) { font-size: 2.6rem; }
   .arena :global(.layer span.crit) { font-size: 4rem; }
-  .arena :global(.layer span.miss), .arena :global(.layer span.overkill), .arena :global(.layer span.relic) { font-size: 1.8rem; }
+  .arena :global(.layer span.miss), .arena :global(.layer span.overkill) { font-size: 1.8rem; }
+  /* A legendary drop lights up the whole page, over the panels beside the arena. */
+  .arena:has(:global(.drop.r4)) { z-index: 20; }
   .arena h3 { font-size: 1.3rem; }
   .arena .title, .arena h3, .arena p, .arena label { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
   .arena .title small { color: var(--text); }

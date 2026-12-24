@@ -8,7 +8,8 @@ let master: GainNode;
 let noiseBuffer: AudioBuffer;
 export const CHANNELS = [
   { id: 'ui', name: 'Interface', text: 'Buying, selling, learning, level-ups' },
-  { id: 'combat', name: 'Combat', text: 'Hits, misses, heals, bosses, relic drops' },
+  { id: 'combat', name: 'Combat', text: 'Hits, misses, heals, bosses' },
+  { id: 'loot', name: 'Relic drops', text: 'A chime for each rarity' },
   { id: 'death', name: 'Death', text: 'When you are defeated' },
 ] as const;
 
@@ -16,9 +17,9 @@ export type Channel = (typeof CHANNELS)[number]['id'];
 
 function load(): Record<Channel, boolean> {
   const stored = localStorage.getItem(KEY);
-  const all = { ui: true, combat: true, death: true };
+  const all = { ui: true, combat: true, loot: true, death: true };
   // The single switch from before stored just "on" or "off".
-  if (stored === 'off') return { ui: false, combat: false, death: false };
+  if (stored === 'off') return { ui: false, combat: false, loot: false, death: false };
   try {
     return { ...all, ...JSON.parse(stored ?? '{}') };
   } catch {
@@ -96,7 +97,35 @@ const SOUNDS = {
   miss: () => noise('highpass', 5000, 0.12, 0.2),
   hurt: () => tone('sawtooth', 150, 60, 0.12, 0.25),
   heal: () => notes([520, 780], 0.07, 'sine', 0.3),
-  relic: () => notes([880, 1175, 1760], 0.07, 'sine', 0.35),
+  // One per rarity, each richer than the last.
+  relic0: () => {
+    tone('triangle', 1250, 1200, 0.09, 0.3);
+    tone('sine', 620, 600, 0.12, 0.2);
+  },
+  relic1: () => notes([784, 1175], 0.08, 'triangle', 0.35),
+  relic2: () => {
+    notes([880, 1109, 1319], 0.08, 'sine', 0.4);
+    tone('sine', 2637, 2637, 0.5, 0.12, 0.24);
+    noise('highpass', 7000, 0.35, 0.12, 0.2);
+  },
+  relic3: () => {
+    tone('sine', 140, 55, 0.45, 0.6);
+    notes([587, 740, 880, 1175, 1480], 0.09, 'triangle', 0.35);
+    for (const f of [1175, 1480, 1760]) tone('sine', f, f, 0.8, 0.14, 0.45);
+    noise('highpass', 6000, 0.7, 0.18, 0.4);
+  },
+  relic4: () => {
+    // A deep hit, a rising run, then a held chord with glitter on top.
+    tone('sine', 110, 35, 0.9, 0.8);
+    noise('lowpass', 500, 0.5, 0.6);
+    [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone('square', f, f, 0.2, 0.14, 0.15 + i * 0.09));
+    for (const f of [523, 659, 784, 1047]) {
+      tone('triangle', f, f, 1.8, 0.22, 0.72);
+      tone('sine', f * 2, f * 2, 1.6, 0.1, 0.72);
+    }
+    for (let i = 0; i < 10; i++) tone('sine', 2093 + ((i * 397) % 1600), 2093 + ((i * 397) % 1600), 0.16, 0.1, 0.8 + i * 0.12);
+    noise('highpass', 6500, 1.4, 0.15, 0.7);
+  },
   boss: () => notes([523, 659, 784, 1047], 0.1, 'square', 0.2),
   death: () => notes([330, 247, 196, 131], 0.16, 'sawtooth', 0.25),
   level: () => notes([659, 880, 1319], 0.08, 'triangle', 0.3),
@@ -108,7 +137,7 @@ const SOUNDS = {
 export type Sound = keyof typeof SOUNDS;
 
 const channelOf = (sound: Sound): Channel =>
-  sound === 'death' ? 'death' : sound === 'buy' || sound === 'sell' || sound === 'learn' || sound === 'level' ? 'ui' : 'combat';
+  sound.startsWith('relic') ? 'loot' : sound === 'death' ? 'death' : sound === 'buy' || sound === 'sell' || sound === 'learn' || sound === 'level' ? 'ui' : 'combat';
 
 export function play(sound: Sound): void {
   if (!enabled[channelOf(sound)] || document.hidden || context?.state !== 'running') return;
