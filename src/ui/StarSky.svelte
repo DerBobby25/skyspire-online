@@ -7,10 +7,23 @@
     const x = Math.sin(i * 12.9898) * 43758.5453;
     return x - Math.floor(x);
   };
-  const star = (i: number) => ({ x: random(i) * 1600, y: random(i + 1000) * 900, r: 0.5 + random(i + 2000) ** 3 * 2.2, late: -random(i + 3000) * 4 });
-  const dust = Array.from({ length: 950 }, (_, i) => star(i));
-  const twinkling = Array.from({ length: 130 }, (_, i) => star(i + 5000));
-  const bright = Array.from({ length: 26 }, (_, i) => star(i + 6000));
+  // The stars fill a square wider than the screen's diagonal, so turning it never leaves a corner bare.
+  const star = (i: number) => ({ x: random(i) * 2000, y: random(i + 100_000) * 2000, r: 0.8 + random(i + 200_000) ** 3 * 2, late: -random(i + 300_000) * 4 });
+  /** Thousands of small dots, drawn as one path per size: a dot is a line of no length with round ends. */
+  const dust = [
+    { size: 1.2, count: 7000, opacity: 0.6 },
+    { size: 1.9, count: 2600, opacity: 0.75 },
+    { size: 3, count: 600, opacity: 0.9 },
+  ].map(({ size, count, opacity }, layer) => ({
+    size,
+    opacity,
+    d: Array.from({ length: count }, (_, i) => {
+      const s = star(i + layer * 10_000);
+      return `M${s.x.toFixed(1)} ${s.y.toFixed(1)}h0`;
+    }).join(''),
+  }));
+  const twinkling = Array.from({ length: 450 }, (_, i) => star(i + 40_000));
+  const bright = Array.from({ length: 80 }, (_, i) => star(i + 50_000));
 </script>
 
 <div class={['sky', { on }]} style:--x="{origin.x}px" style:--y="{origin.y}px" aria-hidden="true">
@@ -29,22 +42,23 @@
     <ellipse cx="260" cy="200" rx="460" ry="320" fill="url(#nebula-blue)" />
     <ellipse cx="1320" cy="700" rx="520" ry="340" fill="url(#nebula-rose)" />
     <ellipse cx="1220" cy="330" rx="420" ry="420" fill="url(#nebula-gold)" opacity="0.55" />
-    <g class="turning">
-      <g fill="#dfe6ff">
-        {#each dust as s}<circle cx={s.x} cy={s.y} r={s.r} opacity="0.75" />{/each}
-      </g>
-      <g fill="#fff">
-        {#each twinkling as s}<circle class="twinkle" style:animation-delay="{s.late}s" cx={s.x} cy={s.y} r={s.r + 0.6} />{/each}
-      </g>
-      <g fill="#fff3c4">
-        {#each bright as s}
-          <path class="twinkle" style:animation-delay="{s.late}s" d="M{s.x} {s.y - 14}Q{s.x} {s.y} {s.x + 14} {s.y}Q{s.x} {s.y} {s.x} {s.y + 14}Q{s.x} {s.y} {s.x - 14} {s.y}Q{s.x} {s.y} {s.x} {s.y - 14}Z" />
-        {/each}
-      </g>
-    </g>
     {#each [[300, 60, 0], [1150, 20, 2.3], [820, 140, 4.1]] as [x, y, delay]}
       <path class="shooting" style:animation-delay="{delay}s" d="M{x} {y}l-120 -60" stroke="#fff3c4" stroke-width="2.5" stroke-linecap="round" />
     {/each}
+  </svg>
+  <!-- Two layers, so that only the few twinkling stars are ever redrawn. -->
+  <svg class="field" viewBox="0 0 2000 2000" fill="none" stroke="#e4eaff" stroke-linecap="round">
+    {#each dust as layer}<path d={layer.d} stroke-width={layer.size} opacity={layer.opacity} />{/each}
+  </svg>
+  <svg class="field" viewBox="0 0 2000 2000">
+    <g fill="#fff">
+      {#each twinkling as s}<circle class="twinkle" style:animation-delay="{s.late}s" cx={s.x} cy={s.y} r={s.r} />{/each}
+    </g>
+    <g fill="#fff3c4">
+      {#each bright as s}
+        <path class="twinkle" style:animation-delay="{s.late}s" d="M{s.x} {s.y - 10}Q{s.x} {s.y} {s.x + 10} {s.y}Q{s.x} {s.y} {s.x} {s.y + 10}Q{s.x} {s.y} {s.x - 10} {s.y}Q{s.x} {s.y} {s.x} {s.y - 10}Z" />
+      {/each}
+    </g>
   </svg>
   <i class="edge"></i>
 </div>
@@ -63,7 +77,7 @@
     transition: clip-path 2.6s cubic-bezier(0.5, 0, 0.3, 1) 1.3s, visibility 0s;
   }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .turning { transform-origin: 800px 450px; animation: turn 240s linear infinite; }
+  .field { inset: auto; left: 50%; top: 50%; width: 145vmax; height: 145vmax; margin: -72.5vmax; animation: turn 240s linear infinite; will-change: transform; }
   .twinkle { animation: twinkle 2s ease-in-out infinite alternate; }
   .shooting { opacity: 0; animation: shoot 6s linear infinite; }
   /* A ring of light on the rim of the opening. */
@@ -75,6 +89,6 @@
   @keyframes shoot { 0% { opacity: 0; transform: translate(0, 0); } 3% { opacity: 1; } 14% { opacity: 0; transform: translate(320px, 160px); } 100% { opacity: 0; transform: translate(320px, 160px); } }
   @media (prefers-reduced-motion: reduce) {
     .sky, .sky.on { clip-path: none; transition: visibility 0s; }
-    .turning, .twinkle, .shooting, .edge { animation: none; }
+    .field, .twinkle, .shooting, .edge { animation: none; }
   }
 </style>
