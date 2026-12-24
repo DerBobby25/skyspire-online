@@ -106,20 +106,80 @@ function shimmer(frequency: number, length: number, volume: number, delay = 0): 
   }
 }
 
-/** A note that holds its volume before it fades, for music rather than effects. */
-function hold(type: OscillatorType, frequency: number, length: number, volume: number, delay: number): void {
-  const osc = context!.createOscillator();
+// ---- the arrival of a summit boss ----
+
+/** Swells to `volume` over `attack` seconds, holds, and fades out by the end. */
+function swell(target: AudioNode, start: number, length: number, volume: number, attack: number): GainNode {
   const gain = context!.createGain();
-  const start = context!.currentTime + delay;
-  osc.type = type;
-  osc.frequency.value = frequency;
   gain.gain.setValueAtTime(0.001, start);
-  gain.gain.exponentialRampToValueAtTime(volume, start + 0.05);
-  gain.gain.setValueAtTime(volume, start + length - Math.min(0.3, length / 2));
+  gain.gain.exponentialRampToValueAtTime(volume, start + attack);
+  gain.gain.setValueAtTime(volume, Math.max(start + attack, start + length * 0.7));
   gain.gain.exponentialRampToValueAtTime(0.001, start + length);
-  osc.connect(gain).connect(master);
+  gain.connect(target);
+  return gain;
+}
+
+/** A snarling low voice: detuned saws through a filter that opens. `growl` makes it shudder that often a second. */
+function dread(out: AudioNode, frequency: number, delay: number, length: number, volume: number, open: number, attack = 0.06, growl = 0): void {
+  const start = context!.currentTime + delay;
+  const filter = context!.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 6;
+  filter.frequency.setValueAtTime(90, start);
+  filter.frequency.exponentialRampToValueAtTime(open, start + length * 0.5);
+  filter.frequency.exponentialRampToValueAtTime(120, start + length);
+  const level = swell(out, start, length, volume, attack);
+  let input: AudioNode = level;
+  if (growl) {
+    const shudder = context!.createGain();
+    shudder.gain.value = 0.6;
+    const lfo = context!.createOscillator();
+    const depth = context!.createGain();
+    lfo.frequency.value = growl;
+    depth.gain.value = 0.4;
+    lfo.connect(depth).connect(shudder.gain);
+    lfo.start(start);
+    lfo.stop(start + length);
+    shudder.connect(level);
+    input = shudder;
+  }
+  filter.connect(input);
+  for (const detune of [-14, 0, 12]) {
+    const osc = context!.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = frequency;
+    osc.detune.value = detune;
+    osc.connect(filter);
+    osc.start(start);
+    osc.stop(start + length);
+  }
+}
+
+/** Long noise whose tone moves from `from` to `to`. */
+function roar(out: AudioNode, from: number, to: number, delay: number, length: number, volume: number, attack: number): void {
+  const start = context!.currentTime + delay;
+  const source = context!.createBufferSource();
+  source.buffer = noiseBuffer;
+  source.loop = true;
+  const filter = context!.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(from, start);
+  filter.frequency.exponentialRampToValueAtTime(to, start + length);
+  source.connect(filter).connect(swell(out, start, length, volume, attack));
+  source.start(start);
+  source.stop(start + length);
+}
+
+/** A huge blow: a falling sub tone and the crash on top of it. */
+function impact(out: AudioNode, delay: number, volume: number): void {
+  const start = context!.currentTime + delay;
+  const osc = context!.createOscillator();
+  osc.frequency.setValueAtTime(110, start);
+  osc.frequency.exponentialRampToValueAtTime(24, start + 0.9);
+  osc.connect(swell(out, start, 1.3, volume, 0.01));
   osc.start(start);
-  osc.stop(start + length);
+  osc.stop(start + 1.3);
+  roar(out, 1800, 90, delay, 0.9, volume * 0.8, 0.01);
 }
 
 const SOUNDS = {
@@ -175,33 +235,41 @@ const SOUNDS = {
       shimmer(1318.5, 0.8, volume * 0.6, delay + 0.04);
     }
   },
-  // A summit boss arrives: five seconds of dark fanfare in D minor.
+  // A summit boss arrives: six seconds of looming menace.
   summit: () => {
-    // The gate grinds open.
-    noise('lowpass', 180, 1.6, 0.9);
-    tone('sine', 70, 26, 1.5, 0.8);
-    // War drums, closing in before the last chord.
-    for (const at of [0.2, 0.8, 1.4, 2, 2.6, 3, 3.3, 3.5]) {
-      tone('sine', 130, 40, 0.35, 0.8, at);
-      noise('lowpass', 420, 0.2, 0.5, at);
+    // Its own limiter, so the many layers stay loud without crackling.
+    const bus = context!.createDynamicsCompressor();
+    bus.threshold.value = -16;
+    bus.ratio.value = 8;
+    bus.connect(master);
+    // The ground wakes: a rumble and a drone on D that rubs against the note above it.
+    roar(bus, 70, 240, 0, 4.2, 1.1, 2.5);
+    dread(bus, 36.7, 0, 4.3, 0.5, 260, 1.6, 7);
+    dread(bus, 38.9, 1, 3.3, 0.3, 300, 1.5);
+    // A heartbeat that grows faster.
+    for (const at of [0.3, 1.25, 2.05, 2.7, 3.2, 3.55, 3.85]) {
+      impact(bus, at, 0.35);
+      impact(bus, at + 0.14, 0.22);
     }
-    // The bass walks D, B flat, C and comes home to D.
-    for (const [f, at, length] of [[73.4, 0.2, 1.25], [58.3, 1.4, 1.25], [65.4, 2.6, 1.15], [73.4, 3.7, 1.5]] as const) {
-      hold('sawtooth', f, length, 0.16, at);
-      hold('square', f * 2, length, 0.07, at);
+    // Three slow calls of low brass, each ending a half step up, where it does not belong.
+    for (const [f, at, length] of [[73.4, 0.5, 0.9], [77.8, 1.5, 0.9], [73.4, 2.5, 0.5], [103.8, 3.05, 0.95]] as const) {
+      dread(bus, f, at, length, 0.34, 1300);
+      dread(bus, f * 2, at, length, 0.14, 1800);
     }
-    // Horns carry the melody.
-    for (const [f, at, length] of [
-      [293.7, 0.2, 0.55], [349.2, 0.8, 0.55], [440, 1.4, 0.85], [466.2, 2.3, 0.45],
-      [392, 2.75, 0.45], [523.3, 3.2, 0.5], [587.3, 3.7, 1.5],
-    ] as const) {
-      hold('sawtooth', f, length, 0.14, at);
-      hold('triangle', f * 1.005, length, 0.22, at);
+    // Everything is drawn in for a breath...
+    roar(bus, 200, 6000, 2.9, 1.15, 0.5, 1.1);
+    // ...and then it stands there.
+    impact(bus, 4.15, 1.2);
+    for (const f of [36.7, 73.4, 77.8, 103.8, 146.8]) dread(bus, f, 4.15, 2.1, 0.26, 1600, 0.04, 11);
+    for (const [f, volume] of [[587.3, 0.07], [622.3, 0.06], [880, 0.04]] as const) {
+      const start = context!.currentTime + 4.15;
+      const osc = context!.createOscillator();
+      osc.frequency.setValueAtTime(f, start);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.94, start + 2);
+      osc.connect(swell(bus, start, 2, volume, 0.3));
+      osc.start(start);
+      osc.stop(start + 2);
     }
-    // The final chord, with bells and a cymbal.
-    for (const f of [293.7, 349.2, 440]) hold('triangle', f, 1.5, 0.15, 3.7);
-    for (const [f, volume] of [[1174.7, 0.14], [1760, 0.08], [2349.3, 0.05]] as const) tone('sine', f, f * 0.998, 1.5, volume, 3.7);
-    noise('highpass', 5000, 1.4, 0.3, 3.7);
   },
   death: () => notes([330, 247, 196, 131], 0.16, 'sawtooth', 0.25),
   level: () => notes([659, 880, 1319], 0.08, 'triangle', 0.3),

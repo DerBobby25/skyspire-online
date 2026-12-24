@@ -127,7 +127,7 @@
   /** Relics that just dropped. They have their own list, so damage numbers cannot crowd them out. */
   let drops = $state.raw<{ key: number; rarity: number; shift: number }[]>([]);
 
-  const FANFARE = 5200;
+  const FANFARE = 6200;
   let fanfareEnds = 0;
 
   /** A shockwave for every second attack of a summit boss, starting where the boss stands. */
