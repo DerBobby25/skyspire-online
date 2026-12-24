@@ -443,6 +443,22 @@ describe('summit floors', () => {
     expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(0.84 * BALANCE.bossDamageFactor);
   });
 
+  it('sends a beaten hero down to farm, and back up for another try', () => {
+    const s = at(100);
+    s.autoBoss = true;
+    tick(s, 0.1);
+    expect(s.fight.isBoss).toBe(true);
+    s.fight.timeLeft = 0.05;
+    tick(s, 0.1);
+    expect(s.floor).toBe(99);
+    expect(s.retreated).toBe(true);
+    s.wait = 0;
+    s.bossCooldown = 0;
+    tick(s, 0.1);
+    expect(s.floor).toBe(100);
+    expect(s.fight.isBoss).toBe(true);
+  });
+
   it('leaves a mythic relic behind the first time, and only then', () => {
     const beat = (s: GameState) => {
       s.level = 5000;

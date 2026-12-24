@@ -162,7 +162,8 @@ function loseFight(s: GameState, reason: string): void {
   addLog(s, reason);
   if (s.fight.isBoss) s.bossCooldown = BALANCE.bossRetryDelay;
   // Defeated on a farming floor: step down so idle play never gets stuck.
-  else if (s.floor > 1) {
+  // A summit has nothing to farm at its gate, so losing there steps down as well.
+  if ((!s.fight.isBoss || isSummit(s.floor)) && s.floor > 1) {
     // Retreating past a summit: there would be nothing to farm at its gate.
     s.floor -= isSummit(s.floor - 1) && s.floor > 2 ? 2 : 1;
     s.retreated = true;
