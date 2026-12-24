@@ -345,13 +345,19 @@
           <div class="tip" role="tooltip">
             <b>{ARTS[id].name}</b>
             {skillDef(id)!.effect}.
-            <span>Cooldown {ARTS[id].cooldown}s. It fires on its own; clicking first makes it 25% stronger.</span>
+            <span>Cooldown {ARTS[id].cooldown}s. {view.autoArts ? 'It fires on its own; clicking first makes it 25% stronger.' : 'Click to use it, 25% stronger than on automatic.'}</span>
           </div>
         </div>
       {:else}
         <small>Learn sword arts in the skill tree.</small>
       {/each}
     </div>
+    {#if artIds.some((id) => hasArt(view, id))}
+      <label class="auto-arts">
+        <input type="checkbox" checked={view.autoArts} onchange={(e) => act((s) => (s.autoArts = e.currentTarget.checked))} />
+        Use sword arts automatically
+      </label>
+    {/if}
   </section>
 
   <section class="arena" data-stage>
@@ -531,6 +537,7 @@
   .portrait-box :global(.layer span.hero) { bottom: 42%; font-size: 2.2rem; }
   .arts { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
   .tile { position: relative; }
+  .auto-arts { display: flex; justify-content: center; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
   .art { width: 4.2rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.35rem 0; border-color: var(--gold); }
   .art :global(svg) { width: 1.7rem; height: 1.7rem; }
   .cost { color: var(--accent); font-size: 0.75rem; }

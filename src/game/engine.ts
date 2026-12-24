@@ -229,7 +229,7 @@ function tickArts(s: GameState, dt: number, maxHp: Decimal): void {
   for (const id of ART_IDS) {
     const art = s.arts[id];
     art.cooldown = Math.max(0, art.cooldown - dt);
-    if (!artReady(s, id)) continue;
+    if (!s.autoArts || !artReady(s, id)) continue;
     // Healing is pointless at high HP, so it holds until the hero is hurt.
     if (id === 'wind' && s.heroHp.gt(maxHp.times(0.6))) continue;
     art.ready += dt;

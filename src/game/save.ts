@@ -33,6 +33,7 @@ export function serialize(s: GameState): string {
     highestFloor: s.highestFloor,
     exploration: s.exploration,
     autoBoss: s.autoBoss,
+    autoArts: s.autoArts,
     retreated: s.retreated,
     respawn: s.respawn,
     dungeon: s.dungeon,
@@ -131,6 +132,8 @@ export function deserialize(text: string): GameState {
   s.floor = Math.min(count(data.floor, 1), s.highestFloor);
   s.exploration = count(data.exploration, 0);
   s.autoBoss = data.autoBoss === true;
+  // Saves from before the switch had it on.
+  s.autoArts = data.autoArts !== false;
   s.retreated = data.retreated === true;
   // Reloading does not skip the respawn.
   s.respawn = typeof data.respawn === 'number' ? Math.min(BALANCE.respawnTime, Math.max(0, data.respawn)) : 0;

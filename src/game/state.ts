@@ -67,6 +67,8 @@ export interface GameState {
   /** Kills on the highest floor, towards unlocking its boss. */
   exploration: number;
   autoBoss: boolean;
+  /** Ready sword arts fire by themselves; otherwise only a click uses them. */
+  autoArts: boolean;
   /** Set after a knockout, so auto-advance brings the hero back up. */
   retreated: boolean;
   bossCooldown: number;
@@ -113,6 +115,7 @@ export function newGame(): GameState {
     highestFloor: 1,
     exploration: 0,
     autoBoss: true,
+    autoArts: true,
     retreated: false,
     bossCooldown: 0,
     heroHp: new Decimal(60),

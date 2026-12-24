@@ -223,7 +223,7 @@
             <button
               class="art"
               disabled={!dungeonArtReady(run, id)}
-              title="{ARTS[id].name}: {skillDef(id)!.effect}. Cooldown {ARTS[id].cooldown}s. It fires on its own; clicking first makes it 25% stronger."
+              title="{ARTS[id].name}: {skillDef(id)!.effect}. Cooldown {ARTS[id].cooldown}s. {view.autoArts ? 'It fires on its own; clicking first makes it 25% stronger.' : 'Click to use it, 25% stronger than on automatic.'}"
               aria-label="{ARTS[id].name}"
               onclick={() => act((s) => useDungeonArt(s, id, true, Date.now()))}
             >
@@ -232,6 +232,12 @@
             </button>
           {/each}
         </div>
+      {/if}
+      {#if run.hero.arts.length}
+        <label class="auto-arts">
+          <input type="checkbox" checked={view.autoArts} onchange={(e) => act((s) => (s.autoArts = e.currentTarget.checked))} />
+          Use sword arts automatically
+        </label>
       {/if}
       <p class="glint"><Icon name="glint" /> {run.glint} Glint</p>
       {#if run.phase === 'map' && run.notice}<p class="notice">{run.notice}</p>{/if}
@@ -338,6 +344,7 @@
   .arts { display: flex; justify-content: center; gap: 0.5rem; }
   .art { width: 4.2rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.35rem 0; border-color: var(--gold); }
   .art :global(svg) { width: 1.7rem; height: 1.7rem; }
+  .auto-arts { display: flex; justify-content: center; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
   .art span { font-size: 0.75rem; color: var(--accent); }
   .buff { display: flex; align-items: center; gap: 0.5rem; border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; }
   .buff small { display: block; }

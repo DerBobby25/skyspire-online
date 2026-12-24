@@ -372,6 +372,31 @@ describe('format', () => {
   });
 });
 
+describe('automatic sword arts', () => {
+  const ready = (autoArts: boolean) => {
+    const s = newGame();
+    s.skills = { cleave: 1 };
+    s.autoArts = autoArts;
+    s.fight.enemyHp = s.fight.enemyMaxHp = s.fight.enemyMaxHp.times(1e6);
+    for (let i = 0; i < 100; i++) tick(s, 0.1);
+    return s;
+  };
+
+  it('fire by themselves only while switched on', () => {
+    expect(ready(true).arts.cleave.cooldown).toBeGreaterThan(0);
+    expect(ready(false).arts.cleave.cooldown).toBe(0);
+  });
+
+  it('keep the switch in the save, and have it on for older saves', () => {
+    const s = newGame();
+    s.autoArts = false;
+    expect(deserialize(serialize(s)).autoArts).toBe(false);
+    const old = JSON.parse(serialize(s));
+    delete old.autoArts;
+    expect(deserialize(JSON.stringify(old)).autoArts).toBe(true);
+  });
+});
+
 describe('hero look', () => {
   it('is kept by saving, and falls back to the default for unknown values', () => {
     const s = newGame();

@@ -422,6 +422,7 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
     const art = fight.arts[id];
     art.cooldown = Math.max(0, art.cooldown - dt);
     if (art.cooldown > 0 || (id === 'wind' && run.hp.gt(maxHp.times(0.6)))) continue;
+    if (!s.autoArts) continue;
     art.ready += dt;
     if (art.ready >= BALANCE.artAutoDelay) useDungeonArt(s, id, false, now);
     if (run.fight !== fight) return;
