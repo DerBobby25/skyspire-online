@@ -1,5 +1,6 @@
 import Decimal from 'break_infinity.js';
 import { BALANCE } from './balance';
+import { reviveDungeon } from './dungeonSave';
 import { noGear, type GearId } from './gear';
 import { PREFIXES, RELIC_KINDS, type RelicKind } from './relicNames';
 import { INVENTORY_SIZE, RARITIES, RELIC_SKILLS, RELIC_SLOTS, RELIC_STATS, type Relic, type RelicStat } from './relics';
@@ -31,6 +32,7 @@ export function serialize(s: GameState): string {
     autoBoss: s.autoBoss,
     retreated: s.retreated,
     respawn: s.respawn,
+    dungeon: s.dungeon,
   });
 }
 
@@ -128,6 +130,7 @@ export function deserialize(text: string): GameState {
   s.respawn = typeof data.respawn === 'number' ? Math.min(BALANCE.respawnTime, Math.max(0, data.respawn)) : 0;
   s.heroHp = s.respawn > 0 ? new Decimal(0) : computeStats(s).maxHp;
   s.fight = newFight(s.floor);
+  s.dungeon = reviveDungeon(data.dungeon);
   s.log = ['Save loaded. Welcome back.'];
   return s;
 }

@@ -59,6 +59,16 @@
         <li>You can sell weaker rarities automatically. When the inventory is full, the weakest relic is sold.</li>
       </ul>
 
+      <h3>Dungeons</h3>
+      <ul>
+        <li>The <b>Dungeon</b> tab unlocks at floor 10, with a new dungeon every 10 floors (every 50 after floor 100). Each asks for more strength than the floor that opened it.</li>
+        <li>Your gear, skills and relics are frozen on entry, and the tower pauses while you are inside.</li>
+        <li>Pick your way up a map of monsters, elites, shops, events and campfires to the boss. Fights run on their own; enemies enrage if a fight drags on.</li>
+        <li>HP carries over and only regenerates during fights. Dying ends the run.</li>
+        <li>Winning fights gives buffs and Glint for the shops. Buffs, debuffs and Glint last for one run. Campfires heal you or upgrade a buff.</li>
+        <li>Beating the boss gives coins and XP, more the first time, plus a Boss Soul on the first clear. Afterwards that dungeon rests for 20 minutes.</li>
+      </ul>
+
       <h3>Saving</h3>
       <p>Your progress is saved in this browser. The game only runs while it is open: there is no offline progress. Use <b>Export save</b> and <b>Import save</b> at the bottom to move to another device.</p>
     </div>

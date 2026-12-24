@@ -10,6 +10,8 @@
     ARTS, artReady, bossUnlocked, canChallengeBoss, challengeBoss,
     goToFloor, hasArt, tick, useArt,
   } from '../game/engine';
+  import { dungeonTick, inDungeon } from '../game/dungeon';
+  import Dungeon from './Dungeon.svelte';
   import { floorInfo } from '../game/floors';
   import { format } from '../game/format';
   import { loadGame, saveGame, serialize, deserialize } from '../game/save';
@@ -30,7 +32,11 @@
 
   let game: GameState = loadGame();
   // The engine mutates `game`; the UI reads a fresh copy after each change.
-  const copy = (): GameState => ({ ...game, fight: { ...game.fight } });
+  const copy = (): GameState => {
+    const run = game.dungeon.run;
+    const dungeon = { ...game.dungeon, run: run && { ...run, fight: run.fight && { ...run.fight, arts: { ...run.fight.arts } } } };
+    return { ...game, fight: { ...game.fight }, dungeon };
+  };
   let view = $state.raw(copy());
 
   let info = $derived(floorInfo(view.floor));
@@ -43,6 +49,9 @@
   let nextKey = 0;
 
   let sprite: SVGSVGElement;
+  let dungeonSprite = $state<SVGSVGElement>();
+  // A run in progress is where the player left off.
+  let tab = $state<'tower' | 'dungeon'>(inDungeon(game) ? 'dungeon' : 'tower');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function shakeEnemy(crit: boolean) {
@@ -50,7 +59,7 @@
     const x = crit ? 18 : 5;
     const tilt = crit ? 7 : 0;
     const scale = crit ? 1.12 : 1;
-    sprite.animate(
+    (inDungeon(game) ? dungeonSprite : sprite)?.animate(
       [
         { transform: 'none' },
         { transform: `translateX(${-x}px) rotate(${-tilt}deg) scale(${scale})`, filter: crit ? 'brightness(2)' : 'brightness(1.3)' },
@@ -115,12 +124,16 @@
 
   let lastFloor = game.highestFloor;
   let dead = game.respawn > 0;
+  let runOver = game.dungeon.run?.phase === 'over';
 
   function watchFight() {
     if (game.highestFloor > lastFloor) play('boss');
     if (game.respawn > 0 && !dead) play('death');
     lastFloor = game.highestFloor;
     dead = game.respawn > 0;
+    const result = game.dungeon.run?.result;
+    if (result && !runOver) play(result.won ? 'boss' : 'death');
+    runOver = !!result;
   }
 
   /** What the player's clicks can change, to pick the matching sound. */
@@ -129,6 +142,10 @@
     points: pointsSpent(game.skills),
     build: game.activeBuild,
     coins: game.coins,
+    glint: game.dungeon.run?.glint ?? 0,
+    effects: (game.dungeon.run?.buffs.length ?? 0) + (game.dungeon.run?.curses.length ?? 0),
+    plus: game.dungeon.run?.buffs.filter((b) => b.plus).length ?? 0,
+    resting: game.dungeon.run?.phase === 'campfire',
   });
 
   function act(action: (s: GameState) => unknown) {
@@ -138,6 +155,11 @@
     if (after.gear > before.gear) play('buy');
     else if (after.build === before.build && after.points > before.points) play('learn');
     else if (after.coins.gt(before.coins)) play('sell');
+    // Dungeon choices: paying Glint, gaining something, or resting at a campfire.
+    if (after.glint < before.glint) play('buy');
+    else if (after.effects > before.effects || after.plus > before.plus) play('learn');
+    else if (after.glint > before.glint) play('sell');
+    else if (before.resting && !after.resting) play('heal');
     collectHits();
     watchFight();
     watchSpawn();
@@ -149,6 +171,7 @@
     lastLevel = next.level;
     lastFloor = next.highestFloor;
     dead = next.respawn > 0;
+    runOver = next.dungeon.run?.phase === 'over';
     levelFlash = 0;
     saveGame(game);
     view = copy();
@@ -181,7 +204,9 @@
       pending = Math.min(MAX_CATCH_UP, pending + (now - last) / 1000);
       last = now;
       while (pending >= STEP) {
-        tick(game, STEP);
+        // The tower stands still during a dungeon run.
+        if (inDungeon(game)) dungeonTick(game, STEP, Date.now());
+        else tick(game, STEP);
         pending -= STEP;
       }
       collectHits();
@@ -203,9 +228,13 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
-<main style:--theme={info.color} class={{ shake: view.respawn > 0, logging: showLog }}>
+<main style:--theme={info.color} class={{ shake: view.respawn > 0, logging: showLog && tab === 'tower', away: tab === 'dungeon' }}>
   <header>
     <h1>SKYSPIRE <span>ONLINE</span></h1>
+    <nav>
+      <button class={{ on: tab === 'tower' }} aria-pressed={tab === 'tower'} onclick={() => (tab = 'tower')}>Tower</button>
+      <button class={{ on: tab === 'dungeon' }} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}>Dungeon</button>
+    </nav>
     <div class="tools">
       <div class="coins">◈ {format(view.coins)} coins</div>
       <button aria-pressed={showLog} class={{ on: showLog }} onclick={() => (showLog = !showLog)}>Log</button>
@@ -213,6 +242,14 @@
       <Intro />
     </div>
   </header>
+
+  {#if tab === 'dungeon'}
+    <section class="panel dungeon">
+      <Dungeon {view} {act} {floats} done={removeFloat} bind:sprite={dungeonSprite} />
+    </section>
+  {:else if inDungeon(view)}
+    <p class="paused">The tower is paused while your dungeon run goes on.</p>
+  {/if}
 
   <section class="panel profile">
     {#key levelFlash}
@@ -353,6 +390,12 @@
   main.logging { max-width: 1420px; grid-template-columns: 1fr 1.2fr 1.3fr 0.9fr; }
   .tools { display: flex; align-items: center; gap: 1rem; }
   .on { border-color: var(--accent); }
+  nav { display: flex; gap: 0.3rem; }
+  nav .on { background: var(--accent); color: var(--bg); font-weight: 600; }
+  .dungeon, .paused { grid-column: 1 / -1; }
+  .paused { color: var(--gold); text-align: center; }
+  /* The tower stays in the page, only hidden, so its parts keep their state. */
+  main.away > :not(header, .dungeon, footer) { display: none; }
   .coins { color: var(--gold); font-size: 1.3rem; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
   .stage { position: relative; }

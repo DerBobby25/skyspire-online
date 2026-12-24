@@ -3,6 +3,7 @@ import {
   BALANCE, afterBlock, bossMaxHp, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion,
   killCoins, killXp, missChance, xpToNext,
 } from './balance';
+import { inDungeon } from './dungeon';
 import { floorInfo } from './floors';
 import {
   BOSS_DROP_CHANCE, DROP_CHANCE, INVENTORY_SIZE, RARITIES, RELIC_SLOTS, relicScore, rollRelic, sellPrice, type Relic,
@@ -58,7 +59,7 @@ export function goToFloor(s: GameState, floor: number): void {
   s.wait = 0;
 }
 
-function gainXp(s: GameState, amount: Decimal): void {
+export function gainXp(s: GameState, amount: Decimal): void {
   s.xp = s.xp.plus(amount);
   const before = s.level;
   while (s.xp.gte(xpToNext(s.level))) {
@@ -207,7 +208,7 @@ function hit(s: GameState, damage: Decimal, stats: Stats): boolean {
 export const hasArt = (s: GameState, id: ArtId): boolean => (s.skills[id] ?? 0) > 0;
 
 export function artReady(s: GameState, id: ArtId): boolean {
-  return hasArt(s, id) && s.arts[id].cooldown <= 0 && s.wait <= 0 && s.respawn <= 0;
+  return !inDungeon(s) && hasArt(s, id) && s.arts[id].cooldown <= 0 && s.wait <= 0 && s.respawn <= 0;
 }
 
 export function useArt(s: GameState, id: ArtId, clicked: boolean): void {

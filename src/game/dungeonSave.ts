@@ -1,0 +1,51 @@
+/** Stores dungeon progress, including a run in progress. Decimals are saved as strings. */
+import Decimal from 'break_infinity.js';
+import { newDungeonProgress, type DungeonProgress, type Run } from './dungeon';
+
+const decimal = (value: unknown): Decimal => {
+  if (typeof value !== 'string') throw new Error('Invalid run');
+  const result = new Decimal(value);
+  if (!Number.isFinite(result.mantissa)) throw new Error('Invalid run');
+  return result;
+};
+
+function reviveRun(data: any): Run {
+  if (!Array.isArray(data.rooms) || !Array.isArray(data.buffs) || !Array.isArray(data.hero?.arts)) throw new Error('Invalid run');
+  const { hero, fight, result } = data;
+  return {
+    // Runs started before shops and events have none of these.
+    glint: 0,
+    curses: [],
+    shop: [],
+    event: null,
+    notice: '',
+    ...data,
+    hp: decimal(data.hp),
+    hero: {
+      ...hero,
+      attack: decimal(hero.attack),
+      maxHp: decimal(hero.maxHp),
+      block: decimal(hero.block),
+      coinMultiplier: decimal(hero.coinMultiplier),
+    },
+    fight: fight && { ...fight, enemyHp: decimal(fight.enemyHp), enemyMaxHp: decimal(fight.enemyMaxHp) },
+    result: result && { ...result, coins: decimal(result.coins), xp: decimal(result.xp) },
+  };
+}
+
+export function reviveDungeon(data: any): DungeonProgress {
+  const progress = newDungeonProgress();
+  // Saves from before dungeons have none.
+  if (typeof data !== 'object' || data === null) return progress;
+  if (Number.isInteger(data.souls) && data.souls > 0) progress.souls = data.souls;
+  if (Array.isArray(data.cleared)) progress.cleared = data.cleared.filter(Number.isInteger);
+  for (const [tier, time] of Object.entries(data.readyAt ?? {})) {
+    if (typeof time === 'number') progress.readyAt[Number(tier)] = time;
+  }
+  try {
+    if (data.run) progress.run = reviveRun(data.run);
+  } catch {
+    // A damaged run is dropped; the rest of the save stays usable.
+  }
+  return progress;
+}

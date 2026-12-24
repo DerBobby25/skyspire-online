@@ -124,6 +124,7 @@
 <div class="column">
 <div class="row">
   <h3>Inventory {view.inventory.length} / {INVENTORY_SIZE}</h3>
+  <span class="souls" title="Boss Souls from dungeons">✦ {view.dungeon.souls}</span>
   <button onclick={() => act(sortInventory)}>Sort</button>
 </div>
 <div class="grid inventory">
@@ -147,6 +148,7 @@
 {/snippet}
 
 <style>
+  .souls { color: #c79bff; font-weight: 600; margin-left: auto; margin-right: 0.8rem; }
   h3 { margin: 0; font-size: 0.95rem; }
   .layout { display: grid; grid-template-columns: 19rem 1fr; gap: 1.5rem; align-items: start; }
   .column { display: flex; flex-direction: column; gap: 0.6rem; }

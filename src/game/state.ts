@@ -1,5 +1,6 @@
 import Decimal from 'break_infinity.js';
 import { enemyMaxHp } from './balance';
+import { newDungeonProgress, type DungeonProgress } from './dungeon';
 import { noGear, type GearId } from './gear';
 import type { Relic } from './relics';
 import type { ArtId, Ranks } from './skills';
@@ -70,6 +71,7 @@ export interface GameState {
   /** Seconds until the fallen hero is back. */
   respawn: number;
   fight: Fight;
+  dungeon: DungeonProgress;
   log: string[];
   /** Recent hits, collected and cleared by the UI. */
   hits: HitEvent[];
@@ -110,6 +112,7 @@ export function newGame(): GameState {
     wait: 0,
     respawn: 0,
     fight: newFight(1),
+    dungeon: newDungeonProgress(),
     log: ['Link established. Welcome to Skyspire Online.'],
     hits: [],
   };
