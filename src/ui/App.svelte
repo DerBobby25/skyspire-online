@@ -400,6 +400,8 @@
   .paused { color: var(--gold); }
   /* The tower stays in the page, only hidden, so its parts keep their state. */
   main.away > :not(header, .dungeon) { display: none; }
+  /* No empty rows below the dungeon: their gaps would make the page scroll. */
+  main.away { grid-template-rows: auto auto; }
   .coins { color: var(--gold); font-size: 1.3rem; }
   .panel { background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
   .stage { position: relative; }

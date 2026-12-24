@@ -98,10 +98,12 @@
   <div class="run">
     <div class="stage" data-stage>
       <i class="groundline" data-ground aria-hidden="true"></i>
-      <h2><Icon name="gate" /> Floor {run.tier} dungeon · {info?.theme}</h2>
+      <!-- The map carries its own title, so it can use the whole height. -->
+      {#if run.phase !== 'map'}
+        <h2><Icon name="gate" /> Floor {run.tier} dungeon · {info?.theme}</h2>
+      {/if}
       {#if run.phase === 'map'}
-        {#if run.notice}<p class="notice">{run.notice}</p>{/if}
-        <DungeonMap {run} pick={(id) => act((s) => enterRoom(s, id))} />
+        <DungeonMap {run} title="Floor {run.tier} dungeon · {info?.theme}" pick={(id) => act((s) => enterRoom(s, id))} />
       {:else if run.phase === 'fight' && run.fight}
         <h3>{enemyName}</h3>
         <div class="monster">
@@ -218,6 +220,7 @@
         {/each}
       {/if}
       <p class="glint"><Icon name="glint" /> {run.glint} Glint</p>
+      {#if run.phase === 'map' && run.notice}<p class="notice">{run.notice}</p>{/if}
       {#if run.phase !== 'over'}<button class="giveup" onclick={giveUp}>Give up</button>{/if}
     </div>
     <div class="panel buffs">
