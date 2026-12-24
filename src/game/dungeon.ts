@@ -25,6 +25,8 @@ export const DUNGEON = {
   /** Every row deeper, enemies gain this much, compounding, to keep up with the buffs collected on the way. */
   hpPerRow: 1.08,
   damagePerRow: 1.045,
+  /** How many floors above the enemies' own a hero should be to have good chances; shown in the lobby. */
+  recommendedExtra: 8,
 };
 
 /** Higher dungeons need tougher enemies, because late heroes gain more from buffs than early ones. */

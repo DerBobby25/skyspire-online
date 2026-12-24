@@ -76,7 +76,7 @@
       <div class="entry" style:--theme={floorInfo(tier).color}>
         <span class="art-gate"><Icon name="gate" size="3.5rem" /></span>
         <b>Floor {tier} dungeon · {floorInfo(tier).theme}</b>
-        <small>Recommended strength: floor {difficultyFloor(tier)}</small>
+        <small>Recommended strength: floor {difficultyFloor(tier) + DUNGEON.recommendedExtra}</small>
         <small>{view.dungeon.cleared.includes(tier) ? '✔ Cleared' : 'First clear: Boss Soul and a bigger reward'}</small>
         <button disabled={!canEnter(view, tier, now)} onclick={() => act((s) => enterDungeon(s, tier, Date.now()))}>
           {left ? `Ready in ${clock(left)}` : 'Enter'}
