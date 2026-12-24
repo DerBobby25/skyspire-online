@@ -16,17 +16,17 @@ export const DUNGEON = {
   first: { coinSeconds: 3 * 60, xpSeconds: 30 * 60, levels: 25 },
   repeat: { coinSeconds: 60, xpSeconds: 10 * 60, levels: 8 },
   /** After this many seconds an enemy hits harder and harder. The boss, which lasts longer, is more patient. */
-  enrageAfter: 60,
-  bossEnrageAfter: 90,
+  enrageAfter: 80,
+  bossEnrageAfter: 120,
   enragePerSecond: 0.1,
   /** Enemy strength relative to a tower monster of the dungeon's floor. */
-  hp: { monster: 15.4, elite: 31, boss: 90 },
+  hp: { monster: 12, elite: 25, boss: 72 },
   damage: { monster: 1.65, elite: 2.64, boss: 4.1 },
   /** Every row deeper, enemies gain this much, compounding, to keep up with the buffs collected on the way. */
   hpPerRow: 1.08,
   damagePerRow: 1.045,
   /** How many floors above the enemies' own a hero should be to have good chances; shown in the lobby. */
-  recommendedExtra: 8,
+  recommendedExtra: 6,
 };
 
 /** Higher dungeons need tougher enemies, because late heroes gain more from buffs than early ones. */
