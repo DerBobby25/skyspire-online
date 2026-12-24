@@ -167,12 +167,12 @@ const SOUNDS = {
   boss: () => notes([523, 659, 784, 1047], 0.1, 'square', 0.2),
   // The shockwave of a summit boss: an otherworldly chord that swells past and echoes away.
   wave: () => {
-    const chord = [220, 659.3, 987.8, 1318.5];
-    chord.forEach((f, i) => shimmer(f, 1.2, i === 0 ? 0.5 : 0.28 / i ** 0.5, i * 0.05));
+    const chord = [146.8, 440, 659.3, 880];
+    chord.forEach((f, i) => shimmer(f, 1.3, i === 0 ? 0.32 : 0.17 / i ** 0.5, i * 0.05));
     // Two fading echoes give it space.
-    for (const [delay, volume] of [[0.28, 0.1], [0.52, 0.05]] as const) {
-      shimmer(1318.5, 0.8, volume, delay);
-      shimmer(1975.5, 0.8, volume * 0.6, delay + 0.04);
+    for (const [delay, volume] of [[0.28, 0.06], [0.52, 0.03]] as const) {
+      shimmer(880, 0.8, volume, delay);
+      shimmer(1318.5, 0.8, volume * 0.6, delay + 0.04);
     }
   },
   // A summit boss arrives: five seconds of dark fanfare in D minor.
