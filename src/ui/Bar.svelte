@@ -1,8 +1,11 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  /** `trail` leaves what was just lost standing in orange for a moment, then drains it away to the left. */
-  let { value, color, label, trail = false }: { value: number; color: string; label: string; trail?: boolean } = $props();
+  /**
+   * `trail` is for health: a hit blinks white and jolts the bar, and what it took stays in this colour
+   * for a moment before it drains away to the left.
+   */
+  let { value, color, label, trail }: { value: number; color: string; label: string; trail?: 'orange' | 'green' } = $props();
 
   let width = $derived(Math.max(0, Math.min(1, value)) * 100);
 
@@ -52,8 +55,8 @@
     const next = width;
     if (!trail) return;
     untrack(() => {
-      // A bar that fills up again (the next enemy) must not drag the old trail along.
-      if (next > target || still.matches) {
+      // Once the bar is back up to the trail (healing, the next enemy) there is nothing left to drain.
+      if (next >= behind || still.matches) {
         cancelAnimationFrame(frame);
         frame = 0;
         behind = next;
@@ -76,7 +79,7 @@
 
 <div class={['bar', { big: trail }]} bind:this={bar}>
   <!-- The trail lies under the fill, so only the difference shows. -->
-  {#if trail}<div class="trail" style:width="{behind}%"></div>{/if}
+  {#if trail}<div class={['trail', trail]} style:width="{behind}%"></div>{/if}
   <div class="fill" style:width="{width}%" style:background={color}></div>
   {#if trail}
     {#if lost}<div class="flash" style:left="{lost.from}%" style:width="{lost.size}%"></div>{/if}
@@ -86,11 +89,12 @@
 
 <style>
   .bar { position: relative; height: 1.4rem; background: #0a0f1f; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-  /* The enemy's health. */
+  /* Health. */
   .big { height: 1.9rem; border-radius: 9px; }
   .big span { font-size: 0.95rem; line-height: 1.8rem; }
   .fill, .trail { position: absolute; inset: 0 auto 0 0; }
-  .trail { background: linear-gradient(90deg, #f2780c calc(100% - 14px), #ffb02e calc(100% - 4px), #fff1c2); }
+  .orange { background: linear-gradient(90deg, #f2780c calc(100% - 14px), #ffb02e calc(100% - 4px), #fff1c2); }
+  .green { background: linear-gradient(90deg, #7ee8a2 calc(100% - 14px), #b4f7c8 calc(100% - 4px), #f0fff4); }
   .flash { position: absolute; top: 0; bottom: 0; background: #fff; }
   span { position: relative; display: block; text-align: center; font-size: 0.8rem; line-height: 1.3rem; text-shadow: 0 0 3px #000; }
 </style>

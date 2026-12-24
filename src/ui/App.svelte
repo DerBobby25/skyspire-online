@@ -308,7 +308,7 @@
 
     <h2><Icon name="hero" /> {view.name || 'Climber'} · Lv {format(view.level)}</h2>
     <div class="stage">
-      <Bar value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(view.heroHp)} / {formatHp(stats.maxHp)}" />
+      <Bar trail="green" value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(view.heroHp)} / {formatHp(stats.maxHp)}" />
     </div>
     <div class="stage">
       <Bar value={view.xp.div(xpToNext(view.level)).toNumber()} color="#3b6fd4" label="XP {format(view.xp)} / {format(xpToNext(view.level))}" />
@@ -362,7 +362,7 @@
     </div>
 
     <h3>{enemyName}</h3>
-    <Bar trail value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(view.fight.enemyHp)} HP" />
+    <Bar trail="orange" value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(view.fight.enemyHp)} HP" />
     {#if view.fight.isBoss}
       <Bar value={view.fight.timeLeft / BALANCE.bossTimeLimit} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
     {/if}

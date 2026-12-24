@@ -115,7 +115,7 @@
           </svg>
           <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} {done} />
         </div>
-        <Bar trail value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} HP" />
+        <Bar trail="orange" value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} HP" />
         <small class={{ rage: enraged > 0 }}>
           {enraged > 0 ? `Enraged! Damage ×${format(Math.pow(1 + DUNGEON.enragePerSecond, enraged))}` : `Enrages in ${Math.ceil(-enraged)}s`}
         </small>
@@ -212,7 +212,7 @@
       <h3>{view.name || 'Climber'}</h3>
       {#if stats}
         <div class="hp">
-          <Bar value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(run.hp)} / {formatHp(stats.maxHp)}" />
+          <Bar trail="green" value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(run.hp)} / {formatHp(stats.maxHp)}" />
         </div>
         <small>Attack {format(stats.attack)} · {(1 / stats.attackInterval).toFixed(2)}/s · Crit {Math.round(stats.critChance * 100)}%</small>
       {/if}
