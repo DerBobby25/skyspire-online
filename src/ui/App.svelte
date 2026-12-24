@@ -3,6 +3,7 @@
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, unlockSound } from './sound';
   import SoundSettings from './SoundSettings.svelte';
+  import Intro from './Intro.svelte';
   import { onMount } from 'svelte';
   import { BALANCE, xpToNext } from '../game/balance';
   import {
@@ -209,6 +210,7 @@
       <div class="coins">◈ {format(view.coins)} coins</div>
       <button aria-pressed={showLog} class={{ on: showLog }} onclick={() => (showLog = !showLog)}>Log</button>
       <SoundSettings />
+      <Intro />
     </div>
   </header>
 
