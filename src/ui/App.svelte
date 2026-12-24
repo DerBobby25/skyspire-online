@@ -124,6 +124,9 @@
   /** Relics that just dropped. They have their own list, so damage numbers cannot crowd them out. */
   let drops = $state.raw<{ key: number; rarity: number; shift: number }[]>([]);
 
+  const FANFARE = 5200;
+  let fanfareEnds = 0;
+
   /** One shockwave for every attack of a summit boss, starting where the boss stands. */
   let waves = $state.raw<{ key: number; x: number; y: number }[]>([]);
 
@@ -131,7 +134,8 @@
     const attacked = game.hits.some((hit) => hit.target === 'hero' && (hit.kind === 'damage' || hit.kind === 'miss'));
     if (!attacked || tab !== 'tower' || !game.fight.isBoss || !isSummit(game.floor) || !sprite) return;
     const box = sprite.getBoundingClientRect();
-    play('wave');
+    // The first waves stay silent, so they do not drum over the arrival music.
+    if (performance.now() >= fanfareEnds) play('wave');
     waves = [...waves, { key: nextKey++, x: box.left + box.width / 2, y: box.top + box.height * 0.55 }].slice(-4);
   }
 
@@ -195,6 +199,7 @@
     const summoned = game.fight.isBoss && isSummit(game.floor);
     if (summoned && !facingSummit) {
       play('summit');
+      fanfareEnds = performance.now() + FANFARE;
       arrival += 1;
       if (!reducedMotion.matches) {
         sprite?.animate(

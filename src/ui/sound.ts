@@ -84,6 +84,22 @@ function noise(filter: BiquadFilterType, frequency: number, length: number, volu
 const notes = (frequencies: number[], step: number, type: OscillatorType, volume: number) =>
   frequencies.forEach((f, i) => tone(type, f, f, step * 2, volume, i * step));
 
+/** A note that holds its volume before it fades, for music rather than effects. */
+function hold(type: OscillatorType, frequency: number, length: number, volume: number, delay: number): void {
+  const osc = context!.createOscillator();
+  const gain = context!.createGain();
+  const start = context!.currentTime + delay;
+  osc.type = type;
+  osc.frequency.value = frequency;
+  gain.gain.setValueAtTime(0.001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.05);
+  gain.gain.setValueAtTime(volume, start + length - Math.min(0.3, length / 2));
+  gain.gain.exponentialRampToValueAtTime(0.001, start + length);
+  osc.connect(gain).connect(master);
+  osc.start(start);
+  osc.stop(start + length);
+}
+
 const SOUNDS = {
   hit: () => {
     noise('bandpass', 1800, 0.07, 0.5);
@@ -134,19 +150,33 @@ const SOUNDS = {
     noise('lowpass', 320, 0.45, 0.9);
     noise('bandpass', 900, 0.6, 0.35, 0.08);
   },
-  // A summit boss arrives: the gate grinds open, a horn swells and a bell tolls over thunder.
+  // A summit boss arrives: five seconds of dark fanfare in D minor.
   summit: () => {
-    noise('lowpass', 180, 2.6, 1);
-    tone('sine', 70, 26, 2.4, 0.9);
-    for (const [f, delay] of [[98, 0.25], [147, 0.3], [196, 0.35]] as const) {
-      tone('sawtooth', f, f * 1.01, 1.9, 0.2, delay);
-      tone('square', f / 2, f / 2, 1.9, 0.1, delay);
+    // The gate grinds open.
+    noise('lowpass', 180, 1.6, 0.9);
+    tone('sine', 70, 26, 1.5, 0.8);
+    // War drums, closing in before the last chord.
+    for (const at of [0.2, 0.8, 1.4, 2, 2.6, 3, 3.3, 3.5]) {
+      tone('sine', 130, 40, 0.35, 0.8, at);
+      noise('lowpass', 420, 0.2, 0.5, at);
     }
-    for (const at of [1.3, 2.2]) {
-      for (const [f, volume] of [[220, 0.4], [523, 0.2], [659, 0.14], [1047, 0.08]] as const) tone('sine', f, f * 0.995, 1.8, volume, at);
+    // The bass walks D, B flat, C and comes home to D.
+    for (const [f, at, length] of [[73.4, 0.2, 1.25], [58.3, 1.4, 1.25], [65.4, 2.6, 1.15], [73.4, 3.7, 1.5]] as const) {
+      hold('sawtooth', f, length, 0.16, at);
+      hold('square', f * 2, length, 0.07, at);
     }
-    noise('highpass', 3500, 0.5, 0.5, 1.3);
-    [392, 466, 587, 784].forEach((f, i) => tone('triangle', f, f, 1.6, 0.18, 1.5 + i * 0.16));
+    // Horns carry the melody.
+    for (const [f, at, length] of [
+      [293.7, 0.2, 0.55], [349.2, 0.8, 0.55], [440, 1.4, 0.85], [466.2, 2.3, 0.45],
+      [392, 2.75, 0.45], [523.3, 3.2, 0.5], [587.3, 3.7, 1.5],
+    ] as const) {
+      hold('sawtooth', f, length, 0.14, at);
+      hold('triangle', f * 1.005, length, 0.22, at);
+    }
+    // The final chord, with bells and a cymbal.
+    for (const f of [293.7, 349.2, 440]) hold('triangle', f, 1.5, 0.15, 3.7);
+    for (const [f, volume] of [[1174.7, 0.14], [1760, 0.08], [2349.3, 0.05]] as const) tone('sine', f, f * 0.998, 1.5, volume, 3.7);
+    noise('highpass', 5000, 1.4, 0.3, 3.7);
   },
   death: () => notes([330, 247, 196, 131], 0.16, 'sawtooth', 0.25),
   level: () => notes([659, 880, 1319], 0.08, 'triangle', 0.3),
