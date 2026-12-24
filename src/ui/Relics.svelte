@@ -164,4 +164,8 @@
   .shop.active { background: #ffd16622; }
   .message { min-height: 1.2em; color: var(--gold); }
   .tooltip { position: fixed; z-index: 20; pointer-events: none; text-align: left; }
+  /* In its own narrow column the inventory goes below the equipped relics. */
+  @media (min-width: 1700px) {
+    .layout { grid-template-columns: 1fr; gap: 0.8rem; }
+  }
 </style>

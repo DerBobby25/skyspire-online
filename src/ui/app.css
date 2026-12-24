@@ -17,3 +17,11 @@ button {
 }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.45; cursor: default; }
+
+/* Big screens show everything a size larger. */
+@media (min-width: 1900px) and (min-height: 1100px) {
+  :root { font-size: 17px; }
+}
+@media (min-width: 2400px) and (min-height: 1200px) {
+  :root { font-size: 18px; }
+}

@@ -65,4 +65,7 @@
     mask-image: linear-gradient(to right, #0000, #000 45%);
   }
   svg { width: 100%; height: 100%; }
+  @media (min-width: 1700px) {
+    .backdrop { width: 56vw; }
+  }
 </style>

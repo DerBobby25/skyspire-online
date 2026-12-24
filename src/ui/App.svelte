@@ -257,10 +257,6 @@
     </section>
   {/if}
 
-  <aside class="panel rail" aria-label="Tower">
-    <TowerRail {view} {act} />
-  </aside>
-
   <section class="panel profile">
     {#key levelFlash}
       {#if levelFlash}<div class="levelup" aria-hidden="true"></div>{/if}
@@ -351,6 +347,10 @@
     {/if}
   </section>
 
+  <aside class="panel rail" aria-label="Tower">
+    <TowerRail {view} {act} />
+  </aside>
+
   <section class="panel side">
     <SkillTree {view} {act} />
   </section>
@@ -380,7 +380,7 @@
 </main>
 
 <style>
-  main { max-width: 1900px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: 5.5rem minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr); grid-template-rows: auto auto auto auto auto; align-items: start; gap: 1rem; }
+  main { max-width: 2560px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto auto; align-items: start; gap: 1rem; }
   header, footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   footer { justify-content: flex-end; }
   h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; }
@@ -422,25 +422,25 @@
   @media (prefers-reduced-motion: reduce) {
     .shake { animation: none; }
   }
-  .profile { grid-column: 2; grid-row: 2; }
-  .gear { grid-column: 2; grid-row: 3; align-self: stretch; }
-  .side { grid-column: 3; grid-row: 2 / span 2; }
-  .relics { grid-column: 2 / 4; grid-row: 4; }
+  .profile { grid-column: 1; grid-row: 2; }
+  .gear { grid-column: 1; grid-row: 3; align-self: stretch; }
+  .side { grid-column: 2; grid-row: 2 / span 2; }
+  .relics { grid-column: 1 / 3; grid-row: 4; }
   footer { grid-row: 5; }
   /* The log slides over the right edge, so opening it moves nothing. */
   .log { position: fixed; z-index: 25; top: 4.5rem; right: 1rem; bottom: 1rem; width: 20rem; background: var(--panel); box-shadow: 0 10px 40px #000a; }
-  /* As tall as the two rows beside it, and never taller. */
-  .rail { grid-column: 1; grid-row: 2 / span 2; align-self: stretch; contain: size; padding: 0.5rem 0.4rem; gap: 0.3rem; }
   /* Fixed, so three sword arts never resize the row. */
   .profile { height: 31rem; }
   .monster { flex: 1; min-height: 0; }
   /* No box: the enemy stands right in the scenery, and stays in view while the menus scroll. */
   .arena {
-    grid-column: 4; grid-row: 2 / span 3; align-self: start; position: sticky; top: 0.5rem;
-    height: clamp(34rem, calc(100vh - 6rem), 58rem); display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center;
+    grid-column: 3; grid-row: 2 / span 3; justify-content: center; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center;
   }
+  /* The enemy and the floors beside it share one height and stay in view while the menus scroll. */
+  .arena, .rail { align-self: start; position: sticky; top: 0.5rem; height: clamp(34rem, calc(100vh - 8rem), 52rem); }
+  .rail { grid-column: 4; grid-row: 2 / span 3; padding: 0.5rem 0.4rem; gap: 0.3rem; }
   .arena > :global(*) { width: min(100%, 34rem); }
-  .arena > .monster { width: 100%; }
+  .arena > .monster { width: 100%; flex: 0 1 30rem; }
   .arena h2 { font-size: 1.6rem; }
   /* Numbers to match the size of the enemy. */
   .arena :global(.layer span) { font-size: 2rem; }
@@ -453,7 +453,7 @@
   .title { flex: 1; }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.2s; }
   /* Room on both sides, so wide figures stay clear of the enemy stats. */
-  .monster > svg { box-sizing: border-box; padding: 3rem 6rem 0 4rem; }
+  .monster > svg { box-sizing: border-box; padding: 3rem max(5rem, calc(50% - 12rem)) 0; }
   svg:not(.boss) { filter: drop-shadow(0 8px 12px #0008); }
   svg.boss { filter: drop-shadow(0 0 12px var(--theme)); }
   svg.dead { opacity: 0.15; }
@@ -476,11 +476,19 @@
   ul { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex: 1; min-height: 0; overflow: auto; }
   li { padding: 0.15rem 0; }
   li:first-child { color: var(--text); }
+  /* Wide screens: the relics get a column of their own, so nothing needs scrolling. */
+  @media (min-width: 1700px) {
+    main { grid-template-columns: minmax(18rem, 21rem) minmax(20rem, 25rem) minmax(21rem, 25rem) minmax(24rem, 1fr) 6rem; }
+    .relics { grid-column: 3; grid-row: 2 / span 2; }
+    .arena { grid-column: 4; grid-row: 2 / span 2; }
+    .rail { grid-column: 5; grid-row: 2 / span 2; }
+    footer { grid-row: 4; }
+  }
   /* Too narrow for side by side: the enemy goes on top. */
   @media (max-width: 1150px) {
-    main { grid-template-columns: 5.5rem 1fr 1.2fr; }
-    .arena { grid-column: 1 / -1; grid-row: 2; position: static; height: 34rem; }
-    .rail { grid-row: 3 / span 2; }
+    main { grid-template-columns: 1fr 1.2fr 5.5rem; }
+    .arena { grid-column: 1 / 3; grid-row: 2; position: static; height: 34rem; }
+    .rail { grid-column: 3; grid-row: 2; position: static; height: 34rem; }
     .profile { grid-row: 3; }
     .side { grid-row: 3 / span 2; }
     .gear { grid-row: 4; }
