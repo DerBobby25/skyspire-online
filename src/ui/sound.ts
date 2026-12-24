@@ -182,6 +182,69 @@ function impact(out: AudioNode, delay: number, volume: number): void {
   roar(out, 1800, 90, delay, 0.9, volume * 0.8, 0.01);
 }
 
+// ---- the hum under a summit fight ----
+
+/** Seconds between two echoes of the arrival melody. */
+const PHRASE_EVERY = 9;
+let drone: { out: GainNode; sources: OscillatorNode[]; nextPhrase: number } | undefined;
+
+function startDrone(): NonNullable<typeof drone> {
+  const now = context!.currentTime;
+  const out = context!.createGain();
+  out.gain.setValueAtTime(0.001, now);
+  out.gain.exponentialRampToValueAtTime(1, now + 2);
+  out.connect(master);
+  // The two upper saws are slightly apart, so the hum slowly beats.
+  const filter = context!.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 210;
+  filter.connect(out);
+  const breath = context!.createOscillator();
+  const depth = context!.createGain();
+  breath.frequency.value = 0.12;
+  depth.gain.value = 80;
+  breath.connect(depth).connect(filter.frequency);
+  breath.start(now);
+  const sources = [breath];
+  for (const [type, frequency, volume, target] of [
+    ['sine', 36.7, 0.4, out], ['sine', 55, 0.14, out], ['sawtooth', 73.4, 0.13, filter], ['sawtooth', 74, 0.13, filter],
+  ] as const) {
+    const osc = context!.createOscillator();
+    const level = context!.createGain();
+    osc.type = type;
+    osc.frequency.value = frequency;
+    level.gain.value = volume;
+    osc.connect(level).connect(target);
+    osc.start(now);
+    sources.push(osc);
+  }
+  return { out, sources, nextPhrase: now + 3 };
+}
+
+/** Keeps the hum of a summit fight going while `on`. Call it regularly: it also places the echoes of the melody. */
+export function setDrone(on: boolean): void {
+  if (!on || !enabled.combat || document.hidden || context?.state !== 'running') {
+    if (!drone) return;
+    const now = context!.currentTime;
+    drone.out.gain.cancelScheduledValues(now);
+    drone.out.gain.setValueAtTime(drone.out.gain.value, now);
+    drone.out.gain.linearRampToValueAtTime(0, now + 1);
+    for (const source of drone.sources) source.stop(now + 1);
+    drone = undefined;
+    return;
+  }
+  drone ??= startDrone();
+  if (context.currentTime < drone.nextPhrase) return;
+  drone.nextPhrase = context.currentTime + PHRASE_EVERY;
+  // The three brass calls of the arrival, far off.
+  for (const [f, at, length] of [[73.4, 0, 1.3], [77.8, 1.4, 1.3], [73.4, 2.8, 0.7], [103.8, 3.6, 1.8]] as const) {
+    dread(drone.out, f * 2, at, length, 0.13, 750, length * 0.35);
+  }
+}
+
+// Hidden tabs run timers rarely, so the hum is cut at once.
+document.addEventListener('visibilitychange', () => document.hidden && setDrone(false));
+
 const SOUNDS = {
   hit: () => {
     noise('bandpass', 1800, 0.07, 0.5);

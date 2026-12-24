@@ -1,7 +1,7 @@
 <script lang="ts">
   import SkillIcon from './SkillIcon.svelte';
   import { pointsSpent, skillDef } from '../game/skills';
-  import { play, unlockSound } from './sound';
+  import { play, setDrone, unlockSound } from './sound';
   import SoundSettings from './SoundSettings.svelte';
   import SaveSettings from './SaveSettings.svelte';
   import Intro from './Intro.svelte';
@@ -221,6 +221,8 @@
     }
     if (!summoned) arrival = 0;
     facingSummit = summoned;
+    // The hum fades in as the arrival music dies away, and lasts as long as the fight.
+    setDrone(summoned && tab === 'tower' && performance.now() >= fanfareEnds - 1200);
     if (game.highestFloor > lastFloor) play('boss');
     if (game.respawn > 0 && !dead) play('death');
     lastFloor = game.highestFloor;
