@@ -1,20 +1,59 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+
   /** `trail` leaves what was just lost standing in orange for a moment, then drains it away to the left. */
   let { value, color, label, trail = false }: { value: number; color: string; label: string; trail?: boolean } = $props();
 
   let width = $derived(Math.max(0, Math.min(1, value)) * 100);
 
-  // A bar that fills up again (the next enemy) must not drag the old trail along.
-  let previous = 0;
-  let rising = $state(true);
-  $effect.pre(() => {
-    rising = width > previous;
-    previous = width;
+  // The trail is moved frame by frame: a CSS transition would start over with every new hit.
+  const HOLD = 0.25;
+  /** In percent of the bar per second, per second. */
+  const PULL = 250;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let behind = $state(0);
+  let target = 0;
+  let frame = 0;
+
+  function drain() {
+    let hold = HOLD;
+    let speed = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      // A frame's time can lie just before the start, and a hidden tab reports long gaps.
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      if (hold > 0) hold -= dt;
+      else {
+        speed += PULL * dt;
+        behind = Math.max(target, behind - speed * dt);
+      }
+      frame = behind > target ? requestAnimationFrame(step) : 0;
+    };
+    frame = requestAnimationFrame(step);
+  }
+
+  $effect(() => {
+    const next = width;
+    if (!trail) return;
+    untrack(() => {
+      // A bar that fills up again (the next enemy) must not drag the old trail along.
+      if (next > target || still.matches) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        behind = next;
+      }
+      target = next;
+      if (behind > target && !frame) drain();
+    });
   });
+
+  $effect(() => () => cancelAnimationFrame(frame));
 </script>
 
 <div class="bar">
-  {#if trail}<div class={['trail', { rising }]} style:width="{width}%"></div>{/if}
+  <!-- The trail lies under the fill, so only the difference shows. -->
+  {#if trail}<div class="trail" style:width="{behind}%"></div>{/if}
   <div class="fill" style:width="{width}%" style:background={color}></div>
   <span>{label}</span>
 </div>
@@ -22,9 +61,6 @@
 <style>
   .bar { position: relative; height: 1.4rem; background: #0a0f1f; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .fill, .trail { position: absolute; inset: 0 auto 0 0; }
-  /* The trail lies under the fill and follows it late, so only the difference shows. */
-  .trail { background: linear-gradient(90deg, #f2780c calc(100% - 14px), #ffb02e calc(100% - 4px), #fff1c2); transition: width 0.4s cubic-bezier(0.5, 0, 0.8, 0.4) 0.25s; }
-  .trail.rising { transition: none; }
+  .trail { background: linear-gradient(90deg, #f2780c calc(100% - 14px), #ffb02e calc(100% - 4px), #fff1c2); }
   span { position: relative; display: block; text-align: center; font-size: 0.8rem; line-height: 1.3rem; text-shadow: 0 0 3px #000; }
-  @media (prefers-reduced-motion: reduce) { .trail { transition: none; } }
 </style>
