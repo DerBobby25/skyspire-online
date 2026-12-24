@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  /** Held back until the hero has a name, so two dialogs never stack. */
+  let { waiting }: { waiting: boolean } = $props();
 
   const KEY = 'skyspire-intro-seen';
   let dialog: HTMLDialogElement;
@@ -10,8 +11,8 @@
     body.scrollTop = 0;
   }
 
-  onMount(() => {
-    if (!localStorage.getItem(KEY)) open();
+  $effect(() => {
+    if (!waiting && !localStorage.getItem(KEY) && !dialog.open) open();
   });
 </script>
 

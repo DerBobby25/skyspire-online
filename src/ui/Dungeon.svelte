@@ -12,6 +12,7 @@
   import Bar from './Bar.svelte';
   import DamageNumbers, { type Float } from './DamageNumbers.svelte';
   import DungeonMap from './DungeonMap.svelte';
+  import HeroPortrait from './HeroPortrait.svelte';
   import Icon from './Icon.svelte';
   import { BUFF_ICONS, CURSE_ICONS, EVENT_ICONS } from './icons';
   import MonsterSprite from './MonsterSprite.svelte';
@@ -202,7 +203,8 @@
     </div>
 
     <div class="panel hero">
-      <h3>Climber</h3>
+      <h3>{view.name || 'Climber'}</h3>
+      <div class="figure"><HeroPortrait gear={view.gear} /></div>
       {#if stats}
         <div class="hp">
           <Bar value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(run.hp)} / {formatHp(stats.maxHp)}" />
@@ -269,6 +271,7 @@
   .lobby, .run { display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
   .lobby > .panel { grid-column: 1 / 3; }
   .hero { grid-column: 1; grid-row: 1; }
+  .figure { height: 11rem; }
   .buffs { grid-column: 2; grid-row: 1; }
   .stage {
     grid-column: 3; grid-row: 1; position: sticky; top: 0.5rem; min-height: var(--stage);

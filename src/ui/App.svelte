@@ -5,6 +5,8 @@
   import SoundSettings from './SoundSettings.svelte';
   import SaveSettings from './SaveSettings.svelte';
   import Intro from './Intro.svelte';
+  import NameDialog from './NameDialog.svelte';
+  import HeroPortrait from './HeroPortrait.svelte';
   import { onMount } from 'svelte';
   import { BALANCE, xpToNext } from '../game/balance';
   import {
@@ -255,7 +257,15 @@
       <button aria-pressed={showLog} class={{ on: showLog }} onclick={() => (showLog = !showLog)}>Log</button>
       <SoundSettings />
       <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
-      <Intro />
+      <Intro waiting={!view.name} />
+      <NameDialog
+        name={view.name}
+        onname={(name) =>
+          act((s) => {
+            s.name = name;
+            saveGame(s);
+          })}
+      />
     </div>
   </header>
 
@@ -269,7 +279,7 @@
     {#key levelFlash}
       {#if levelFlash}<div class="levelup" aria-hidden="true"></div>{/if}
     {/key}
-    <h2><Icon name="hero" /> Climber · Lv {format(view.level)}</h2>
+    <h2><Icon name="hero" /> {view.name || 'Climber'} · Lv {format(view.level)}</h2>
     <div class="stage">
       <Bar value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {formatHp(view.heroHp)} / {formatHp(stats.maxHp)}" />
       <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
@@ -280,7 +290,10 @@
         {#if levelFlash}<div class="levelup bright" aria-hidden="true"></div>{/if}
       {/key}
     </div>
-    <HeroStats {view} {stats} />
+    <div class="figure">
+      <HeroPortrait gear={view.gear} />
+      <HeroStats {view} {stats} />
+    </div>
 
     <h3><Icon name="sword" /> Sword arts</h3>
     <div class="arts">
@@ -293,16 +306,13 @@
           </button>
           <div class="tip" role="tooltip">
             <b>{ARTS[id].name}</b>
-            {skillDef(id)!.effect}
+            {skillDef(id)!.effect}. It fires on its own; clicking first makes it 25% stronger.
           </div>
         </div>
       {:else}
         <small>Learn sword arts in the skill tree.</small>
       {/each}
     </div>
-    {#if artIds.some((id) => hasArt(view, id))}
-      <small>Arts fire on their own. Clicking first makes them 25% stronger.</small>
-    {/if}
   </section>
 
   <section class="arena" data-stage>
@@ -469,6 +479,8 @@
   .side { align-self: stretch; contain: size; overflow: auto; }
   .side > :global(*) { flex-shrink: 0; }
   /* Same tiles as in the skill tree. */
+  .figure { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.6rem; align-items: center; height: 9.8rem; flex-shrink: 0; }
+  .figure > :global(svg) { height: 9.8rem; }
   .arts { display: flex; flex-direction: column; gap: 0.3rem; }
   .tile { position: relative; }
   .art { width: 100%; height: 40px; display: flex; align-items: center; gap: 0.4rem; padding: 0 0.4rem; text-align: left; border-color: var(--gold); }

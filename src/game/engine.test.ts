@@ -371,3 +371,14 @@ describe('format', () => {
     expect(format(new Decimal('4.7e50'))).toBe('4.70e50');
   });
 });
+
+describe('hero name', () => {
+  it('is kept by saving, and empty for saves from before names', () => {
+    const s = newGame();
+    s.name = 'Ayla';
+    expect(deserialize(serialize(s)).name).toBe('Ayla');
+    const old = JSON.parse(serialize(s));
+    delete old.name;
+    expect(deserialize(JSON.stringify(old)).name).toBe('');
+  });
+});

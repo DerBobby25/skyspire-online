@@ -31,8 +31,11 @@ export interface ArtState {
 }
 
 export const BUILD_SLOTS = 3;
+export const NAME_LENGTH = 16;
 
 export interface GameState {
+  /** The hero's name; empty until the player has chosen one. */
+  name: string;
   level: number;
   xp: Decimal;
   coins: Decimal;
@@ -86,6 +89,7 @@ const idleArt = (): ArtState => ({ cooldown: 0, ready: 0 });
 
 export function newGame(): GameState {
   return {
+    name: '',
     level: 1,
     xp: new Decimal(0),
     coins: new Decimal(0),
