@@ -130,12 +130,15 @@
   const FANFARE = 5200;
   let fanfareEnds = 0;
 
-  /** One shockwave for every attack of a summit boss, starting where the boss stands. */
+  /** A shockwave for every second attack of a summit boss, starting where the boss stands. */
+  let attacks = 0;
   let waves = $state.raw<{ key: number; x: number; y: number }[]>([]);
 
   function sendWave() {
     const attacked = game.hits.some((hit) => hit.target === 'hero' && (hit.kind === 'damage' || hit.kind === 'miss'));
     if (!attacked || tab !== 'tower' || !game.fight.isBoss || !isSummit(game.floor) || !sprite) return;
+    // Every other attack only, so the fight is not drowned in them.
+    if (attacks++ % 2) return;
     const box = sprite.getBoundingClientRect();
     // The first waves stay silent, so they do not drum over the arrival music.
     if (performance.now() >= fanfareEnds) play('wave');
@@ -208,6 +211,7 @@
       if (box?.width) skyOrigin = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
       fanfareEnds = performance.now() + FANFARE;
       arrival += 1;
+      attacks = 0;
       if (!reducedMotion.matches) {
         sprite?.animate(
           [{ opacity: 0, transform: 'scale(0.2)', filter: 'brightness(8)' }, { opacity: 0, transform: 'scale(0.2)', offset: 0.35 }, { opacity: 1, transform: 'scale(1.15)', filter: 'brightness(3)', offset: 0.8 }, { transform: 'none' }],
