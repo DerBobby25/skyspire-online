@@ -15,12 +15,16 @@ export const DUNGEON = {
   /** What a victory is worth: coins as seconds of farming, XP as level-ups at most. */
   first: { coinSeconds: 3 * 60, xpSeconds: 30 * 60, levels: 25 },
   repeat: { coinSeconds: 60, xpSeconds: 10 * 60, levels: 8 },
-  /** After this many seconds an enemy hits harder and harder. */
+  /** After this many seconds an enemy hits harder and harder. The boss, which lasts longer, is more patient. */
   enrageAfter: 60,
+  bossEnrageAfter: 90,
   enragePerSecond: 0.1,
   /** Enemy strength relative to a tower monster of the dungeon's floor. */
-  hp: { monster: 15.4, elite: 31, boss: 70 },
-  damage: { monster: 1.65, elite: 2.64, boss: 3.6 },
+  hp: { monster: 15.4, elite: 31, boss: 90 },
+  damage: { monster: 1.65, elite: 2.64, boss: 4.1 },
+  /** Every row deeper, enemies gain this much, compounding, to keep up with the buffs collected on the way. */
+  hpPerRow: 1.08,
+  damagePerRow: 1.045,
 };
 
 /** Higher dungeons need tougher enemies, because late heroes gain more from buffs than early ones. */
@@ -185,10 +189,15 @@ export function reachable(run: Run): number[] {
   return currentRoom(run)?.next ?? run.rooms.filter((r) => r.row === 0).map((r) => r.id);
 }
 
+/** How much stronger the enemies of a map row are than those of the first. */
+export const depthFactor = (row: number) => ({ hp: DUNGEON.hpPerRow ** row, damage: DUNGEON.damagePerRow ** row });
+
+export const enrageAfter = (kind: RoomKind | undefined): number => (kind === 'boss' ? DUNGEON.bossEnrageAfter : DUNGEON.enrageAfter);
+
 type FightKind = 'monster' | 'elite' | 'boss';
 
 function newDungeonFight(run: Run, kind: FightKind): DungeonFight {
-  const hp = enemyMaxHp(difficultyFloor(run.tier)).times(DUNGEON.hp[kind] * tierFactor(run.tier));
+  const hp = enemyMaxHp(difficultyFloor(run.tier)).times(DUNGEON.hp[kind] * tierFactor(run.tier) * depthFactor(currentRoom(run)!.row).hp);
   const idle = (): ArtState => ({ cooldown: 0, ready: 0 });
   return {
     enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, elapsed: 0, landed: 0, haste: 0,
@@ -446,9 +455,9 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
     addHit(s, 'hero', new Decimal(0), false, 'miss');
     return;
   }
-  const { kind } = currentRoom(run)!;
-  const enrage = Math.pow(1 + DUNGEON.enragePerSecond, Math.max(0, fight.elapsed - DUNGEON.enrageAfter));
-  const raw = enemyDamage(floor).times(DUNGEON.damage[kind as keyof typeof DUNGEON.damage] * enrage);
+  const { kind, row } = currentRoom(run)!;
+  const enrage = Math.pow(1 + DUNGEON.enragePerSecond, Math.max(0, fight.elapsed - enrageAfter(kind)));
+  const raw = enemyDamage(floor).times(DUNGEON.damage[kind as keyof typeof DUNGEON.damage] * depthFactor(row).damage * enrage);
   const damage = afterBlock(raw, stats.block).times(stats.damageTaken);
   run.hp = run.hp.minus(damage);
   addHit(s, 'hero', damage);
