@@ -57,6 +57,7 @@
       <span class="fx" aria-hidden="true">
         <span class="glow"></span>
         {#if relic.rarity === 4}<span class="rays"></span>{/if}
+        {#if relic.rarity === 2}<span class="ripple"></span>{/if}
         {#each SPARKS.slice(0, SPARKS_PER_RARITY[relic.rarity]) as [x, y], i}
           <span class="spark" style:left="{x}%" style:top="{y}%" style:--turn={i}></span>
         {/each}
@@ -100,6 +101,8 @@
   .glow { inset: 0; box-shadow: inset 0 0 12px var(--rarity); opacity: 0.25; animation: breathe 4s var(--offset) ease-in-out infinite alternate; }
   .rarity-2 .glow { animation-duration: 3.4s; }
   .rarity-3 .glow { box-shadow: inset 0 0 16px var(--rarity); animation-duration: 2.8s; }
+  /* Rare: now and then a soft ring spreads from the relic. */
+  .ripple { inset: 18%; border: 2px solid var(--rarity); border-radius: 50%; opacity: 0; animation: ripple 4.5s var(--offset) ease-out infinite; }
   .spark {
     width: 9px; height: 9px; margin: -4px; background: color-mix(in srgb, var(--rarity) 45%, #fff); opacity: 0;
     clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
@@ -117,11 +120,12 @@
   .rarity-4 > :global(svg) { filter: drop-shadow(0 0 4px var(--rarity)); animation: float 2.6s var(--offset) ease-in-out infinite alternate; }
 
   @keyframes breathe { to { opacity: 0.75; } }
+  @keyframes ripple { 0% { opacity: 0; transform: scale(0.4); } 10% { opacity: 0.55; } 45%, 100% { opacity: 0; transform: scale(1.6); } }
   @keyframes twinkle { 0%, 55%, 100% { opacity: 0; transform: scale(0.3); } 75% { opacity: 1; transform: scale(1) rotate(45deg); } }
   @keyframes turn { to { transform: rotate(360deg); } }
   @keyframes float { to { translate: 0 -12%; } }
   @media (prefers-reduced-motion: reduce) {
     .glow, .rays, .rarity-4 > :global(svg) { animation: none; }
-    .spark { display: none; }
+    .spark, .ripple { display: none; }
   }
 </style>
