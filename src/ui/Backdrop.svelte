@@ -98,13 +98,15 @@
       const stage = document.querySelector('[data-stage]')?.getBoundingClientRect();
       if (!stage?.width) return;
       const own = box.getBoundingClientRect();
-      // Without an enemy on the stage (map, shop, ...) the floor sits near the bottom.
-      const ground = document.querySelector('[data-ground]')?.getBoundingClientRect().bottom ?? stage.top + stage.height * 0.85;
+      // The floor line is a fixed mark on the stage, so nothing the stage shows can move the hall.
+      const ground = document.querySelector('[data-ground]')?.getBoundingClientRect().top;
+      // The screen shake of a death should shake the menus, not the whole tower.
+      if (ground === undefined || document.querySelector('main.shake')) return;
       width = own.width;
       height = own.height;
       cx = stage.left + stage.width / 2 - own.left;
       floor = ground - own.top;
-      scale = Math.max(0.5, Math.min((ground - Math.max(stage.top, 0)) / 340, stage.width / 465));
+      scale = Math.max(0.5, Math.min((ground - Math.max(stage.top, 0)) / 395, stage.width / 465));
     };
     follow();
     return () => cancelAnimationFrame(frame);

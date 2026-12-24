@@ -84,7 +84,8 @@
   </div>
   </div>
   <div class="stage" data-stage>
-    <div class={['monster', { sealed: !tiers.length }]} data-ground>
+    <i class="groundline" data-ground aria-hidden="true"></i>
+    <div class={['monster', { sealed: !tiers.length }]}>
       <svg viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class="big" aria-hidden="true">
         <MonsterSprite theme={floorInfo(preview).index} index={0} rank="boss" />
       </svg>
@@ -96,13 +97,14 @@
 {:else}
   <div class="run">
     <div class="stage" data-stage>
+      <i class="groundline" data-ground aria-hidden="true"></i>
       <h2><Icon name="gate" /> Floor {run.tier} dungeon · {info?.theme}</h2>
       {#if run.phase === 'map'}
         {#if run.notice}<p class="notice">{run.notice}</p>{/if}
         <DungeonMap {run} pick={(id) => act((s) => enterRoom(s, id))} />
       {:else if run.phase === 'fight' && run.fight}
         <h3>{enemyName}</h3>
-        <div class="monster" data-ground>
+        <div class="monster">
           <svg bind:this={sprite} viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class={{ big: room?.kind !== 'monster' }} aria-hidden="true">
             <MonsterSprite theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'boss' : room?.kind === 'elite' ? 'elite' : 'monster'} />
           </svg>
@@ -266,13 +268,13 @@
   .hero { grid-column: 1; grid-row: 1; }
   .buffs { grid-column: 2; grid-row: 1; }
   .stage {
-    grid-column: 3; grid-row: 1; position: sticky; top: 0.5rem; min-height: clamp(34rem, calc(100vh - 8rem), 52rem);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; text-align: center;
+    grid-column: 3; grid-row: 1; position: sticky; top: 0.5rem; min-height: var(--stage);
+    display: flex; flex-direction: column; align-items: center; gap: 0.8rem; text-align: center;
   }
   .stage > :global(*) { max-width: 100%; }
   .stage h2, .stage h3, .stage p, .stage small { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
-  .stage h2 { font-size: 1.6rem; }
-  .stage h3 { font-size: 1.3rem; }
+  .stage h2 { font-size: 1.6rem; height: 2.5rem; line-height: 2.5rem; white-space: nowrap; }
+  .stage h3 { font-size: 1.3rem; height: 2rem; line-height: 2rem; }
   .stage > :global(.bar) { width: min(100%, 34rem); }
   @media (min-width: 1700px) {
     .lobby, .run { grid-template-columns: minmax(18rem, 21rem) minmax(20rem, 25rem) minmax(24rem, 1fr); }
@@ -280,7 +282,7 @@
   /* Too narrow for side by side: the stage goes on top. */
   @media (max-width: 1150px) {
     .lobby, .run { grid-template-columns: 1fr 1fr; }
-    .stage { grid-column: 1 / -1; grid-row: 1; position: static; min-height: 34rem; }
+    .stage { grid-column: 1 / -1; grid-row: 1; position: relative; top: 0; }
     .lobby > .panel { grid-column: 1 / -1; grid-row: 2; }
     .hero, .buffs { grid-row: 2; }
   }
@@ -293,7 +295,9 @@
   .entry { display: flex; flex-direction: column; gap: 0.4rem; border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; }
   .entry button { margin-top: auto; }
   .locked { opacity: 0.55; border-style: dashed; }
-  .monster { position: relative; flex: 0 1 30rem; height: 30rem; width: 100%; }
+  /* Ends just below the floor line: under the two headings in a fight, at the top of the stage in the lobby. */
+  .monster { position: relative; flex: none; height: calc(var(--ground) - 4.9rem); width: 100%; }
+  .lobby .monster { height: calc(var(--ground) + 1.2rem); }
   .monster svg { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
   .monster svg { filter: drop-shadow(0 8px 12px #0008); }
   .monster svg.big { filter: drop-shadow(0 0 12px var(--gold)); }

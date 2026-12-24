@@ -25,3 +25,13 @@ button:disabled { opacity: 0.45; cursor: default; }
 @media (min-width: 2400px) and (min-height: 1200px) {
   :root { font-size: 18px; }
 }
+
+/* The enemy's stage has a fixed height and floor line: the hall behind lines up with it, monsters stand on it. */
+:root {
+  --stage: clamp(34rem, calc(100vh - 8rem), 52rem);
+  --ground: calc(var(--stage) * 0.68);
+}
+.groundline { position: absolute; top: var(--ground); left: 0; height: 0; }
+@media (max-width: 1150px) {
+  :root { --stage: 34rem; }
+}

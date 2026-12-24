@@ -306,6 +306,7 @@
   </section>
 
   <section class="arena" data-stage>
+    <i class="groundline" data-ground aria-hidden="true"></i>
     {#if inDungeon(view)}
       <p class="paused">The tower is paused while your dungeon run goes on.</p>
     {/if}
@@ -321,7 +322,7 @@
       <button disabled={view.floor >= view.highestFloor} onclick={() => act((s) => goToFloor(s, s.floor + 1))} aria-label="Floor up">▲</button>
     </div>
 
-    <div class="stage monster" data-ground>
+    <div class="stage monster">
     <svg bind:this={sprite} viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class={{ boss: view.fight.isBoss, dead: view.wait > 0 }} aria-hidden="true">
       <MonsterSprite theme={info.index} index={view.fight.enemyIndex} rank={view.fight.isBoss ? 'boss' : 'monster'} />
           </svg>
@@ -435,13 +436,16 @@
   .monster { flex: 1; min-height: 0; }
   /* No box: the enemy stands right in the scenery, and stays in view while the menus scroll. */
   .arena {
-    grid-column: 3; grid-row: 2 / span 3; justify-content: center; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center;
+    grid-column: 3; grid-row: 2 / span 3; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center;
   }
   /* The enemy and the floors beside it share one height and stay in view while the menus scroll. */
-  .arena, .rail { align-self: start; position: sticky; top: 0.5rem; height: clamp(34rem, calc(100vh - 8rem), 52rem); }
+  .arena, .rail { align-self: start; position: sticky; top: 0.5rem; height: var(--stage); }
   .rail { grid-column: 4; grid-row: 2 / span 3; padding: 0.5rem 0.4rem; gap: 0.3rem; }
   .arena > :global(*) { width: min(100%, 34rem); }
-  .arena > .monster { width: 100%; flex: 0 1 30rem; }
+  /* A header of fixed height and a monster box that ends just below the floor line. */
+  .arena > .row:first-of-type { height: 4rem; flex-shrink: 0; }
+  .arena > .monster { width: 100%; flex: none; height: calc(var(--ground) - 3.4rem); }
+  .arena > .paused { position: absolute; top: 4rem; z-index: 3; }
   .arena h2 { font-size: 1.6rem; }
   /* Numbers to match the size of the enemy. */
   .arena :global(.layer span) { font-size: 2rem; }
@@ -488,8 +492,8 @@
   /* Too narrow for side by side: the enemy goes on top. */
   @media (max-width: 1150px) {
     main { grid-template-columns: 1fr 1.2fr 5.5rem; }
-    .arena { grid-column: 1 / 3; grid-row: 2; position: static; height: 34rem; }
-    .rail { grid-column: 3; grid-row: 2; position: static; height: 34rem; }
+    .arena { grid-column: 1 / 3; grid-row: 2; position: relative; top: 0; }
+    .rail { grid-column: 3; grid-row: 2; position: static; }
     .profile { grid-row: 3; }
     .side { grid-row: 3 / span 2; }
     .gear { grid-row: 4; }
