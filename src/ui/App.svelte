@@ -278,10 +278,10 @@
 <main style:--theme={info.color} class={{ shake: view.respawn > 0, away: tab === 'dungeon' }}>
   <header>
     <h1>
-      <!-- A banner hanging from the top left corner of the page, swooping up past the title. -->
+      <!-- A banner hanging from the top left corner of the page: flat under the title, then slanting up. -->
       <svg class="banner" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true">
-        <path class="cloth" d="M0 0H400C382 12 376 52 326 56C236 66 112 52 0 62Z" />
-        <path class="rim" d="M400 0C382 12 376 52 326 56C236 66 112 52 0 62" />
+        <path class="cloth" d="M0 0H400L350 60H0Z" />
+        <path class="rim" d="M400 0L350 60H0" />
       </svg>
       <Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span>
     </h1>
