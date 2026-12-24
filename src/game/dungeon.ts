@@ -27,10 +27,16 @@ export const DUNGEON = {
   damagePerRow: 1.045,
   /** How many floors above the enemies' own a hero should be to have good chances; shown in the lobby. */
   recommendedExtra: 6,
+  /** How much of the tier factor goes into enemy health and into enemy damage, as exponents. */
+  tierHpShare: 0.5,
+  tierDamageShare: 0.25,
+  /** The higher the tier factor, the sooner the enemies rage: the exponent it divides the time by. */
+  tierEnrageShare: 0.8,
 };
 
 /**
- * Higher dungeons need more enemy HP, because late heroes gain more from buffs than early ones.
+ * Higher dungeons need stronger enemies, because late heroes gain more from buffs than early ones.
+ * The factor is split over health, damage and an earlier rage (see the shares above), so fights do not drag.
  * The curve bends upwards and climbs steeply over the last twenty floors, so win rates stay level.
  */
 export const tierFactor = (tier: number): number => {
@@ -200,14 +206,21 @@ export function reachable(run: Run): number[] {
 }
 
 /** How much stronger the enemies of a map row are than those of the first. */
+/** How a dungeon's extra strength splits up. The easier first dungeon is only about health. */
+export const tierScale = (tier: number): { hp: number; damage: number } => {
+  const factor = tierFactor(tier);
+  return factor <= 1 ? { hp: factor, damage: 1 } : { hp: factor ** DUNGEON.tierHpShare, damage: factor ** DUNGEON.tierDamageShare };
+};
+
 export const depthFactor = (row: number) => ({ hp: DUNGEON.hpPerRow ** row, damage: DUNGEON.damagePerRow ** row });
 
-export const enrageAfter = (kind: RoomKind | undefined): number => (kind === 'boss' ? DUNGEON.bossEnrageAfter : DUNGEON.enrageAfter);
+export const enrageAfter = (kind: RoomKind | undefined, tier: number): number =>
+  (kind === 'boss' ? DUNGEON.bossEnrageAfter : DUNGEON.enrageAfter) / Math.max(1, tierFactor(tier)) ** DUNGEON.tierEnrageShare;
 
 type FightKind = 'monster' | 'elite' | 'boss';
 
 function newDungeonFight(run: Run, kind: FightKind): DungeonFight {
-  const hp = enemyMaxHp(difficultyFloor(run.tier)).times(DUNGEON.hp[kind] * tierFactor(run.tier) * depthFactor(currentRoom(run)!.row).hp);
+  const hp = enemyMaxHp(difficultyFloor(run.tier)).times(DUNGEON.hp[kind] * tierScale(run.tier).hp * depthFactor(currentRoom(run)!.row).hp);
   const idle = (): ArtState => ({ cooldown: 0, ready: 0 });
   return {
     enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, elapsed: 0, landed: 0, haste: 0,
@@ -466,8 +479,8 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
     return;
   }
   const { kind, row } = currentRoom(run)!;
-  const enrage = Math.pow(1 + DUNGEON.enragePerSecond, Math.max(0, fight.elapsed - enrageAfter(kind)));
-  const raw = enemyDamage(floor).times(DUNGEON.damage[kind as keyof typeof DUNGEON.damage] * depthFactor(row).damage * enrage);
+  const enrage = Math.pow(1 + DUNGEON.enragePerSecond, Math.max(0, fight.elapsed - enrageAfter(kind, run.tier)));
+  const raw = enemyDamage(floor).times(DUNGEON.damage[kind as keyof typeof DUNGEON.damage] * depthFactor(row).damage * tierScale(run.tier).damage * enrage);
   const damage = afterBlock(raw, stats.block).times(stats.damageTaken);
   run.hp = run.hp.minus(damage);
   addHit(s, 'hero', damage);

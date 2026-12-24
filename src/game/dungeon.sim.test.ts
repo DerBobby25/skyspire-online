@@ -1,4 +1,5 @@
 import { it } from 'vitest';
+import { BALANCE } from './balance';
 import { challengeBoss, goToFloor, tick } from './engine';
 import {
   DUNGEON, buyItem, canChoose, chooseBuff, chooseOption, closeRun, leaveShop, difficultyFloor, dungeonTick, enterDungeon, enterRoom, reachable, rest, runStats,
@@ -7,6 +8,9 @@ import {
 import { deserialize, serialize } from './save';
 import { playIdle } from './simulate';
 import { newFight, newGame, type GameState } from './state';
+
+// Hero strength is measured against ordinary bosses: a summit's would distort the floors around it.
+BALANCE.summitHpFactor = BALANCE.summitTimeFactor = BALANCE.summitDamageFactor = 1;
 
 /** Seconds spent fighting, per finished run. */
 const durations: number[] = [];
@@ -77,8 +81,10 @@ function heroes(floors: number[]): Map<number, string[]> {
     Math.random = () => (r = (r * 48271) % 2147483647) / 2147483647;
     const s = newGame();
     const best = new Map<number, { gap: number; save: string }>();
-    for (let t = 0; t < 1440; t++) {
+    for (let t = 0; t < 9000; t++) {
       playIdle(s, 20);
+      // Late on, heroes grow slowly: measuring every step would take far too long.
+      if (t > 1200 && t % 8) continue;
       const save = serialize(s);
       const reached = strength(save);
       for (const floor of floors) {

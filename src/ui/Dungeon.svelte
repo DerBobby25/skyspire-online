@@ -38,7 +38,7 @@
   let enemyName = $derived(
     !info || !room ? '' : room.kind === 'boss' ? `Ancient ${info.boss}` : room.kind === 'elite' ? `Elite ${info.enemy(room.id)}` : info.enemy(room.id),
   );
-  let enraged = $derived((run?.fight?.elapsed ?? 0) - enrageAfter(room?.kind));
+  let enraged = $derived((run?.fight?.elapsed ?? 0) - enrageAfter(room?.kind, run?.tier ?? 0));
   let tiers = $derived(unlockedTiers(view.highestFloor).reverse());
   // The lobby shows off the boss of the newest dungeon, or of the first one while it is still locked.
   let preview = $derived(tiers[0] ?? nextTier(view.highestFloor));
