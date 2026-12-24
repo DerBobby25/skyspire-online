@@ -6,13 +6,19 @@
 <script lang="ts">
   import { formatRate } from '../game/format';
 
+  // Little stars around a critical hit: left and top in percent of the number, size in em, delay in seconds.
+  const STARS = [
+    [-8, 8, 0.55, 0], [18, -22, 0.4, 0.2], [62, -18, 0.6, 0.35], [104, 4, 0.45, 0.1],
+    [106, 78, 0.55, 0.45], [70, 104, 0.4, 0.15], [24, 100, 0.5, 0.3], [-10, 72, 0.35, 0.5],
+  ];
+
   let { floats, done }: { floats: Float[]; done: (key: number) => void } = $props();
 </script>
 
 <div class="layer" aria-hidden="true">
   {#each floats as f (f.key)}
     <span class={[f.target, f.kind, { crit: f.crit }]} style:left="{f.x}%" onanimationend={(e) => e.target === e.currentTarget && done(f.key)}>
-      {#if f.kind === 'miss'}MISS{:else if f.kind === 'overkill'}OVERKILL ×{f.amount.toNumber()}{:else if f.crit && f.target === 'enemy'}{const text = $derived(formatRate(f.amount))}{text}<b>{text}</b>{:else}{f.kind === 'heal' ? '+' : f.target === 'hero' ? '−' : ''}{formatRate(f.amount)}{/if}
+      {#if f.kind === 'miss'}MISS{:else if f.kind === 'overkill'}OVERKILL ×{f.amount.toNumber()}{:else if f.crit && f.target === 'enemy'}{const text = $derived(formatRate(f.amount))}{text}<b>{text}</b>{#each STARS as [x, y, size, delay]}<i style:left="{x}%" style:top="{y}%" style:font-size="{size}em" style:animation-delay="{delay}s">✦</i>{/each}{:else}{f.kind === 'heal' ? '+' : f.target === 'hero' ? '−' : ''}{formatRate(f.amount)}{/if}
     </span>
   {/each}
 </div>
@@ -35,8 +41,13 @@
     background: linear-gradient(100deg, #fff3a0, #ffd21f, #ff7a1a, #ff2d6f, #ff7a1a, #ffd21f, #fff3a0) 0 0 / 200% 100%;
     background-clip: text; color: transparent; animation: shimmer 0.6s linear infinite;
   }
+  .enemy.crit i {
+    position: absolute; translate: -50% -50%; line-height: 1; font-style: normal; color: #fff3a0; -webkit-text-stroke: 3px #0a0612;
+    text-shadow: 0 0 6px #ffb000, 0 0 12px #ff7a1a; animation: twinkle 0.55s ease-in-out infinite alternate both;
+  }
+  @keyframes twinkle { from { transform: scale(0.35) rotate(-30deg); opacity: 0.4; } to { transform: scale(1.25) rotate(40deg); } }
   @keyframes shimmer { to { background-position: -200% 0; } }
-  @media (prefers-reduced-motion: reduce) { .enemy.crit b { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .enemy.crit b, .enemy.crit i { animation: none; } }
   .hero { font-size: 1rem; bottom: 0; color: #ff4054; }
   .hero.heal { color: #52f08f; }
   span.miss { color: #c4d0ee; font-size: 0.95rem; font-weight: 800; }
