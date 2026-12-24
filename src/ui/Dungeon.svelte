@@ -6,6 +6,7 @@
   import { PLUS_POWER, buffDef, type OwnedBuff } from '../game/dungeonBuffs';
   import { curseDef, describe } from '../game/dungeonEvents';
   import { ARTS } from '../game/engine';
+  import { skillDef } from '../game/skills';
   import { floorInfo } from '../game/floors';
   import { format, formatHp } from '../game/format';
   import type { GameState } from '../game/state';
@@ -215,14 +216,22 @@
         </div>
         <small>Attack {format(stats.attack)} · {(1 / stats.attackInterval).toFixed(2)}/s · Crit {Math.round(stats.critChance * 100)}%</small>
       {/if}
-      {#if run.phase === 'fight'}
-        {#each run.hero.arts as id (id)}
-          <button class="art" disabled={!dungeonArtReady(run, id)} onclick={() => act((s) => useDungeonArt(s, id, true, Date.now()))}>
-            <SkillIcon {id} />
-            <b>{ARTS[id].name}</b>
-            <span>{run.fight!.arts[id].cooldown > 0 ? `${Math.ceil(run.fight!.arts[id].cooldown)}s` : 'Ready'}</span>
-          </button>
-        {/each}
+      {#if run.phase === 'fight' && run.hero.arts.length}
+        <div class="arts" role="group" aria-label="Sword arts">
+          {#each run.hero.arts as id (id)}
+            {const left = $derived(run!.fight!.arts[id].cooldown)}
+            <button
+              class="art"
+              disabled={!dungeonArtReady(run, id)}
+              title="{ARTS[id].name}: {skillDef(id)!.effect}. Cooldown {ARTS[id].cooldown}s. It fires on its own; clicking first makes it 25% stronger."
+              aria-label="{ARTS[id].name}"
+              onclick={() => act((s) => useDungeonArt(s, id, true, Date.now()))}
+            >
+              <SkillIcon {id} />
+              <span>{left > 0 ? `${Math.ceil(left)}s` : 'Ready'}</span>
+            </button>
+          {/each}
+        </div>
       {/if}
       <p class="glint"><Icon name="glint" /> {run.glint} Glint</p>
       {#if run.phase === 'map' && run.notice}<p class="notice">{run.notice}</p>{/if}
@@ -274,7 +283,7 @@
   .lobby, .run { display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
   .lobby > .panel { grid-column: 1 / 3; }
   .hero { grid-column: 1; grid-row: 1; }
-  .figure { position: relative; height: 11rem; flex-shrink: 0; }
+  .figure { position: relative; height: 17rem; flex-shrink: 0; }
   .jolt { height: 100%; }
   .figure :global(.layer span.hero) { bottom: 42%; font-size: 1.4rem; }
   .buffs { grid-column: 2; grid-row: 1; }
@@ -326,8 +335,9 @@
   .legendary b { color: var(--gold); }
   .giveup { margin-top: auto; }
   .hp { position: relative; }
-  .art { display: flex; align-items: center; gap: 0.4rem; height: 40px; padding: 0 0.4rem; text-align: left; border-color: var(--gold); }
-  .art b { flex: 1; font-size: 0.85rem; }
+  .arts { display: flex; justify-content: center; gap: 0.5rem; }
+  .art { width: 4.2rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.35rem 0; border-color: var(--gold); }
+  .art :global(svg) { width: 1.7rem; height: 1.7rem; }
   .art span { font-size: 0.75rem; color: var(--accent); }
   .buff { display: flex; align-items: center; gap: 0.5rem; border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; }
   .buff small { display: block; }

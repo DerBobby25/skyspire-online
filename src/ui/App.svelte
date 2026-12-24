@@ -316,18 +316,18 @@
       <HeroStats {view} {stats} />
     </div>
 
-    <h3><Icon name="sword" /> Sword arts</h3>
-    <div class="arts">
+    <div class="arts" role="group" aria-label="Sword arts">
       {#each artIds.filter((id) => hasArt(view, id)) as id (id)}
+        {const left = $derived(view.arts[id].cooldown)}
         <div class="tile">
-          <button class="art" disabled={!artReady(view, id)} onclick={() => act((s) => useArt(s, id, true))}>
+          <button class="art" disabled={!artReady(view, id)} aria-label="{ARTS[id].name}, {left > 0 ? `ready in ${Math.ceil(left)} seconds` : 'ready'}" onclick={() => act((s) => useArt(s, id, true))}>
             <SkillIcon {id} />
-            <b>{ARTS[id].name}</b>
-            <span class="cost">{view.arts[id].cooldown > 0 ? `${Math.ceil(view.arts[id].cooldown)}s` : 'Ready'}</span>
+            <span class="cost">{left > 0 ? `${Math.ceil(left)}s` : 'Ready'}</span>
           </button>
           <div class="tip" role="tooltip">
             <b>{ARTS[id].name}</b>
-            {skillDef(id)!.effect}. It fires on its own; clicking first makes it 25% stronger.
+            {skillDef(id)!.effect}.
+            <span>Cooldown {ARTS[id].cooldown}s. It fires on its own; clicking first makes it 25% stronger.</span>
           </div>
         </div>
       {:else}
@@ -500,20 +500,25 @@
   .side { align-self: stretch; contain: size; overflow: auto; }
   .side > :global(*) { flex-shrink: 0; }
   /* Same tiles as in the skill tree. */
-  .figure { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.6rem; align-items: center; height: 9.8rem; flex-shrink: 0; }
-  .portrait-box, .jolt { position: relative; height: 9.8rem; }
-  .portrait-box :global(.layer span.hero) { bottom: 42%; font-size: 1.25rem; }
-  .arts { display: flex; flex-direction: column; gap: 0.3rem; }
+  .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: 17rem; flex-shrink: 0; }
+  .portrait-box, .jolt { position: relative; height: 17rem; }
+  .portrait-box :global(.layer span.hero) { bottom: 42%; font-size: 1.6rem; }
+  .arts { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
   .tile { position: relative; }
-  .art { width: 100%; height: 40px; display: flex; align-items: center; gap: 0.4rem; padding: 0 0.4rem; text-align: left; border-color: var(--gold); }
-  .art b { flex: 1; font-size: 0.85rem; }
+  .art { width: 4.2rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.35rem 0; border-color: var(--gold); }
+  .art :global(svg) { width: 1.7rem; height: 1.7rem; }
   .cost { color: var(--accent); font-size: 0.75rem; }
   .tip {
     display: none; position: absolute; z-index: 15; bottom: calc(100% + 6px); left: 0; width: 13rem; padding: 0.4rem 0.6rem;
     background: #0a0f1ffa; border: 1px solid var(--accent); border-radius: 6px; box-shadow: 0 6px 20px #000a;
     color: var(--muted); font-size: 0.8rem; pointer-events: none;
   }
-  .tip b { display: block; color: var(--text); font-size: 0.85rem; }
+  .tip b, .tip span { display: block; }
+  .tip b { color: var(--text); font-size: 0.85rem; }
+  /* Centred over its button; the outer ones open inwards so they stay on screen. */
+  .tip { left: 50%; translate: -50% 0; }
+  .tile:first-child .tip { left: 0; translate: none; }
+  .tile:last-child:not(:first-child) .tip { left: auto; right: 0; translate: none; }
   .tile:hover .tip, .tile:focus-within .tip { display: block; }
   ul { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex: 1; min-height: 0; overflow: auto; }
   li { padding: 0.15rem 0; }

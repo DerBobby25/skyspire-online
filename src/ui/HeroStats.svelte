@@ -44,11 +44,11 @@
 </script>
 
 <div class="stats">
-  {#each rows as stat, i (stat.icon)}
-    <Stat {stat} side={i % 2 ? 'end' : 'start'} />
+  {#each rows as stat (stat.icon)}
+    <Stat {stat} side="left" />
   {/each}
 </div>
 
 <style>
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1rem; font-size: 0.9rem; }
+  .stats { display: flex; flex-direction: column; justify-content: center; gap: 0.45rem; font-size: 0.9rem; }
 </style>
