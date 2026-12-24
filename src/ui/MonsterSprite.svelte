@@ -12,78 +12,328 @@
     ['bat', 'golem', 'wisp'],
   ];
   let shape = $derived(SHAPES[theme]![index % 3]!);
+  /** These hover, so their shadow is smaller and pulses with them. */
+  let floating = $derived(rank !== 'boss' && (shape === 'wisp' || shape === 'bat'));
 </script>
 
-<ellipse cx="60" cy="92" rx="34" ry="5" fill="#000" opacity="0.45" />
-<g class="body" fill="var(--theme)" stroke="#0b1020" stroke-width="1.5" stroke-linejoin="round">
-  {#if rank === 'boss'}
-    <path d="M22 90 L30 46 L12 24 L40 36 L44 22 L76 22 L80 36 L108 24 L90 46 L98 90 L80 82 L70 92 L60 82 L50 92 L40 82 Z" />
-    <path d="M42 24 L38 4 L50 14 L60 0 L70 14 L82 4 L78 24 Z" fill="var(--gold)" />
-    <path d="M44 42 L56 48 L44 52 Z M76 42 L64 48 L76 52 Z" fill="#fff" stroke="none" />
-    <path d="M46 66 L52 72 L56 66 L60 72 L64 66 L68 72 L74 66" fill="none" />
-  {:else}
-    {#if shape === 'plant'}
-      <path d="M60 88 C36 88 32 66 40 54 L24 40 L44 44 L40 22 L56 38 L60 12 L64 38 L80 22 L76 44 L96 40 L80 54 C88 66 84 88 60 88 Z" />
+<ellipse class={['shadow', { floating }]} cx="60" cy="92" rx="34" ry="5" fill="#000" opacity="0.45" />
+
+{#if rank === 'elite'}
+  <!-- Elites stand in a ring of rising embers. -->
+  <ellipse class="aura" cx="60" cy="90" rx="44" ry="9" />
+  {#each [[20, 84, 0], [34, 90, 0.7], [88, 90, 0.3], [102, 82, 1.1], [60, 94, 1.5]] as [x, y, delay]}
+    <circle class="ember" style:animation-delay="{delay}s" cx={x} cy={y} r="1.8" />
+  {/each}
+{/if}
+
+<!-- The parent lunges this group when the monster attacks. -->
+<g class="lunge">
+  <g class={['body', floating ? 'hover' : shape === 'blob' && rank !== 'boss' ? 'wobble' : 'breathe']} fill="var(--theme)" stroke="#0b1020" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    {#if rank === 'boss'}
+      <!-- Cloak -->
+      <path class="dark flap-slow" d="M36 44 C14 52 8 76 4 92 L18 84 L24 92 L32 82 L40 90 Z" />
+      <path class="dark flap-slow other" d="M84 44 C106 52 112 76 116 92 L102 84 L96 92 L88 82 L80 90 Z" />
+      {#if theme === 5}
+        <path class="dark wing-l" d="M36 46 C22 20 8 20 0 34 C12 34 12 44 14 50 C20 42 28 46 28 56 Z" />
+        <path class="dark wing-r" d="M84 46 C98 20 112 20 120 34 C108 34 108 44 106 50 C100 42 92 46 92 56 Z" />
+      {/if}
+      <path d="M30 90 L34 48 L22 34 L44 36 L46 26 L74 26 L76 36 L98 34 L86 48 L90 90 L76 82 L68 91 L60 82 L52 91 L44 82 Z" />
+      <path class="shade" d="M68 28 L76 36 L96 35 L86 48 L90 89 L76 82 L68 90 Z" />
+      <!-- Shoulder armour -->
+      <path class="light" d="M12 34 C16 22 34 22 42 38 L30 48 Z" />
+      <path class="light" d="M108 34 C104 22 86 22 78 38 L90 48 Z" />
+      <path class="bone" d="M18 28 L10 12 L28 24 Z M102 28 L110 12 L92 24 Z" />
+      <!-- Head -->
+      <path class="light" d="M42 30 C42 20 78 20 78 30 L76 52 L68 60 L52 60 L44 52 Z" />
+      <path fill="var(--gold)" d="M42 26 L38 6 L50 16 L60 1 L70 16 L82 6 L78 26 Z" />
+      <circle class="gem" cx="60" cy="18" r="3" />
+      <path class="dark" d="M46 38 L57 43 L48 49 Z M74 38 L63 43 L72 49 Z" />
+      <path class="glow-eyes" d="M47 40 L55 43.5 L49 46 Z M73 40 L65 43.5 L71 46 Z" />
+      <path class="bone" d="M50 53 L53 58 L56 53 L60 58 L64 53 L67 58 L70 53 Z" />
+      <!-- The core in the chest beats. -->
+      <circle class="core-glow" cx="60" cy="72" r="11" />
+      <path class="core" d="M60 63 L68 72 L60 81 L52 72 Z" />
+      {#if theme === 0}
+        <path class="leaf sway" d="M34 62 C20 62 16 52 18 46 C28 46 34 52 34 62 Z M86 62 C100 62 104 52 102 46 C92 46 86 52 86 62 Z" />
+      {:else if theme === 1}
+        <path class="twitch" fill="none" d="M48 24 C40 6 28 6 24 12 M72 24 C80 6 92 6 96 12" />
+      {:else if theme === 2}
+        <path class="light glint" d="M26 40 L22 18 L34 34 Z M94 40 L98 18 L86 34 Z M60 92 L54 82 L60 76 L66 82 Z" />
+      {:else if theme === 3}
+        <path class="flame" d="M20 30 C14 20 22 16 20 8 C28 14 30 20 28 28 Z M100 30 C106 20 98 16 100 8 C92 14 90 20 92 28 Z" />
+      {:else if theme === 4}
+        <path class="metal" d="M104 14 L110 22 L108 70 L100 70 L98 22 Z M96 70 H112 M104 70 V82" />
+      {/if}
+    {:else if shape === 'plant'}
+      <path class="dark sway" d="M44 76 C22 80 10 66 8 54 C24 52 40 60 46 72 Z" />
+      <path class="dark sway other" d="M76 76 C98 80 110 66 112 54 C96 52 80 60 74 72 Z" />
+      <g class="sway-top">
+        <path d="M60 86 C38 86 32 68 40 54 L24 34 L46 42 L42 18 L57 36 L60 8 L63 36 L78 18 L74 42 L96 34 L80 54 C88 68 82 86 60 86 Z" />
+        <path class="light" stroke="none" d="M42 56 C42 46 50 42 56 42 C46 52 44 66 48 78 C40 74 40 66 42 56 Z" />
+        <path class="vein" d="M60 40 V14 M52 44 L44 24 M68 44 L76 24" />
+        <g class="eyes"><ellipse cx="50" cy="55" rx="5" ry="6" /><ellipse cx="70" cy="55" rx="5" ry="6" /></g>
+        <g class="shine"><circle cx="52" cy="53" r="1.6" /><circle cx="72" cy="53" r="1.6" /></g>
+        <path class="dark" d="M44 68 C52 64 68 64 76 68 C70 82 50 82 44 68 Z" />
+        <path class="bone" d="M48 68 L52 73 L55 68 L60 74 L65 68 L68 73 L72 68 Z" />
+      </g>
+      <path class="root" d="M48 84 L38 92 M58 86 L56 93 M72 84 L84 92" />
     {:else if shape === 'beast'}
-      <path d="M22 72 C22 52 40 46 58 48 L68 28 L76 42 L88 30 L90 48 C104 54 106 70 96 76 L86 76 L86 90 L76 90 L74 78 L46 78 L44 90 L34 90 L32 76 C26 76 22 76 22 72 Z" />
-      <path d="M24 66 C8 62 10 46 18 40 C16 52 22 56 30 58" />
+      <path class="tail" d="M26 66 C6 66 4 46 18 34 C16 48 22 56 34 58 Z" />
+      <path class="dark" d="M40 72 L40 91 L50 91 L52 74 Z M72 72 L68 91 L78 91 L84 74 Z" />
+      <path d="M24 70 C22 52 40 46 58 48 L66 40 L90 40 C104 48 110 66 98 76 L86 78 L84 91 L74 91 L72 80 L46 80 L42 91 L32 91 L30 76 C26 76 24 74 24 70 Z" />
+      <path class="light" stroke="none" d="M34 58 C40 52 52 52 60 54 C50 56 40 60 34 68 Z" />
+      <path class="shade" d="M36 74 C52 82 80 80 98 72 L86 78 L84 90 L75 90 L72 80 L46 80 L42 90 L33 90 Z" />
+      <path class="dark" d="M38 50 L42 40 L48 48 L52 37 L58 47 Z" />
+      <g class="twitch-ears">
+        <path d="M66 44 L66 20 L78 40 Z M84 40 L98 22 L96 46 Z" />
+        <path class="dark" stroke="none" d="M69 39 L69 29 L75 39 Z M87 40 L94 30 L93 43 Z" />
+      </g>
+      <path class="light" d="M84 62 C96 58 110 62 108 72 C100 80 88 78 84 72 Z" />
+      <circle cx="107" cy="65" r="3" fill="#0b1020" />
+      <path class="bone" d="M90 76 L92 82 L95 76 Z M99 75 L101 80 L104 73 Z" />
+      <g class="eyes"><ellipse cx="78" cy="54" rx="4" ry="4.5" /><ellipse cx="93" cy="55" rx="3" ry="4" /></g>
+      <g class="shine"><circle cx="79.5" cy="52.5" r="1.3" /><circle cx="94" cy="53.5" r="1" /></g>
+      <path fill="none" d="M71 47 L83 50 M89 50 L98 48" />
     {:else if shape === 'wisp'}
-      <path d="M60 14 C86 26 90 56 76 70 C74 62 70 62 70 70 C70 82 60 80 56 92 C56 80 44 82 44 70 C30 60 34 30 60 14 Z" opacity="0.92" />
-      <circle cx="30" cy="34" r="4" /><circle cx="94" cy="60" r="3" />
+      <path class="ghost flame" d="M60 12 C90 30 100 56 82 74 C78 66 74 70 76 78 C72 86 66 80 62 90 C58 80 50 86 46 76 C28 66 26 38 46 24 C46 32 50 34 54 30 C58 28 58 20 60 12 Z" />
+      <path class="light flame other" stroke="none" d="M60 24 C78 38 82 56 70 68 C66 62 62 66 60 74 C56 66 50 68 48 62 C40 50 46 40 60 24 Z" />
+      <ellipse class="core" cx="60" cy="52" rx="17" ry="15" />
+      <g class="eyes"><ellipse cx="53" cy="50" rx="3.5" ry="5" /><ellipse cx="67" cy="50" rx="3.5" ry="5" /></g>
+      <path fill="none" d="M54 61 Q60 65 66 61" />
+      <g class="orbit"><circle class="light" cx="22" cy="46" r="4" /><circle class="light" cx="98" cy="46" r="3" /></g>
+      <g class="orbit reverse"><circle class="light" cx="60" cy="14" r="2.5" /><circle class="light" cx="60" cy="86" r="2" /></g>
     {:else if shape === 'bug'}
-      <path d="M36 62 L14 50 L8 68 M36 72 L14 72 L12 90 M84 62 L106 50 L112 68 M84 72 L106 72 L108 90" fill="none" stroke="var(--theme)" stroke-width="5" />
-      <ellipse cx="60" cy="64" rx="30" ry="22" />
-      <path d="M46 46 L34 24 M74 46 L86 24" fill="none" stroke="var(--theme)" stroke-width="4" />
+      <g class="legs" fill="none">
+        <path class="limb" d="M36 62 L16 50 L8 68 M36 72 L14 74 L10 90 M42 80 L28 84 L28 93" />
+      </g>
+      <g class="legs other" fill="none">
+        <path class="limb" d="M84 62 L104 50 L112 68 M84 72 L106 74 L110 90 M78 80 L92 84 L92 93" />
+      </g>
+      <ellipse cx="60" cy="62" rx="31" ry="24" />
+      <path class="light" stroke="none" d="M34 58 C38 44 50 40 58 40 C46 46 40 56 40 66 Z" />
+      <path class="shade" d="M60 38 C80 40 92 52 91 64 C90 78 76 86 60 86 Z" />
+      <path fill="none" d="M60 38 V86" />
+      <circle class="dark" cx="47" cy="74" r="4" /><circle class="dark" cx="73" cy="74" r="4" /><circle class="dark" cx="78" cy="55" r="3" /><circle class="dark" cx="42" cy="55" r="3" />
+      <g class="twitch" fill="none">
+        <path class="antenna" d="M48 46 C44 30 34 24 28 26 M72 46 C76 30 86 24 92 26" />
+        <circle class="light" cx="28" cy="26" r="3" /><circle class="light" cx="92" cy="26" r="3" />
+      </g>
+      <g class="eyes"><ellipse cx="50" cy="58" rx="6" ry="7" /><ellipse cx="70" cy="58" rx="6" ry="7" /></g>
+      <g class="shine"><circle cx="52" cy="55" r="2" /><circle cx="72" cy="55" r="2" /></g>
+      <path class="bone snap" d="M50 72 L46 82 L56 74 Z M70 72 L74 82 L64 74 Z" />
     {:else if shape === 'grub'}
-      <circle cx="26" cy="78" r="11" /><circle cx="42" cy="74" r="15" /><circle cx="62" cy="68" r="21" />
-      <circle cx="86" cy="60" r="20" />
+      {#each [[22, 80, 11], [38, 76, 15], [58, 70, 20]] as [x, y, r], i}
+        <g class="segment" style:animation-delay="{-i * 0.25}s">
+          <circle cx={x} cy={y} {r} />
+          <path class="light" stroke="none" d="M{x! - r! * 0.6} {y! - r! * 0.35}a{r! * 0.7} {r! * 0.7} 0 0 1 {r} {-r! * 0.4}l{-r! * 0.2} {r! * 0.25}z" />
+          <path fill="none" opacity="0.5" d="M{x} {y! - r!}q{r! * 0.55} {r} 0 {r! * 2}" />
+          <path class="root" d="M{x! - 4} {y! + r! - 1}l-3 5 M{x! + 5} {y! + r! - 1}l3 5" />
+        </g>
+      {/each}
+      <g class="segment" style:animation-delay="-0.75s">
+        <circle cx="86" cy="60" r="22" />
+        <path class="light" stroke="none" d="M70 54 C72 44 80 40 88 40 C80 44 76 50 75 58 Z" />
+        <g class="twitch" fill="none"><path class="antenna" d="M80 40 C76 26 68 24 64 28 M94 40 C98 26 108 24 112 28" /></g>
+        <g class="eyes"><ellipse cx="82" cy="55" rx="5" ry="6" /><ellipse cx="98" cy="55" rx="4" ry="6" /></g>
+        <g class="shine"><circle cx="84" cy="52.5" r="1.6" /><circle cx="99.5" cy="52.5" r="1.4" /></g>
+        <path class="dark" d="M80 68 Q90 78 102 68 Q90 72 80 68 Z" />
+        <path class="bone snap" d="M82 69 L84 76 L88 71 Z M96 71 L100 76 L101 68 Z" />
+      </g>
     {:else if shape === 'bat'}
-      <path d="M50 52 C36 28 16 30 4 46 C16 44 20 52 20 60 C28 52 36 56 36 68 C42 60 48 62 52 68 Z" />
-      <path d="M70 52 C84 28 104 30 116 46 C104 44 100 52 100 60 C92 52 84 56 84 68 C78 60 72 62 68 68 Z" />
-      <path d="M46 46 L46 28 L54 38 L66 38 L74 28 L74 46 C82 66 70 78 60 78 C50 78 38 66 46 46 Z" />
+      <g class="wing-l">
+        <path d="M50 50 C36 24 14 24 2 46 C14 44 20 52 20 62 C28 54 36 58 36 70 C42 62 48 64 52 68 Z" />
+        <path class="vein" d="M48 52 L20 36 M46 56 L22 56 M48 60 L37 66" />
+      </g>
+      <g class="wing-r">
+        <path d="M70 50 C84 24 106 24 118 46 C106 44 100 52 100 62 C92 54 84 58 84 70 C78 62 72 64 68 68 Z" />
+        <path class="vein" d="M72 52 L100 36 M74 56 L98 56 M72 60 L83 66" />
+      </g>
+      <path d="M46 46 L40 20 L54 36 L66 36 L80 20 L74 46 C82 66 70 80 60 80 C50 80 38 66 46 46 Z" />
+      <path class="dark" stroke="none" d="M46 40 L43 27 L52 37 Z M74 40 L77 27 L68 37 Z" />
+      <path class="light" stroke="none" d="M50 62 C52 54 68 54 70 62 C70 72 64 76 60 76 C56 76 50 72 50 62 Z" />
+      <g class="eyes"><ellipse cx="52" cy="50" rx="4.5" ry="5" /><ellipse cx="68" cy="50" rx="4.5" ry="5" /></g>
+      <g class="shine"><circle cx="53.5" cy="48" r="1.5" /><circle cx="69.5" cy="48" r="1.5" /></g>
+      <path class="dark" d="M52 60 Q60 68 68 60 Z" />
+      <path class="bone" d="M54 61 L56 67 L58 62 Z M62 62 L64 67 L66 61 Z" />
+      <path class="root" d="M54 79 L52 86 M66 79 L68 86" />
     {:else if shape === 'crystal'}
-      <path d="M60 8 L82 40 L72 90 L48 90 L38 40 Z" />
-      <path d="M38 48 L16 40 L26 78 L48 90 Z M82 48 L104 40 L94 78 L72 90 Z" opacity="0.85" />
-      <path d="M38 40 L60 52 L82 40 M60 52 L60 90" fill="none" opacity="0.5" />
+      <g class="drift"><path class="light" d="M18 22 L24 32 L18 46 L12 32 Z" /></g>
+      <g class="drift other"><path class="light" d="M102 18 L108 28 L102 40 L96 28 Z" /></g>
+      <path class="dark" d="M38 48 L14 36 L24 78 L48 90 Z M82 48 L106 36 L96 78 L72 90 Z" />
+      <path d="M60 4 L84 40 L74 90 L46 90 L36 40 Z" />
+      <path class="light" stroke="none" d="M60 6 L38 40 L48 88 L60 52 Z" />
+      <path class="shade" d="M60 52 L82 40 L73 89 L60 89 Z" />
+      <path fill="none" opacity="0.6" d="M36 40 L60 52 L84 40 M60 52 V90 M60 4 V52" />
+      <path class="glint" fill="#fff" stroke="none" d="M48 24 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" />
+      <g class="eyes"><path d="M46 58 L56 62 L47 66 Z M74 58 L64 62 L73 66 Z" /></g>
+      <path class="glow-eyes" d="M48 60 L53 62 L49 63.5 Z M72 60 L67 62 L71 63.5 Z" />
+      <path fill="none" d="M52 74 L56 71 L60 75 L64 71 L68 74" />
     {:else if shape === 'blob'}
-      <path d="M22 90 C14 62 30 30 60 30 C90 30 106 62 98 90 C88 82 82 94 72 88 C64 82 56 94 48 88 C40 82 32 94 22 90 Z" />
+      <path d="M20 90 C10 66 30 28 60 28 C92 28 110 66 100 90 C90 82 84 95 74 89 C66 83 58 95 49 89 C40 83 30 96 20 90 Z" />
+      <path class="light" stroke="none" d="M30 62 C32 46 44 36 58 34 C44 42 38 54 37 68 Z" />
+      <ellipse class="shine-soft" cx="44" cy="44" rx="6" ry="4" />
+      <circle class="bubble" cx="78" cy="76" r="4" /><circle class="bubble" style:animation-delay="-1.1s" cx="40" cy="78" r="3" /><circle class="bubble" style:animation-delay="-2s" cx="62" cy="80" r="2.5" />
+      <g class="eyes"><ellipse cx="49" cy="56" rx="6" ry="8" /><ellipse cx="72" cy="56" rx="6" ry="8" /></g>
+      <g class="shine"><circle cx="51" cy="52.5" r="2.2" /><circle cx="74" cy="52.5" r="2.2" /></g>
+      <path class="dark" d="M50 69 Q60 82 72 69 Q60 74 50 69 Z" />
     {:else if shape === 'imp'}
-      <path d="M40 46 L22 14 L52 34 L68 34 L98 14 L80 46 C86 62 76 70 70 72 L78 92 L66 84 L60 92 L54 84 L42 92 L50 72 C44 70 34 62 40 46 Z" />
-      <path d="M78 76 C96 78 100 66 96 56 L108 60 L100 46 L90 58" fill="none" stroke="var(--theme)" stroke-width="3.500" />
+      <path class="dark wing-l" d="M44 58 C30 40 16 40 8 52 C18 52 20 58 20 64 C28 60 34 62 36 70 Z" />
+      <path class="dark wing-r" d="M76 58 C90 40 104 40 112 52 C102 52 100 58 100 64 C92 60 86 62 84 70 Z" />
+      <path class="tail" fill="none" stroke-width="3.5" d="M72 78 C94 84 104 70 98 58" />
+      <path class="tail" d="M92 60 L96 46 L106 60 Z" />
+      <path d="M48 64 L42 80 L32 92 L46 90 L54 80 L60 92 L66 80 L74 90 L88 92 L78 80 L72 64 Z" />
+      <path d="M40 44 L20 10 L50 30 L70 30 L100 10 L80 44 C86 60 74 70 60 70 C46 70 34 60 40 44 Z" />
+      <path class="bone" d="M20 10 L34 20 L30 26 Z M100 10 L86 20 L90 26 Z" />
+      <path class="light" stroke="none" d="M42 46 C44 36 52 33 58 33 C50 38 46 44 45 54 Z" />
+      <g class="eyes"><path d="M44 42 L57 49 C52 55 45 52 44 42 Z M76 42 L63 49 C68 55 75 52 76 42 Z" /></g>
+      <path class="glow-eyes" d="M48 46 L54 49 L49 50 Z M72 46 L66 49 L71 50 Z" />
+      <path class="dark" d="M46 58 Q60 72 74 58 Q60 62 46 58 Z" />
+      <path class="bone" d="M50 59 L53 65 L56 61 Z M64 61 L67 65 L70 59 Z" />
     {:else if shape === 'knight'}
-      <path d="M40 34 C40 8 80 8 80 34 L80 46 L92 52 L88 90 L32 90 L28 52 L40 46 Z" />
-      <path d="M44 34 L76 34 L76 42 L44 42 Z" fill="#0b1020" />
-      <path d="M100 18 L104 24 L104 72 L96 72 L96 24 Z M90 72 L110 72 M100 72 L100 86" />
+      <path class="dark flap-slow" d="M38 48 C24 62 22 80 18 92 L40 86 Z" />
+      <path class="flame" fill="#ff6b6b" d="M60 14 C54 6 62 4 58 0 C70 2 72 8 68 16 Z" />
+      <path class="dark" d="M42 76 L40 92 H56 L57 76 Z M63 76 L64 92 H80 L78 76 Z" />
+      <path d="M40 46 L80 46 L86 62 L78 80 L42 80 L34 62 Z" />
+      <path class="light" stroke="none" d="M42 50 H58 L52 76 H46 L38 62 Z" />
+      <path fill="none" d="M60 48 V78 M42 70 H78" />
+      <circle class="core" cx="60" cy="58" r="4" />
+      <path class="light" d="M24 56 C24 42 44 40 46 52 L36 62 Z M96 56 C96 42 76 40 74 52 L84 62 Z" />
+      <path d="M42 30 C42 8 78 8 78 30 L76 48 H44 Z" />
+      <path class="light" stroke="none" d="M46 26 C48 16 54 13 58 13 C52 18 50 24 50 32 Z" />
+      <path fill="#0b1020" d="M45 28 H75 L72 37 H62 V46 H58 V37 H48 Z" />
+      <g class="visor"><circle cx="53" cy="32.5" r="2.5" /><circle cx="67" cy="32.5" r="2.5" /></g>
+      <g class="guard">
+        <path class="metal" d="M100 8 L106 18 L104 68 H96 L94 18 Z" />
+        <path fill="none" d="M100 16 V64" />
+        <path fill="var(--gold)" d="M88 68 H112 V74 H88 Z M97 74 H103 V86 H97 Z" />
+        <circle class="light" cx="93" cy="66" r="7" />
+      </g>
     {:else if shape === 'serpent'}
-      <path d="M22 90 C16 72 40 70 56 72 C72 74 74 62 62 58 C40 52 36 22 66 16 C86 12 100 26 98 40 L82 38 L92 46 C76 50 60 40 62 34 C60 46 92 46 90 68 C88 92 46 96 22 90 Z" />
+      <path d="M18 90 C10 70 38 66 58 70 C80 74 92 90 70 92 C52 94 24 96 18 90 Z" />
+      <path class="tail" d="M24 84 C8 82 6 68 14 60 C14 72 22 76 32 76 Z" />
+      <path class="belly" stroke="none" d="M26 86 C40 80 60 82 76 88 C62 93 36 93 26 86 Z" />
+      <g class="rear">
+        <path d="M48 80 C34 58 42 38 62 34 C64 22 80 12 94 20 C108 28 104 44 90 44 L78 44 C66 46 62 54 70 66 C76 76 74 84 64 84 Z" />
+        <path class="belly" stroke="none" d="M72 42 C58 46 56 58 66 74 C68 62 62 52 80 44 Z" />
+        <path fill="none" opacity="0.5" d="M46 56 q8 2 14 -2 M46 66 q8 2 16 -2 M52 76 q6 2 14 -2" />
+        <path class="dark" d="M62 34 L52 24 L66 26 L66 14 L76 20 Z" />
+        <g class="eyes"><ellipse cx="84" cy="26" rx="4.5" ry="3.5" /></g>
+        <circle class="glow-eyes" cx="85.5" cy="25.5" r="1.3" />
+        <path fill="none" d="M78 21 L92 23" />
+        <path class="dark" d="M80 36 L102 34 L90 44 L78 44 Z" />
+        <path class="bone" d="M88 36 L90 42 L93 36 Z M95 35 L97 39 L99 35 Z" />
+        <path class="tongue" fill="none" stroke="#ff4d6d" d="M98 37 L110 40 L116 36 M110 40 L115 45" />
+      </g>
     {:else}
-      <path d="M36 24 L84 24 L84 48 L36 48 Z M30 50 L90 50 L84 80 L36 80 Z M10 52 L28 52 L26 86 L8 86 Z M92 52 L110 52 L112 86 L94 86 Z M38 80 L56 80 L56 92 L38 92 Z M64 80 L82 80 L82 92 L64 92 Z" />
-      <path d="M64 54 L52 68 L62 68 L56 78" fill="none" stroke="#fff" stroke-width="2.500" />
-    {/if}
-    {#if shape === 'bug'}
-      <g class="eyes"><circle cx="50" cy="60" r="4" /><circle cx="70" cy="60" r="4" /></g>
-    {:else if shape === 'grub'}
-      <g class="eyes"><circle cx="80" cy="55" r="3.500" /><circle cx="94" cy="55" r="3.500" /></g>
-    {:else if shape === 'beast'}
-      <g class="eyes"><circle cx="76" cy="56" r="3.500" /><circle cx="92" cy="58" r="3" /></g>
-    {:else if shape === 'serpent'}
-      <g class="eyes"><circle cx="80" cy="27" r="3.500" /></g>
-    {:else if shape === 'knight'}
-      <circle cx="52" cy="38" r="2.500" fill="#ff6b6b" stroke="none" /><circle cx="68" cy="38" r="2.500" fill="#ff6b6b" stroke="none" />
-    {:else if shape !== 'golem'}
-      <g class="eyes"><circle cx="51" cy="52" r="4" /><circle cx="69" cy="52" r="4" /></g>
-    {:else}
-      <g class="eyes"><circle cx="50" cy="36" r="4" /><circle cx="70" cy="36" r="4" /></g>
+      <g class="arm"><path d="M8 50 H30 L28 88 H6 Z" /><path class="dark" d="M6 76 H28 V88 H6 Z" /></g>
+      <g class="arm other"><path d="M90 50 H112 L114 88 H92 Z" /><path class="dark" d="M92 76 H114 V88 H92 Z" /></g>
+      <path class="dark" d="M38 78 H56 V92 H38 Z M64 78 H82 V92 H64 Z" />
+      <path d="M28 46 L44 40 H76 L92 46 L86 80 H34 Z" />
+      <path class="light" stroke="none" d="M32 48 L46 43 H58 L40 54 L36 66 Z" />
+      <path class="shade" d="M76 41 L91 46 L85 79 H66 L74 62 Z" />
+      <path d="M40 24 H80 L84 42 L76 48 H44 L36 42 Z" />
+      <path class="light" stroke="none" d="M42 27 H60 L50 31 L42 40 Z" />
+      <path fill="none" opacity="0.7" d="M34 58 L44 62 L42 72 M84 56 L76 60" />
+      <circle class="core-glow" cx="60" cy="63" r="12" />
+      <path class="core" d="M60 54 L69 63 L60 72 L51 63 Z" />
+      <g class="visor"><path d="M46 33 H55 V38 H46 Z M65 33 H74 V38 H65 Z" /></g>
+      <path class="leaf" stroke="none" d="M40 24 q6 -8 14 -2 q-6 6 -14 2z M88 48 q10 0 10 10 q-10 0 -10 -10z" />
     {/if}
     {#if rank === 'elite'}
-      <path d="M36 26 C20 22 18 10 22 2 C26 14 36 14 44 18 Z M84 26 C100 22 102 10 98 2 C94 14 84 14 76 18 Z" fill="var(--gold)" />
+      <path fill="var(--gold)" d="M36 26 C20 22 18 10 22 2 C26 14 36 14 44 18 Z M84 26 C100 22 102 10 98 2 C94 14 84 14 76 18 Z" />
     {/if}
-  {/if}
+  </g>
 </g>
 
 <style>
+  .dark { fill: color-mix(in srgb, var(--theme) 55%, #0b1020); }
+  .light { fill: color-mix(in srgb, var(--theme) 68%, #fff); }
+  .belly { fill: color-mix(in srgb, var(--theme) 45%, #fff3d6); }
+  .bone { fill: #f4ecd8; stroke-width: 1; }
+  .metal { fill: #c5cede; }
+  .leaf { fill: #6fbf5a; }
+  .shade { fill: #000; fill-opacity: 0.22; stroke: none; }
+  .ghost { opacity: 0.85; }
+  .vein { fill: none; opacity: 0.45; }
+  .limb { stroke: var(--theme); stroke-width: 5; }
+  .antenna { stroke: var(--theme); stroke-width: 3.5; }
+  .root { fill: none; stroke: color-mix(in srgb, var(--theme) 55%, #0b1020); stroke-width: 3.5; }
   .eyes { fill: #0b1020; stroke: none; }
-  .body { animation: breathe 2.4s ease-in-out infinite; transform-origin: 60px 90px; }
-  @keyframes breathe { 50% { transform: scale(1.02, 0.96); } }
-  @media (prefers-reduced-motion: reduce) { .body { animation: none; } }
+  .shine { fill: #fff; stroke: none; }
+  .shine-soft { fill: #fff; fill-opacity: 0.55; stroke: none; }
+  .glow-eyes { fill: #ffe36b; stroke: none; animation: glimmer 1.6s ease-in-out infinite alternate; }
+  .visor { fill: #ff6b6b; stroke: none; animation: glimmer 1.6s ease-in-out infinite alternate; }
+  .gem { fill: #ff4d6d; }
+  .core { fill: color-mix(in srgb, var(--theme) 30%, #fff); animation: glimmer 1.1s ease-in-out infinite alternate; }
+  .core-glow { fill: #fff; fill-opacity: 0.25; stroke: none; animation: throb 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .aura { fill: none; stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 10 6; animation: march 1.6s linear infinite; }
+  .ember { fill: var(--gold); opacity: 0; animation: ember 2s ease-out infinite; }
+
+  /* Idle movement. Origins are in the drawing's own coordinates. */
+  .body { transform-origin: 60px 90px; }
+  .breathe { animation: breathe 2.4s ease-in-out infinite; }
+  .wobble { animation: wobble 1.6s ease-in-out infinite; }
+  .hover { animation: hover 2.2s ease-in-out infinite; }
+  .shadow { transform-origin: 60px 92px; }
+  .shadow.floating { animation: shadow 2.2s ease-in-out infinite; }
+  /* The eyes of everything that has them blink. */
+  .eyes, .shine { transform-box: fill-box; transform-origin: center; animation: blink 3.8s infinite; }
+  .wing-l { transform-origin: 50px 56px; animation: flap-l 0.55s ease-in-out infinite alternate; }
+  .wing-r { transform-origin: 70px 56px; animation: flap-r 0.55s ease-in-out infinite alternate; }
+  .flap-slow { transform-origin: 40px 46px; animation: swing 2.6s ease-in-out infinite alternate; }
+  .flap-slow.other { transform-origin: 80px 46px; animation-delay: -2.6s; }
+  .tail { transform-origin: 30px 66px; animation: wag 0.9s ease-in-out infinite alternate; }
+  .twitch-ears { transform-origin: 82px 44px; animation: ears 3.1s ease-in-out infinite; }
+  .sway { transform-origin: 46px 74px; animation: swing 1.8s ease-in-out infinite alternate; }
+  .sway.other { transform-origin: 74px 74px; animation-delay: -1.8s; }
+  .sway-top { transform-origin: 60px 86px; animation: sway 3s ease-in-out infinite; }
+  .legs { animation: step 0.5s ease-in-out infinite alternate; }
+  .legs.other { animation-delay: -0.5s; }
+  .twitch { transform-origin: 60px 46px; animation: twitch 2.3s ease-in-out infinite; }
+  .snap { transform-box: fill-box; transform-origin: center top; animation: snap 1.7s ease-in-out infinite; }
+  .segment { animation: crawl 1.2s ease-in-out infinite; }
+  .drift { animation: drift 2.8s ease-in-out infinite alternate; }
+  .drift.other { animation-delay: -1.7s; }
+  .glint { transform-box: fill-box; transform-origin: center; animation: glint 2.6s ease-in-out infinite; }
+  .orbit { transform-origin: 60px 50px; animation: spin 5s linear infinite; }
+  .orbit.reverse { animation-duration: 7s; animation-direction: reverse; }
+  .flame { transform-box: fill-box; transform-origin: center bottom; animation: flame 0.6s ease-in-out infinite alternate; }
+  .flame.other { animation-delay: -0.3s; }
+  .bubble { fill: #fff; fill-opacity: 0.4; stroke: none; animation: bubble 3s ease-in infinite; }
+  .rear { transform-origin: 62px 82px; animation: sway 2.4s ease-in-out infinite; }
+  .tongue { animation: tongue 2.2s infinite; }
+  .arm { animation: hover 2.4s ease-in-out infinite; }
+  .arm.other { animation-delay: -1.2s; }
+  .guard { transform-origin: 93px 66px; animation: swing 2.2s ease-in-out infinite alternate; }
+
+  @keyframes breathe { 50% { transform: scale(1.025, 0.955); } }
+  @keyframes wobble { 30% { transform: scale(1.07, 0.9); } 65% { transform: scale(0.94, 1.08); } }
+  @keyframes hover { 50% { transform: translateY(-6px); } }
+  @keyframes shadow { 50% { transform: scale(0.72); } }
+  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+  @keyframes flap-l { from { transform: rotate(16deg) scaleY(0.92); } to { transform: rotate(-18deg); } }
+  @keyframes flap-r { from { transform: rotate(-16deg) scaleY(0.92); } to { transform: rotate(18deg); } }
+  @keyframes swing { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+  @keyframes wag { from { transform: rotate(-10deg); } to { transform: rotate(14deg); } }
+  @keyframes ears { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-6deg); } 90% { transform: rotate(4deg); } }
+  @keyframes sway { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+  @keyframes step { to { transform: translateY(-3px); } }
+  @keyframes twitch { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(5deg); } 80% { transform: rotate(-4deg); } }
+  @keyframes snap { 0%, 70%, 100% { transform: scaleY(1); } 80% { transform: scaleY(1.4); } }
+  @keyframes crawl { 50% { transform: translateY(-4px); } }
+  @keyframes drift { to { transform: translate(3px, -8px); } }
+  @keyframes glint { 0%, 60%, 100% { opacity: 0; transform: scale(0.3); } 80% { opacity: 1; transform: scale(1.2) rotate(45deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes flame { to { transform: scale(0.94, 1.08) skewX(3deg); } }
+  @keyframes bubble { 0% { transform: translateY(6px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-20px); opacity: 0; } }
+  @keyframes tongue { 0%, 70%, 100% { opacity: 0; } 75%, 88% { opacity: 1; } }
+  @keyframes glimmer { from { opacity: 0.55; } }
+  @keyframes throb { 50% { transform: scale(1.5); opacity: 0.2; } }
+  @keyframes march { to { stroke-dashoffset: -32; } }
+  @keyframes ember { 0% { opacity: 0; transform: translateY(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-48px); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .body, .body *, .shadow, .aura, .ember { animation: none; }
+    .tongue, .glint { opacity: 0; }
+  }
 </style>

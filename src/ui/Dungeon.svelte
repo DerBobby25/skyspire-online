@@ -346,4 +346,5 @@
   .won { color: #6ee7a0; font-size: 1.6rem; }
   .lost { color: #ff6b6b; font-size: 1.6rem; }
   .gain { color: var(--gold); font-size: 1.2rem; }
+  .monster :global(.lunge) { transform-origin: 60px 90px; }
 </style>

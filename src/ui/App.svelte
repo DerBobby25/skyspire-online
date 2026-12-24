@@ -104,6 +104,20 @@
     );
   }
 
+  /** The monster lunges at the hero when it attacks, hit or miss. */
+  function lungeEnemy() {
+    if (reducedMotion.matches) return;
+    (inDungeon(game) ? dungeonSprite : sprite)?.querySelector('.lunge')?.animate(
+      [
+        { transform: 'none' },
+        { transform: 'translate(3px, -2px) scale(0.96)', offset: 0.2 },
+        { transform: 'translate(-10px, 3px) scale(1.14)', offset: 0.5 },
+        { transform: 'none' },
+      ],
+      { duration: 320, easing: 'ease-in-out' },
+    );
+  }
+
   const monster = (s: GameState) => `${s.floor}-${s.fight.enemyIndex}-${s.fight.isBoss}`;
   let lastMonster = monster(game);
 
@@ -122,6 +136,7 @@
       const landed = game.hits.filter((hit) => hit.target === 'enemy' && hit.kind === 'damage');
       if (landed.length) shakeEnemy(landed.some((hit) => hit.crit));
       if (game.hits.some((hit) => hit.target === 'hero' && hit.kind === 'damage')) shakeHero();
+      if (game.hits.some((hit) => hit.target === 'hero' && hit.kind !== 'heal')) lungeEnemy();
       const fresh = game.hits.map((hit) => ({ ...hit, key: nextKey++, x: 30 + Math.random() * 40 }));
       floats = [...floats, ...fresh].slice(-24);
       for (const hit of game.hits) {
@@ -540,4 +555,5 @@
     .gear { grid-row: 4; }
     .relics { grid-column: 1 / -1; grid-row: 5; }
   }
+  .arena :global(.lunge) { transform-origin: 60px 90px; }
 </style>
