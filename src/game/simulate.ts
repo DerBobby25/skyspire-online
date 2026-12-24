@@ -1,0 +1,21 @@
+import { buyMaxGear, learn, tick } from './engine';
+import { RELIC_SLOTS, relicScore } from './relics';
+import { SKILLS } from './skills';
+import type { GameState } from './state';
+
+/** A simple idle player for tests and balancing: shops and spreads points every 10s. */
+export function playIdle(s: GameState, seconds: number): void {
+  for (let i = 1; i <= seconds * 10; i++) {
+    tick(s, 0.1);
+    if (i % 100 !== 0) continue;
+    buyMaxGear(s);
+    const relics = [...s.equipped, ...s.inventory].sort((a, b) => relicScore(b) - relicScore(a));
+    s.equipped = relics.slice(0, RELIC_SLOTS);
+    s.inventory = relics.slice(RELIC_SLOTS);
+    let learned = true;
+    while (learned) {
+      learned = false;
+      for (const { id } of SKILLS) if (learn(s, id)) learned = true;
+    }
+  }
+}

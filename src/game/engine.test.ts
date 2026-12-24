@@ -1,0 +1,373 @@
+import Decimal from 'break_infinity.js';
+import { describe, expect, it } from 'vitest';
+import { BALANCE, afterBlock, enemyBlock, enemyEvasion, missChance } from './balance';
+import {
+  buyGear, challengeBoss, collectRelic, equipRelic, goToFloor, moveRelic, sellRelic, sortInventory, learn, respec, selectBuild, skillPoints, tick, unequipRelic, useArt,
+} from './engine';
+import { format } from './format';
+import { RELIC_KINDS, THEMES } from './relicNames';
+import { INVENTORY_SIZE, effectValue, rollRelic, type Relic } from './relics';
+import { computeStats } from './stats';
+import { deserialize, serialize } from './save';
+import { playIdle } from './simulate';
+import { SKILLS, rankCost, spentOn } from './skills';
+import { newGame, type GameState } from './state';
+
+function play(s: GameState, seconds: number) {
+  for (let i = 0; i < seconds * 10; i++) tick(s, 0.1);
+}
+
+describe('engine', () => {
+  it('earns coins, XP and levels while idle', () => {
+    const s = newGame();
+    play(s, 60);
+    expect(s.coins.gt(0)).toBe(true);
+    expect(s.level).toBeGreaterThan(1);
+  });
+
+  it('climbs floors through boss fights', () => {
+    const s = newGame();
+    playIdle(s, 600);
+    expect(s.highestFloor).toBeGreaterThan(5);
+  });
+
+  it('reports hits on both sides and marks critical ones', () => {
+    const s = newGame();
+    s.fight.enemyHp = new Decimal(1e9);
+    s.critMeter = 0.99;
+    play(s, 2);
+    expect(s.hits.find((h) => h.target === 'enemy')?.crit).toBe(true);
+    expect(s.hits.some((h) => h.target === 'hero')).toBe(true);
+  });
+
+  it('cannot travel above the highest unlocked floor', () => {
+    const s = newGame();
+    goToFloor(s, 50);
+    expect(s.floor).toBe(1);
+  });
+
+  it('pauses the fight for the respawn time after a death', () => {
+    const s = newGame();
+    s.highestFloor = s.floor = 30;
+    s.exploration = BALANCE.killsPerFloor;
+    s.autoBoss = false;
+    while (s.respawn === 0) tick(s, 0.1);
+    const enemyHp = s.fight.enemyHp;
+    challengeBoss(s); // must not skip the penalty
+    play(s, BALANCE.respawnTime - 0.5);
+    expect(s.heroHp.eq(0)).toBe(true);
+    expect(s.fight.enemyHp.eq(enemyHp)).toBe(true);
+    expect(deserialize(serialize(s)).respawn).toBeGreaterThan(0);
+    play(s, 0.5);
+    expect(s.respawn).toBe(0);
+    expect(s.heroHp.gt(0)).toBe(true);
+  });
+
+  it('returns to the highest floor after a retreat', () => {
+    const s = newGame();
+    s.highestFloor = s.floor = 30;
+    play(s, 10);
+    expect(s.floor).toBeLessThan(30);
+    s.gear.blade = s.gear.coat = 200;
+    play(s, BALANCE.bossRetryDelay + 5);
+    expect(s.floor).toBe(s.highestFloor);
+  });
+
+  it('starts a cooldown when the boss timer runs out', () => {
+    const s = newGame();
+    s.highestFloor = s.floor = 40;
+    s.gear.coat = 200; // survives, but does far too little damage
+    s.exploration = BALANCE.killsPerFloor;
+    play(s, BALANCE.bossTimeLimit + 1);
+    expect(s.highestFloor).toBe(40);
+    expect(s.bossCooldown).toBeGreaterThan(0);
+  });
+});
+
+describe('block, evasion and accuracy', () => {
+  it('start small and grow later', () => {
+    expect(enemyBlock(5).eq(0)).toBe(true);
+    expect(enemyEvasion(1)).toBe(BALANCE.enemyEvasionBase);
+    expect(enemyEvasion(60)).toBeGreaterThan(enemyEvasion(30));
+  });
+
+  it('subtracts accuracy from evasion and keeps within limits', () => {
+    expect(missChance(75, 0)).toBeCloseTo(0.5);
+    // Only the relative gap matters once the numbers are large.
+    expect(missChance(10_000, 9_000)).toBeCloseTo(missChance(1_000_000, 900_000), 2);
+    expect(missChance(10, 50)).toBe(0);
+    expect(missChance(5000, 0)).toBe(BALANCE.maxMissChance);
+  });
+
+  it('block has diminishing returns and always lets 1 damage through', () => {
+    expect(afterBlock(new Decimal(100), new Decimal(1)).toNumber()).toBeCloseTo(99, 1);
+    expect(afterBlock(new Decimal(100), new Decimal(100)).toNumber()).toBeCloseTo(50);
+    expect(afterBlock(new Decimal(100), new Decimal('1e30')).toNumber()).toBe(1);
+  });
+
+  it('shows misses in a fight', () => {
+    const s = newGame();
+    s.highestFloor = s.floor = 400; // enemies evade often up here
+    s.gear.coat = 1000;
+    s.fight.enemyHp = new Decimal('1e30');
+    play(s, 4);
+    expect(s.hits.some((h) => h.target === 'enemy' && h.kind === 'miss')).toBe(true);
+  });
+});
+
+describe('overkill', () => {
+  const strike = (attackLevels: number) => {
+    const s = newGame();
+    s.gear.blade = attackLevels;
+    tick(s, BALANCE.heroAttackInterval);
+    return s;
+  };
+
+  it('counts one monster when several hits are needed', () => {
+    expect(strike(0).exploration).toBe(0);
+  });
+
+  it('counts extra monsters for a single big hit, up to the boss room', () => {
+    // Floor 1 monsters have 34 HP and a level 1 hero hits for 5 * 1.08^n.
+    expect(strike(25).exploration).toBe(3); // 68 damage, 2 health bars
+    expect(strike(200).exploration).toBe(BALANCE.killsPerFloor);
+    expect(strike(200).highestFloor).toBe(1);
+  });
+
+  it('starts the next fight without a pause', () => {
+    expect(strike(200).wait).toBe(0);
+  });
+});
+
+describe('relics', () => {
+  const relic = (rarity: number, level: number, id = 1): Relic => ({
+    id, rarity, level, kind: 'ring', name: 'Test Ring',
+    effects: [{ stat: 'attack', roll: 1 }], skill: rarity >= 2 ? 'eye' : undefined,
+  });
+
+  it('lets a much newer common beat an old legendary', () => {
+    expect(effectValue(relic(0, 40), relic(0, 40).effects[0]!)).toBeGreaterThan(
+      effectValue(relic(4, 10), relic(4, 10).effects[0]!),
+    );
+  });
+
+  it('gives bosses better rarities', () => {
+    let seed = 1;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const average = (boss: boolean) =>
+      Array.from({ length: 2000 }, (_, i) => rollRelic(i, 20, boss, random).rarity).reduce((a, b) => a + b) / 2000;
+    expect(average(true)).toBeGreaterThan(average(false) + 0.4);
+  });
+
+  it('gives themed relics matching names, stats and skills', () => {
+    let seed = 5;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const found = Array.from({ length: 3000 }, (_, i) => rollRelic(i + 1, 20, true, random));
+    for (const relic of found) {
+      expect(RELIC_KINDS[relic.kind].some((noun) => relic.name.includes(noun))).toBe(true);
+      const theme = THEMES.find((t) => relic.name.endsWith(`of ${t.name}`));
+      if (!theme) continue;
+      expect(relic.effects.every((e) => theme.stats.includes(e.stat))).toBe(true);
+      if (relic.skill) expect(theme.skills).toContain(relic.skill);
+    }
+    const themed = (rarity: number) => {
+      const group = found.filter((r) => r.rarity === rarity);
+      return group.filter((r) => r.name.includes(' of ')).length / group.length;
+    };
+    expect(themed(3)).toBeGreaterThan(themed(0) + 0.4);
+  });
+
+  it('names relics from older saves', () => {
+    const s = newGame();
+    collectRelic(s, relic(2, 8));
+    const data = JSON.parse(serialize(s));
+    delete data.equipped[0].name;
+    delete data.equipped[0].kind;
+    const loaded = deserialize(JSON.stringify(data));
+    expect(loaded.equipped[0]!.name.length).toBeGreaterThan(3);
+  });
+
+  it('equips at most five, stores the rest and sells for coins', () => {
+    const s = newGame();
+    for (let i = 1; i <= 7; i++) collectRelic(s, relic(0, 5, i));
+    expect(s.equipped).toHaveLength(5);
+    expect(s.inventory).toHaveLength(2);
+    equipRelic(s, 6);
+    expect(s.equipped).toHaveLength(5);
+    sellRelic(s, 6);
+    expect(s.coins.gt(0)).toBe(true);
+    expect(s.inventory).toHaveLength(1);
+  });
+
+  it('moves, swaps and sorts relics in the grid', () => {
+    const s = newGame();
+    for (let i = 1; i <= 8; i++) collectRelic(s, relic(0, i, i));
+    const at = (slot: number) => s.inventory.find((r) => r.slot === slot)?.id;
+    expect([at(0), at(1), at(2)]).toEqual([6, 7, 8]);
+    moveRelic(s, 6, 20);
+    moveRelic(s, 7, 20);
+    expect([at(1), at(20)]).toEqual([6, 7]);
+    equipRelic(s, 8, 1); // trade places with an equipped relic
+    expect(s.equipped.map((r) => r.id)).toEqual([8, 2, 3, 4, 5]);
+    expect(at(2)).toBe(1);
+    unequipRelic(s, 2, 10);
+    expect(at(10)).toBe(2);
+    unequipRelic(s, 3, 10); // dropped on a stored relic: they swap
+    expect(at(10)).toBe(3);
+    expect(s.equipped.map((r) => r.id)).toContain(2);
+    expect(deserialize(serialize(s)).inventory).toEqual(s.inventory);
+    sortInventory(s);
+    expect(at(0)).toBe(7);
+    expect(s.inventory.map((r) => r.slot)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('keeps the inventory limited and obeys auto-sell', () => {
+    const s = newGame();
+    for (let i = 1; i <= 50; i++) collectRelic(s, relic(0, i, i));
+    expect(s.inventory).toHaveLength(INVENTORY_SIZE);
+    s.autoSell = 0;
+    const before = s.coins;
+    collectRelic(s, relic(0, 99, 99));
+    expect(s.coins.gt(before)).toBe(true);
+    expect(s.inventory.some((r) => r.id === 99)).toBe(false);
+  });
+
+  it('adds free skill ranks only once the branch is far enough', () => {
+    const s = newGame();
+    s.equipped = [relic(4, 10)];
+    expect(computeStats(s).critChance).toBeCloseTo(0.05);
+    s.level = 10;
+    learn(s, 'edge', 5);
+    expect(computeStats(s).critChance).toBeCloseTo(0.11);
+  });
+
+  it('survives saving and loading', () => {
+    const s = newGame();
+    collectRelic(s, relic(3, 12));
+    s.autoSell = 1;
+    const loaded = deserialize(serialize(s));
+    expect(loaded.equipped).toEqual(s.equipped);
+    expect(loaded.autoSell).toBe(1);
+  });
+});
+
+describe('equipment', () => {
+  it('only buys what is affordable and unlocked', () => {
+    const s = newGame();
+    expect(buyGear(s, 'blade')).toBe(0);
+    s.coins = new Decimal(1000);
+    expect(buyGear(s, 'blade')).toBe(1);
+    expect(buyGear(s, 'charm')).toBe(0);
+  });
+
+  it('respects the maximum level', () => {
+    const s = newGame();
+    s.highestFloor = 50;
+    s.coins = new Decimal('1e100');
+    expect(buyGear(s, 'boots', 500)).toBe(100);
+  });
+});
+
+describe('skills', () => {
+  it('keeps the point total consistent with rank costs', () => {
+    for (const def of SKILLS) {
+      let total = 0;
+      for (let rank = 0; rank < Math.min(def.max, 57); rank++) total += rankCost(def, rank);
+      expect(spentOn(def, Math.min(def.max, 57))).toBe(total);
+    }
+  });
+
+  it('enforces points and branch requirements', () => {
+    const s = newGame();
+    s.level = 4;
+    expect(learn(s, 'eye')).toBe(0);
+    expect(learn(s, 'edge', 10)).toBe(3);
+    expect(skillPoints(s)).toBe(0);
+    respec(s);
+    expect(skillPoints(s)).toBe(3);
+  });
+
+  it('gives every build its own allocation of all points', () => {
+    const s = newGame();
+    s.level = 20;
+    learn(s, 'edge', 8);
+    selectBuild(s, 1);
+    expect(s.skills).toEqual({});
+    expect(skillPoints(s)).toBe(19);
+    learn(s, 'vigor', 4);
+    selectBuild(s, 0);
+    expect(s.skills).toEqual({ edge: 8 });
+    respec(s);
+    selectBuild(s, 1);
+    expect(s.skills).toEqual({ vigor: 4 });
+    const loaded = deserialize(serialize(s));
+    expect(loaded.activeBuild).toBe(1);
+    expect(loaded.skills).toEqual({ vigor: 4 });
+    expect(loaded.builds[0]).toEqual({});
+  });
+
+  it('turns an older save into build 1 and keeps the other saved builds', () => {
+    const old = '{"version":2,"level":20,"xp":"0","coins":"0","gear":{},"skills":{"edge":3},"builds":[{"vigor":9},{"eye":1},null],"floor":1,"highestFloor":1,"exploration":0}';
+    const s = deserialize(old);
+    expect(s.activeBuild).toBe(0);
+    expect(s.builds).toEqual([{ edge: 3 }, { eye: 1 }, {}]);
+  });
+
+  it('fires sword arts automatically and on click', () => {
+    const s = newGame();
+    s.level = 10;
+    s.fight.enemyHp = new Decimal(1e9);
+    learn(s, 'edge', 3);
+    learn(s, 'cleave');
+    play(s, BALANCE.artAutoDelay + 0.5);
+    expect(s.arts.cleave.cooldown).toBeGreaterThan(0);
+    s.arts.cleave.cooldown = 0;
+    const before = s.fight.enemyHp;
+    useArt(s, 'cleave', true);
+    expect(s.fight.enemyHp.lt(before)).toBe(true);
+  });
+});
+
+describe('save', () => {
+  it('restores progress including huge numbers', () => {
+    const s = newGame();
+    s.level = 1234;
+    s.coins = new Decimal('1.5e500');
+    s.gear.ring = 7;
+    learn(s, 'edge', 5);
+    const loaded = deserialize(serialize(s));
+    expect(loaded.level).toBe(1234);
+    expect(loaded.coins.eq(s.coins)).toBe(true);
+    expect(loaded.gear.ring).toBe(7);
+    expect(loaded.skills).toEqual({ edge: 5 });
+  });
+
+  it('upgrades a version 1 save', () => {
+    const old = '{"version":1,"level":12,"xp":"3","coins":"50","weapon":9,"armor":8,"floor":7,"highestFloor":8,"exploration":2,"autoBoss":true}';
+    const s = deserialize(old);
+    expect(s.gear.blade).toBe(9);
+    expect(s.gear.coat).toBe(8);
+    expect(s.highestFloor).toBe(8);
+  });
+
+  it('loads a save from before the new equipment slots', () => {
+    const old = '{"version":2,"level":5,"xp":"0","coins":"0","gear":{"blade":3,"coat":2,"boots":0,"ring":0,"charm":0,"journal":0},"skills":{},"builds":[null,null,null],"floor":4,"highestFloor":4,"exploration":0}';
+    const s = deserialize(old);
+    expect(s.gear.blade).toBe(3);
+    expect(s.gear.shield).toBe(0);
+  });
+
+  it('rejects damaged data', () => {
+    expect(() => deserialize('{"version":2,"level":-3}')).toThrow();
+    expect(() => deserialize('nonsense')).toThrow();
+  });
+});
+
+describe('format', () => {
+  it('shortens large numbers', () => {
+    expect(format(999)).toBe('999');
+    expect(format(1500)).toBe('1.50K');
+    expect(format(999999)).toBe('1.00M');
+    expect(format(new Decimal('4.7e50'))).toBe('4.70e50');
+  });
+});

@@ -1,0 +1,116 @@
+import Decimal from 'break_infinity.js';
+import { enemyMaxHp } from './balance';
+import { noGear, type GearId } from './gear';
+import type { Relic } from './relics';
+import type { ArtId, Ranks } from './skills';
+
+export interface Fight {
+  isBoss: boolean;
+  enemyIndex: number;
+  enemyHp: Decimal;
+  enemyMaxHp: Decimal;
+  heroTimer: number;
+  enemyTimer: number;
+  timeLeft: number;
+}
+
+/** Something to show as a floating number. Not saved. */
+export interface HitEvent {
+  target: 'enemy' | 'hero';
+  /** For `overkill` the amount is the monster count, for `relic` the rarity. */
+  kind: 'damage' | 'heal' | 'miss' | 'overkill' | 'relic';
+  amount: Decimal;
+  crit: boolean;
+}
+
+export interface ArtState {
+  cooldown: number;
+  /** Seconds the art has been ready without firing. */
+  ready: number;
+}
+
+export const BUILD_SLOTS = 3;
+
+export interface GameState {
+  level: number;
+  xp: Decimal;
+  coins: Decimal;
+  gear: Record<GearId, number>;
+  /** Ranks of the active build; the rest of the game only looks at these. */
+  skills: Ranks;
+  /** One allocation per build. The active entry is only current after switching away. */
+  builds: Ranks[];
+  activeBuild: number;
+  equipped: Relic[];
+  inventory: Relic[];
+  /** New relics up to this rarity are sold at once; -1 keeps everything. */
+  autoSell: number;
+  nextRelicId: number;
+  arts: Record<ArtId, ArtState>;
+  /** Seconds of Gale Rush left. */
+  haste: number;
+  /** Fills with critical chance; a full meter is a critical hit. */
+  critMeter: number;
+  /** Same principle for misses, one meter per attacker. */
+  heroMissMeter: number;
+  enemyMissMeter: number;
+  /** Floor the hero is currently on. */
+  floor: number;
+  /** Highest floor unlocked. Its boss has not been beaten yet. */
+  highestFloor: number;
+  /** Kills on the highest floor, towards unlocking its boss. */
+  exploration: number;
+  autoBoss: boolean;
+  /** Set after a knockout, so auto-advance brings the hero back up. */
+  retreated: boolean;
+  bossCooldown: number;
+  heroHp: Decimal;
+  /** Pause after a kill or a failed boss. */
+  wait: number;
+  /** Seconds until the fallen hero is back. */
+  respawn: number;
+  fight: Fight;
+  log: string[];
+  /** Recent hits, collected and cleared by the UI. */
+  hits: HitEvent[];
+}
+
+export function newFight(floor: number, enemyIndex = 0): Fight {
+  const hp = enemyMaxHp(floor);
+  return { isBoss: false, enemyIndex, enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, timeLeft: 0 };
+}
+
+const idleArt = (): ArtState => ({ cooldown: 0, ready: 0 });
+
+export function newGame(): GameState {
+  return {
+    level: 1,
+    xp: new Decimal(0),
+    coins: new Decimal(0),
+    gear: noGear(),
+    skills: {},
+    builds: Array.from({ length: BUILD_SLOTS }, () => ({})),
+    activeBuild: 0,
+    equipped: [],
+    inventory: [],
+    autoSell: -1,
+    nextRelicId: 1,
+    arts: { cleave: idleArt(), wind: idleArt(), rush: idleArt() },
+    haste: 0,
+    critMeter: 0,
+    heroMissMeter: 0,
+    enemyMissMeter: 0,
+    floor: 1,
+    highestFloor: 1,
+    exploration: 0,
+    autoBoss: true,
+    retreated: false,
+    bossCooldown: 0,
+    heroHp: new Decimal(60),
+    wait: 0,
+    respawn: 0,
+    fight: newFight(1),
+    log: ['Link established. Welcome to Skyspire Online.'],
+    hits: [],
+  };
+}

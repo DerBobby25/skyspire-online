@@ -1,0 +1,19 @@
+:root {
+  --bg: #0b1020;
+  --panel: #141c33;
+  --line: #2b3a63;
+  --text: #dbe6ff;
+  --muted: #8494bd;
+  --accent: #5ad1ff;
+  --gold: #ffd166;
+  color-scheme: dark;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(circle at 50% 0, #1b2850, var(--bg) 60%) fixed; color: var(--text); }
+button {
+  font: inherit; color: var(--text); background: #1d2a4d; border: 1px solid var(--line);
+  border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: default; }

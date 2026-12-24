@@ -1,0 +1,419 @@
+<script lang="ts">
+  import SkillIcon from './SkillIcon.svelte';
+  import { pointsSpent, skillDef } from '../game/skills';
+  import { play, unlockSound } from './sound';
+  import SoundSettings from './SoundSettings.svelte';
+  import { onMount } from 'svelte';
+  import { BALANCE, xpToNext } from '../game/balance';
+  import {
+    ARTS, artReady, bossUnlocked, canChallengeBoss, challengeBoss,
+    goToFloor, hasArt, tick, useArt,
+  } from '../game/engine';
+  import { floorInfo } from '../game/floors';
+  import { format } from '../game/format';
+  import { loadGame, saveGame, serialize, deserialize } from '../game/save';
+  import { newGame, type GameState } from '../game/state';
+  import type { ArtId } from '../game/skills';
+  import { computeStats } from '../game/stats';
+  import Bar from './Bar.svelte';
+  import DeathOverlay from './DeathOverlay.svelte';
+  import EnemyStats from './EnemyStats.svelte';
+  import HeroStats from './HeroStats.svelte';
+  import DamageNumbers, { type Float } from './DamageNumbers.svelte';
+  import Equipment from './Equipment.svelte';
+  import Relics from './Relics.svelte';
+  import SkillTree from './SkillTree.svelte';
+
+  const STEP = 0.1;
+  const MAX_CATCH_UP = 3600;
+
+  let game: GameState = loadGame();
+  // The engine mutates `game`; the UI reads a fresh copy after each change.
+  const copy = (): GameState => ({ ...game, fight: { ...game.fight } });
+  let view = $state.raw(copy());
+
+  let info = $derived(floorInfo(view.floor));
+  let stats = $derived(computeStats(view));
+  let enemyName = $derived(view.fight.isBoss ? info.boss : info.enemy(view.fight.enemyIndex));
+
+  const artIds = Object.keys(ARTS) as ArtId[];
+
+  let floats = $state.raw<Float[]>([]);
+  let nextKey = 0;
+
+  let sprite: SVGSVGElement;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function shakeEnemy(crit: boolean) {
+    if (reducedMotion.matches) return;
+    const x = crit ? 18 : 5;
+    const tilt = crit ? 7 : 0;
+    const scale = crit ? 1.12 : 1;
+    sprite.animate(
+      [
+        { transform: 'none' },
+        { transform: `translateX(${-x}px) rotate(${-tilt}deg) scale(${scale})`, filter: crit ? 'brightness(2)' : 'brightness(1.3)' },
+        { transform: `translateX(${x}px) rotate(${tilt}deg) scale(${scale})` },
+        { transform: `translateX(${-x / 2}px) rotate(${-tilt / 2}deg)` },
+        { transform: `translateX(${x / 3}px)` },
+        { transform: 'none' },
+      ],
+      { duration: crit ? 420 : 200, easing: 'ease-out' },
+    );
+  }
+
+  const monster = (s: GameState) => `${s.floor}-${s.fight.enemyIndex}-${s.fight.isBoss}`;
+  let lastMonster = monster(game);
+
+  function watchSpawn() {
+    if (monster(game) === lastMonster) return;
+    lastMonster = monster(game);
+    sprite?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-in' });
+  }
+
+  /** Turns the engine's new hits into floating numbers. */
+  function collectHits() {
+    if (!game.hits.length) return;
+    // Hidden tabs do not animate, so nothing is queued there.
+    if (!document.hidden) {
+      // Misses do not move the enemy; one shake per update, the critical one wins.
+      const landed = game.hits.filter((hit) => hit.target === 'enemy' && hit.kind === 'damage');
+      if (landed.length) shakeEnemy(landed.some((hit) => hit.crit));
+      const fresh = game.hits.map((hit) => ({ ...hit, key: nextKey++, x: 30 + Math.random() * 40 }));
+      floats = [...floats, ...fresh].slice(-24);
+      for (const hit of game.hits) {
+        if (hit.kind === 'miss') play('miss');
+        else if (hit.kind === 'relic') play('relic');
+        else if (hit.kind === 'heal') play('heal');
+        else if (hit.kind === 'damage') play(hit.target === 'hero' ? 'hurt' : hit.crit ? 'crit' : 'hit');
+      }
+    }
+    game.hits = [];
+  }
+
+  function removeFloat(key: number) {
+    floats = floats.filter((f) => f.key !== key);
+  }
+
+  const FLASH_GAP = 1500;
+  /** Counts level-up flashes; each new value restarts the animation. */
+  let levelFlash = $state(0);
+  let showLog = $state(false);
+  let lastLevel = game.level;
+  let lastFlash = -FLASH_GAP;
+
+  function watchLevel() {
+    // Spaced out, so rapid level-ups do not turn into a constant flicker.
+    if (game.level > lastLevel && performance.now() - lastFlash >= FLASH_GAP) {
+      levelFlash += 1;
+      play('level');
+      lastFlash = performance.now();
+    }
+    lastLevel = game.level;
+  }
+
+  let lastFloor = game.highestFloor;
+  let dead = game.respawn > 0;
+
+  function watchFight() {
+    if (game.highestFloor > lastFloor) play('boss');
+    if (game.respawn > 0 && !dead) play('death');
+    lastFloor = game.highestFloor;
+    dead = game.respawn > 0;
+  }
+
+  /** What the player's clicks can change, to pick the matching sound. */
+  const wealth = () => ({
+    gear: Object.values(game.gear).reduce((sum, level) => sum + level, 0),
+    points: pointsSpent(game.skills),
+    build: game.activeBuild,
+    coins: game.coins,
+  });
+
+  function act(action: (s: GameState) => unknown) {
+    const before = wealth();
+    action(game);
+    const after = wealth();
+    if (after.gear > before.gear) play('buy');
+    else if (after.build === before.build && after.points > before.points) play('learn');
+    else if (after.coins.gt(before.coins)) play('sell');
+    collectHits();
+    watchFight();
+    watchSpawn();
+    view = copy();
+  }
+
+  function replace(next: GameState) {
+    game = next;
+    lastLevel = next.level;
+    lastFloor = next.highestFloor;
+    dead = next.respawn > 0;
+    levelFlash = 0;
+    saveGame(game);
+    view = copy();
+  }
+
+  function exportSave() {
+    prompt('Copy your save:', btoa(serialize(game)));
+  }
+
+  function importSave() {
+    const text = prompt('Paste your save:');
+    if (!text) return;
+    try {
+      replace(deserialize(atob(text.trim())));
+    } catch {
+      alert('That save could not be read.');
+    }
+  }
+
+  function reset() {
+    if (confirm('Delete all progress and start over?')) replace(newGame());
+  }
+
+  onMount(() => {
+    let last = performance.now();
+    let pending = 0;
+    const loop = setInterval(() => {
+      const now = performance.now();
+      // Background tabs run timers rarely, so catch up in small steps.
+      pending = Math.min(MAX_CATCH_UP, pending + (now - last) / 1000);
+      last = now;
+      while (pending >= STEP) {
+        tick(game, STEP);
+        pending -= STEP;
+      }
+      collectHits();
+      watchLevel();
+      watchFight();
+      watchSpawn();
+      view = copy();
+    }, 100);
+    const autosave = setInterval(() => saveGame(game), 5000);
+    const flush = () => saveGame(game);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      clearInterval(loop);
+      clearInterval(autosave);
+      window.removeEventListener('pagehide', flush);
+    };
+  });
+</script>
+
+<svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
+
+<main style:--theme={info.color} class={{ shake: view.respawn > 0, logging: showLog }}>
+  <header>
+    <h1>SKYSPIRE <span>ONLINE</span></h1>
+    <div class="tools">
+      <div class="coins">◈ {format(view.coins)} coins</div>
+      <button aria-pressed={showLog} class={{ on: showLog }} onclick={() => (showLog = !showLog)}>Log</button>
+      <SoundSettings />
+    </div>
+  </header>
+
+  <section class="panel profile">
+    {#key levelFlash}
+      {#if levelFlash}<div class="levelup" aria-hidden="true"></div>{/if}
+    {/key}
+    <h2>Climber · Lv {format(view.level)}</h2>
+    <div class="stage">
+      <Bar value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="HP {format(view.heroHp)} / {format(stats.maxHp)}" />
+      <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
+    </div>
+    <div class="stage">
+      <Bar value={view.xp.div(xpToNext(view.level)).toNumber()} color="#3b6fd4" label="XP {format(view.xp)} / {format(xpToNext(view.level))}" />
+      {#key levelFlash}
+        {#if levelFlash}<div class="levelup bright" aria-hidden="true"></div>{/if}
+      {/key}
+    </div>
+    <HeroStats {view} {stats} />
+
+    <h3>Sword arts</h3>
+    <div class="arts">
+      {#each artIds.filter((id) => hasArt(view, id)) as id (id)}
+        <div class="tile">
+          <button class="art" disabled={!artReady(view, id)} onclick={() => act((s) => useArt(s, id, true))}>
+            <SkillIcon {id} />
+            <b>{ARTS[id].name}</b>
+            <span class="cost">{view.arts[id].cooldown > 0 ? `${Math.ceil(view.arts[id].cooldown)}s` : 'Ready'}</span>
+          </button>
+          <div class="tip" role="tooltip">
+            <b>{ARTS[id].name}</b>
+            {skillDef(id)!.effect}
+          </div>
+        </div>
+      {:else}
+        <small>Learn sword arts in the skill tree.</small>
+      {/each}
+    </div>
+    {#if artIds.some((id) => hasArt(view, id))}
+      <small>Arts fire on their own. Clicking first makes them 25% stronger.</small>
+    {/if}
+  </section>
+
+  <section class="panel arena">
+    {#if view.respawn > 0}
+      <DeathOverlay left={view.respawn} total={BALANCE.respawnTime} />
+    {/if}
+    <div class="row">
+      <button disabled={view.floor <= 1} onclick={() => act((s) => goToFloor(s, s.floor - 1))} aria-label="Floor down">▼</button>
+      <div class="title">
+        <h2>Floor {view.floor}</h2>
+        <small>{info.theme}</small>
+      </div>
+      <button disabled={view.floor >= view.highestFloor} onclick={() => act((s) => goToFloor(s, s.floor + 1))} aria-label="Floor up">▲</button>
+    </div>
+
+    <div class="stage monster">
+    <svg bind:this={sprite} viewBox="0 0 120 100" class={{ boss: view.fight.isBoss, dead: view.wait > 0 }} aria-hidden="true">
+      <ellipse cx="60" cy="90" rx="34" ry="6" fill="#000" opacity="0.4" />
+      {#if view.fight.isBoss}
+        <path d="M25 85 L30 40 L18 12 L45 30 L60 8 L75 30 L102 12 L90 40 L95 85 Z" fill="var(--theme)" />
+      {:else if view.fight.enemyIndex % 3 === 0}
+        <path d="M30 85 Q25 35 60 32 Q95 35 90 85 Z" fill="var(--theme)" />
+      {:else if view.fight.enemyIndex % 3 === 1}
+        <path d="M60 22 L92 55 L76 86 L44 86 L28 55 Z" fill="var(--theme)" />
+      {:else}
+        <path d="M60 45 L98 28 L84 68 L66 62 L60 82 L54 62 L36 68 L22 28 Z" fill="var(--theme)" />
+      {/if}
+      <circle cx="50" cy="55" r="4" fill="#0b1020" />
+      <circle cx="70" cy="55" r="4" fill="#0b1020" />
+    </svg>
+      <EnemyStats {view} {stats} />
+      <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} done={removeFloat} />
+    </div>
+
+    <h3>{enemyName}</h3>
+    <Bar value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{format(view.fight.enemyHp.max(0))} HP" />
+    {#if view.fight.isBoss}
+      <Bar value={view.fight.timeLeft / BALANCE.bossTimeLimit} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
+    {/if}
+
+    {#if view.floor === view.highestFloor}
+      <Bar
+        value={view.exploration / stats.killsNeeded}
+        color="#6b56c9"
+        label={bossUnlocked(view) ? 'Boss room found' : `Exploring ${view.exploration} / ${stats.killsNeeded}`}
+      />
+      <div class="row">
+        <label>
+          <input type="checkbox" checked={view.autoBoss} onchange={(e) => act((s) => (s.autoBoss = e.currentTarget.checked))} />
+          Auto-advance
+          {#if view.bossCooldown > 0 && view.autoBoss}<small>(retry in {Math.ceil(view.bossCooldown)}s)</small>{/if}
+        </label>
+        <button disabled={!canChallengeBoss(view)} onclick={() => act(challengeBoss)}>Challenge {info.boss}</button>
+      </div>
+    {:else}
+      <p><small>Floor cleared. Farming here.</small></p>
+      <button onclick={() => act((s) => goToFloor(s, s.highestFloor))}>Return to floor {view.highestFloor}</button>
+    {/if}
+  </section>
+
+  <section class="panel side">
+    <SkillTree {view} {act} />
+  </section>
+
+  <section class="panel gear">
+    <Equipment {view} {act} />
+  </section>
+
+  <section class="panel relics">
+    <Relics {view} {act} />
+  </section>
+
+  {#if showLog}
+    <section class="panel log">
+      <h2>System log</h2>
+      <ul>
+        {#each view.log as line}<li>{line}</li>{/each}
+      </ul>
+    </section>
+  {/if}
+
+  <footer>
+    <button onclick={exportSave}>Export save</button>
+    <button onclick={importSave}>Import save</button>
+    <button onclick={reset}>Reset</button>
+  </footer>
+</main>
+
+<style>
+  main { max-width: 1100px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: 1fr 1.2fr 1.3fr; grid-template-rows: auto auto auto auto auto; align-items: start; gap: 1rem; }
+  header, footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  footer { justify-content: flex-end; }
+  h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; }
+  h1 span { color: var(--accent); }
+  h2 { margin: 0; font-size: 1.1rem; }
+  h3 { margin: 0.5rem 0 0; font-size: 0.95rem; }
+  small { color: var(--muted); }
+  p { margin: 0; }
+  main.logging { max-width: 1420px; grid-template-columns: 1fr 1.2fr 1.3fr 0.9fr; }
+  .tools { display: flex; align-items: center; gap: 1rem; }
+  .on { border-color: var(--accent); }
+  .coins { color: var(--gold); font-size: 1.3rem; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .stage { position: relative; }
+  .profile { position: relative; }
+  .levelup {
+    position: absolute; inset: -1px; pointer-events: none; border-radius: inherit;
+    border: 2px solid var(--accent); box-shadow: 0 0 22px var(--accent), inset 0 0 22px #5ad1ff66;
+    animation: levelup 1.2s ease-out forwards;
+  }
+  .levelup.bright { border-radius: 4px; background: #bdeeff; mix-blend-mode: screen; }
+  @keyframes levelup {
+    0% { opacity: 0; }
+    15% { opacity: 1; }
+    35% { opacity: 0.35; }
+    55% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  .shake { animation: shake 0.5s; }
+  @keyframes shake {
+    20%, 60% { transform: translateX(-10px); }
+    40%, 80% { transform: translateX(10px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shake { animation: none; }
+  }
+  .relics { grid-column: 1 / 4; }
+  /* The log runs down the right edge; like the skills it scrolls instead of stretching rows. */
+  .log { grid-column: 4; grid-row: 2 / span 3; align-self: stretch; contain: size; overflow: hidden; }
+  .gear { grid-column: 1 / 3; }
+  .side { grid-column: 3; grid-row: span 2; }
+  /* Fixed, so boss fights and three sword arts never resize the top row. */
+  .profile, .arena { height: 31rem; }
+  .monster { flex: 1; min-height: 0; }
+  .arena { position: relative; border-color: var(--theme); text-align: center; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  .row small { display: block; }
+  .title { flex: 1; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.2s; }
+  svg.boss { filter: drop-shadow(0 0 12px var(--theme)); }
+  svg.dead { opacity: 0.15; }
+  /* Exactly as tall as both rows beside it: its own content never stretches them, it scrolls. */
+  .side { align-self: stretch; contain: size; overflow: auto; }
+  .side > :global(*) { flex-shrink: 0; }
+  /* Same tiles as in the skill tree. */
+  .arts { display: flex; flex-direction: column; gap: 0.3rem; }
+  .tile { position: relative; }
+  .art { width: 100%; height: 40px; display: flex; align-items: center; gap: 0.4rem; padding: 0 0.4rem; text-align: left; border-color: var(--gold); }
+  .art b { flex: 1; font-size: 0.85rem; }
+  .cost { color: var(--accent); font-size: 0.75rem; }
+  .tip {
+    display: none; position: absolute; z-index: 15; bottom: calc(100% + 6px); left: 0; width: 13rem; padding: 0.4rem 0.6rem;
+    background: #0a0f1ffa; border: 1px solid var(--accent); border-radius: 6px; box-shadow: 0 6px 20px #000a;
+    color: var(--muted); font-size: 0.8rem; pointer-events: none;
+  }
+  .tip b { display: block; color: var(--text); font-size: 0.85rem; }
+  .tile:hover .tip, .tile:focus-within .tip { display: block; }
+  ul { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex: 1; min-height: 0; overflow: auto; }
+  li { padding: 0.15rem 0; }
+  li:first-child { color: var(--text); }
+  /* Too narrow for a fourth column: the log moves below. */
+  @media (max-width: 1240px) {
+    main.logging { grid-template-columns: 1fr 1.2fr 1.3fr; }
+    .relics { grid-column: 1 / -1; }
+    .log { grid-column: 1 / -1; grid-row: auto; contain: none; max-height: 16rem; }
+  }
+</style>

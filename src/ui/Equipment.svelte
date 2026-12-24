@@ -1,0 +1,69 @@
+<script lang="ts">
+  import { buyGear, buyMaxGear, gearCost, gearUnlocked } from '../game/engine';
+  import { format } from '../game/format';
+  import { GEAR, MILESTONE, gearName } from '../game/gear';
+  import type { GameState } from '../game/state';
+  import GearIcon from './GearIcon.svelte';
+
+  let { view, act }: { view: GameState; act: (action: (s: GameState) => unknown) => void } = $props();
+  const COLUMNS = 3;
+</script>
+
+<div class="row">
+  <h3>Equipment <small>Shift-click buys 10</small></h3>
+  <button onclick={() => act(buyMaxGear)}>Buy max</button>
+</div>
+
+<div class="grid">
+  {#each GEAR as item, i (item.id)}
+    {const level = $derived(view.gear[item.id])}
+    {const unlocked = $derived(gearUnlocked(view, item.id))}
+    {const maxed = $derived(level >= item.max)}
+    <div class="tile">
+      <button
+        disabled={!unlocked || maxed || view.coins.lt(gearCost(view, item.id))}
+        onclick={(e) => act((s) => buyGear(s, item.id, e.shiftKey ? 10 : 1))}
+      >
+        <GearIcon id={item.id} />
+        <span class="name">
+          <b>{item.slot}</b>
+          <small>{unlocked ? `+${level}` : `Floor ${item.unlockFloor}`}</small>
+        </span>
+        {#if unlocked}
+          <span class="price">{maxed ? 'Max' : `◈ ${format(gearCost(view, item.id))}`}</span>
+        {/if}
+      </button>
+      <div class={['tip', { end: i % COLUMNS === COLUMNS - 1 }]} role="tooltip">
+        <b>{unlocked ? `${gearName(item.id, level)} +${level}` : item.slot}</b>
+        {item.effect} per upgrade
+        {#if !unlocked}
+          <span>Unlocks on floor {item.unlockFloor}.</span>
+        {:else if item.id === 'blade' || item.id === 'coat'}
+          <span>Doubles again at +{(Math.floor(level / MILESTONE) + 1) * MILESTONE}.</span>
+        {/if}
+      </div>
+    </div>
+  {/each}
+</div>
+
+<style>
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  h3 { margin: 0; font-size: 0.95rem; }
+  h3 small { font-weight: normal; margin-left: 0.5rem; }
+  small { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+  .tile { position: relative; }
+  .tile > button { width: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; text-align: left; }
+  .name { flex: 1; min-width: 0; line-height: 1.2; }
+  .name b, .name small { display: block; }
+  .price { color: var(--gold); white-space: nowrap; font-size: 0.85rem; }
+  .tip {
+    display: none; position: absolute; z-index: 15; bottom: calc(100% + 6px); left: 0; width: 14rem; padding: 0.4rem 0.6rem;
+    background: #0a0f1ffa; border: 1px solid var(--accent); border-radius: 6px; box-shadow: 0 6px 20px #000a;
+    color: var(--muted); font-size: 0.8rem; pointer-events: none;
+  }
+  .tip.end { left: auto; right: 0; }
+  .tip b, .tip span { display: block; }
+  .tip b { color: var(--text); font-size: 0.85rem; }
+  .tile:hover .tip, .tile:focus-within .tip { display: block; }
+</style>
