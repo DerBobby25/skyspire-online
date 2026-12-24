@@ -47,11 +47,11 @@
   }
   /* A yellow shine behind the number that swells and dies away with it. */
   .enemy.crit::before {
-    content: ''; position: absolute; z-index: -1; inset: -55% -30%; border-radius: 50%; pointer-events: none;
+    content: ''; position: absolute; z-index: -1; inset: -28% -12%; border-radius: 50%; pointer-events: none;
     background: radial-gradient(closest-side, #fff6a8f2, #ffd21fb0 35%, #ff9d0050 65%, transparent);
     animation: shine 1.3s ease-out forwards;
   }
-  @keyframes shine { 0% { transform: scale(0.3); opacity: 0; } 12% { transform: scale(1.35); opacity: 1; } 40% { transform: scale(1); opacity: 0.85; } 100% { transform: scale(0.8); opacity: 0; } }
+  @keyframes shine { 0% { transform: scale(0.3); opacity: 0; } 12% { transform: scale(1.25); opacity: 1; } 40% { transform: scale(1); opacity: 0.85; } 100% { transform: scale(0.8); opacity: 0; } }
   @keyframes twinkle { from { transform: scale(0.35) rotate(-30deg); opacity: 0.4; } to { transform: scale(1.25) rotate(40deg); } }
   @keyframes shimmer { to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { .enemy.crit b, .enemy.crit i, .enemy.crit::before { animation: none; } }
