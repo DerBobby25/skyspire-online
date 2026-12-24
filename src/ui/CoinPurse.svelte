@@ -1,6 +1,5 @@
 <!-- The coins in the header: a minted coin and the amount on a small gold-rimmed plate. -->
 <script lang="ts">
-  import '@fontsource/cinzel/latin-700.css';
   import type Decimal from 'break_infinity.js';
   import { format } from '../game/format';
 
@@ -21,14 +20,14 @@
 
 <style>
   .purse {
-    display: flex; align-items: center; gap: 0.5rem; padding: 0.1rem 0.9rem 0.1rem 0.2rem; min-width: 7rem;
+    display: flex; align-items: center; gap: 0.6rem; padding: 0 1.2rem 0 0.15rem; min-width: 10rem;
     border: 1px solid #c9932a; border-radius: 999px;
     background: linear-gradient(#3a2a12, #171008);
     box-shadow: inset 0 1px 0 #ffe29a55, inset 0 0 10px #ffb0261f, 0 2px 8px #0008;
   }
-  svg { width: 1.7rem; height: 1.7rem; flex: none; }
+  svg { width: 2.1rem; height: 2.1rem; flex: none; }
   span {
-    flex: 1; text-align: right; font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 1.25rem; line-height: 1;
-    font-variant-numeric: tabular-nums; letter-spacing: 0.03em; color: #ffe29a; text-shadow: 0 2px 2px #000;
+    flex: 1; text-align: right; font-weight: 800; font-size: 1.5rem; line-height: 1;
+    font-variant-numeric: tabular-nums; color: #ffe29a; text-shadow: 0 2px 2px #000;
   }
 </style>
