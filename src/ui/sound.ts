@@ -84,27 +84,26 @@ function noise(filter: BiquadFilterType, frequency: number, length: number, volu
 const notes = (frequencies: number[], step: number, type: OscillatorType, volume: number) =>
   frequencies.forEach((f, i) => tone(type, f, f, step * 2, volume, i * step));
 
-/** Rushing air: noise through a filter that sweeps up and falls again, swelling and fading with it. */
-function whoosh(filter: BiquadFilterType, from: number, peak: number, to: number, length: number, volume: number): void {
-  const start = context!.currentTime;
-  const top = start + length * 0.4;
-  const source = context!.createBufferSource();
-  source.buffer = noiseBuffer;
-  // The buffer is shorter than the sweep.
-  source.loop = true;
-  const band = context!.createBiquadFilter();
-  band.type = filter;
-  band.Q.value = 1.4;
-  band.frequency.setValueAtTime(from, start);
-  band.frequency.exponentialRampToValueAtTime(peak, top);
-  band.frequency.exponentialRampToValueAtTime(to, start + length);
+/** A glassy, floating voice: two slightly detuned sines that beat against each other, swell in and drift away. */
+function shimmer(frequency: number, length: number, volume: number, delay = 0): void {
+  const start = context!.currentTime + delay;
   const gain = context!.createGain();
   gain.gain.setValueAtTime(0.001, start);
-  gain.gain.exponentialRampToValueAtTime(volume, top);
+  gain.gain.exponentialRampToValueAtTime(volume, start + length * 0.35);
   gain.gain.exponentialRampToValueAtTime(0.001, start + length);
-  source.connect(band).connect(gain).connect(master);
-  source.start(start);
-  source.stop(start + length);
+  gain.connect(master);
+  for (const detune of [-9, 9]) {
+    const osc = context!.createOscillator();
+    osc.type = 'sine';
+    osc.detune.value = detune;
+    // The pitch bends up and settles back, like something passing through.
+    osc.frequency.setValueAtTime(frequency * 0.94, start);
+    osc.frequency.exponentialRampToValueAtTime(frequency * 1.03, start + length * 0.45);
+    osc.frequency.exponentialRampToValueAtTime(frequency * 0.98, start + length);
+    osc.connect(gain);
+    osc.start(start);
+    osc.stop(start + length);
+  }
 }
 
 /** A note that holds its volume before it fades, for music rather than effects. */
@@ -166,10 +165,15 @@ const SOUNDS = {
     noise('highpass', 6500, 1.4, 0.15, 0.7);
   },
   boss: () => notes([523, 659, 784, 1047], 0.1, 'square', 0.2),
-  // The shockwave of a summit boss: a great rush of air sweeping past.
+  // The shockwave of a summit boss: an otherworldly chord that swells past and echoes away.
   wave: () => {
-    whoosh('bandpass', 220, 2600, 180, 0.95, 2);
-    whoosh('lowpass', 120, 900, 90, 0.95, 1.3);
+    const chord = [220, 659.3, 987.8, 1318.5];
+    chord.forEach((f, i) => shimmer(f, 1.2, i === 0 ? 0.5 : 0.28 / i ** 0.5, i * 0.05));
+    // Two fading echoes give it space.
+    for (const [delay, volume] of [[0.28, 0.1], [0.52, 0.05]] as const) {
+      shimmer(1318.5, 0.8, volume, delay);
+      shimmer(1975.5, 0.8, volume * 0.6, delay + 0.04);
+    }
   },
   // A summit boss arrives: five seconds of dark fanfare in D minor.
   summit: () => {

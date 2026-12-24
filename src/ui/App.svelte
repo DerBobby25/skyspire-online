@@ -80,13 +80,15 @@
 
   function shakeEnemy(crit: boolean) {
     if (reducedMotion.matches) return;
-    const x = crit ? 18 : 5;
-    const tilt = crit ? 7 : 0;
-    const scale = crit ? 1.12 : 1;
+    // A summit boss is far too mighty to be thrown about: it barely flinches.
+    const heavy = !inDungeon(game) && game.fight.isBoss && isSummit(game.floor);
+    const x = heavy ? (crit ? 4 : 1) : crit ? 18 : 5;
+    const tilt = heavy ? 0 : crit ? 7 : 0;
+    const scale = crit ? (heavy ? 1.02 : 1.12) : 1;
     (inDungeon(game) ? dungeonSprite : sprite)?.animate(
       [
         { transform: 'none' },
-        { transform: `translateX(${-x}px) rotate(${-tilt}deg) scale(${scale})`, filter: crit ? 'brightness(2)' : 'brightness(1.3)' },
+        { transform: `translateX(${-x}px) rotate(${-tilt}deg) scale(${scale})`, filter: crit ? `brightness(${heavy ? 1.35 : 2})` : `brightness(${heavy ? 1.1 : 1.3})` },
         { transform: `translateX(${x}px) rotate(${tilt}deg) scale(${scale})` },
         { transform: `translateX(${-x / 2}px) rotate(${-tilt / 2}deg)` },
         { transform: `translateX(${x / 3}px)` },
