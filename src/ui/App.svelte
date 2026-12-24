@@ -670,6 +670,10 @@
   /* Its wings and swords reach past the stage, so the floor's title and its name stay on top. */
   .arena .row, .arena h3, .arena .monster ~ p { position: relative; z-index: 2; }
   .arena svg.sealed { visibility: hidden; }
+  /* While fought it floats in the open sky. `translate`, so it does not fight with the flinch's `transform`. */
+  .arena svg.summit.boss { animation: hover 2.4s ease-in-out infinite alternate; }
+  @keyframes hover { from { translate: 0 10px; } to { translate: 0 -16px; } }
+  @media (prefers-reduced-motion: reduce) { .arena svg.summit.boss { animation: none; } }
   .arrival { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: grid; place-items: center; animation: flash 2.8s ease-out forwards; }
   .herald { text-align: center; padding: 1rem 4rem; background: linear-gradient(90deg, #0000, #0b0618f2 20% 80%, #0000); border-block: 2px solid #e8c56a; animation: herald 2.8s ease-out forwards; }
   .herald small { display: block; color: #c9a6ff; letter-spacing: 0.35em; text-transform: uppercase; }
