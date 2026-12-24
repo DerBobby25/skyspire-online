@@ -5,7 +5,7 @@
   import SoundSettings from './SoundSettings.svelte';
   import SaveSettings from './SaveSettings.svelte';
   import Intro from './Intro.svelte';
-  import NameDialog from './NameDialog.svelte';
+  import HeroDialog from './HeroDialog.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
   import { onMount } from 'svelte';
   import { BALANCE, xpToNext } from '../game/balance';
@@ -113,6 +113,8 @@
     lastMonster = monster(game);
     sprite?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-in' });
   }
+
+  let editingHero = $state(false);
 
   /** Relics that just dropped. They have their own list, so damage numbers cannot crowd them out. */
   let drops = $state.raw<{ key: number; rarity: number; shift: number }[]>([]);
@@ -285,11 +287,15 @@
       <SoundSettings />
       <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
       <Intro waiting={!view.name} />
-      <NameDialog
+      <HeroDialog
         name={view.name}
-        onname={(name) =>
+        look={view.look}
+        gear={view.gear}
+        bind:editing={editingHero}
+        onsave={(name, look) =>
           act((s) => {
             s.name = name;
+            s.look = look;
             saveGame(s);
           })}
       />
@@ -309,13 +315,16 @@
     <div class="figure">
       <!-- What happens to the hero shows on the hero: damage and healing numbers, and the jolt. -->
       <div class="portrait-box">
-        <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} relics={view.equipped} /></div>
+        <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} look={view.look} relics={view.equipped} /></div>
         <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
       </div>
       <HeroStats {view} {stats} />
     </div>
 
-    <h2><Icon name="hero" /> {view.name || 'Climber'} · Lv {format(view.level)}</h2>
+    <h2 class="who">
+      <Icon name="hero" /> {view.name || 'Climber'} · Lv {format(view.level)}
+      <button class="edit" aria-label="Change your hero" title="Change your hero" onclick={() => (editingHero = true)}>✎</button>
+    </h2>
     <div class="stage">
       <Bar trail="green" value={view.heroHp.div(stats.maxHp).toNumber()} color="#2f9e63" label="{formatHp(view.heroHp)} / {formatHp(stats.maxHp)}" />
     </div>
@@ -472,6 +481,8 @@
     .shake { animation: none; }
   }
   .profile { grid-column: 1; grid-row: 2; }
+  .edit { margin-left: auto; padding: 0 0.45rem; font-size: 0.9rem; line-height: 1.5; }
+  h2.who { display: flex; align-items: center; gap: 0.35rem; }
   .gear { grid-column: 1; grid-row: 3; align-self: stretch; }
   .side { grid-column: 2; grid-row: 2 / span 2; }
   .relics { grid-column: 1 / 3; grid-row: 4; }

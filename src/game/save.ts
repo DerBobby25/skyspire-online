@@ -6,6 +6,7 @@ import { PREFIXES, RELIC_KINDS, type RelicKind } from './relicNames';
 import { INVENTORY_SIZE, RARITIES, RELIC_SKILLS, RELIC_SLOTS, RELIC_STATS, type Relic, type RelicStat } from './relics';
 import { SKILLS, pointsSpent, type Ranks } from './skills';
 import { NAME_LENGTH, newFight, newGame, type GameState } from './state';
+import { cleanLook } from './look';
 import { computeStats } from './stats';
 
 const KEY = 'skyspire-save';
@@ -16,6 +17,7 @@ export function serialize(s: GameState): string {
   return JSON.stringify({
     version: VERSION,
     name: s.name,
+    look: s.look,
     level: s.level,
     xp: s.xp.toString(),
     coins: s.coins.toString(),
@@ -103,6 +105,7 @@ export function deserialize(text: string): GameState {
   const s = newGame();
   // Saves from before names have none, so the game asks for one.
   s.name = typeof data.name === 'string' ? data.name.trim().slice(0, NAME_LENGTH) : '';
+  s.look = cleanLook(data.look);
   s.level = count(data.level, 1);
   s.xp = amount(data.xp);
   s.coins = amount(data.coins);

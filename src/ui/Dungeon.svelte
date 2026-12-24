@@ -206,7 +206,7 @@
 
     <div class="panel hero">
       <div class="figure">
-        <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} relics={view.equipped} /></div>
+        <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} look={view.look} relics={view.equipped} /></div>
         <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} {done} />
       </div>
       <h3>{view.name || 'Climber'}</h3>

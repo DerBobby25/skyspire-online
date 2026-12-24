@@ -1,8 +1,22 @@
-<!-- The hero as dressed right now: every piece of gear shows, and changes its look at each milestone. -->
+<!-- The hero as dressed right now: every piece of gear shows, and changes its look at each milestone. Face and hair are the player's choice. -->
 <script lang="ts">
   import { GEAR, MILESTONE, gearName, type GearId } from '../game/gear';
+  import { HAIR_COLORS, SKINS, type Look } from '../game/look';
 
-  let { gear }: { gear: Record<GearId, number> } = $props();
+  let { gear, look }: { gear: Record<GearId, number>; look: Look } = $props();
+
+  // Same order as HAIRSTYLES. `back` falls behind the body, `front` lies on the head.
+  const HAIR: { back?: string; front: string }[] = [
+    { front: 'M32 36q-4-26 20-26q22 0 17 27l-5-11q-8 4-18-2q-2 8-10 9l-1 9z' },
+    { front: 'M33 40L28 24l8 1-3-13 11 6 5-13 7 12 10-8v12l9 1-6 9 1 11-6-14q-8 3-16-3q-4 8-12 8z' },
+    { back: 'M33 26q-8 22-6 42q9 5 17-3L40 40h20l-4 25q8 8 17 3q2-20-6-42z', front: 'M32 40q-6-30 18-30q24 0 18 30l-4-15q-14 1-22-9q-3 9-9 11z' },
+    { back: 'M60 17q22-1 21 20q-1 13 6 23q-19 2-19-19q0-12-12-17z', front: 'M33 36q-4-26 17-26q21 0 17 26q-3-16-17-16q-14 0-17 16z M62 13l7 6-5 5-6-6z' },
+    { back: 'M32 28q-7 18-3 28q10 6 17-2l-2-14h12l-2 14q7 8 17 2q4-10-3-28z', front: 'M32 42q-7-33 18-33q25 0 18 33l-4-17q-14 4-28 0z' },
+    { front: 'M35 29q0-14 15-14q15 0 15 14q-5-7-15-7q-10 0-15 7z' },
+  ];
+  let hair = $derived(HAIR[look.hair]!);
+  let hairColor = $derived(HAIR_COLORS[look.hairColor]!);
+  let skin = $derived(SKINS[look.skin]!);
 
   // One look per milestone, matching the five names of each piece.
   const tier = (level: number) => Math.min(4, Math.floor(level / MILESTONE));
@@ -31,6 +45,7 @@
   {/if}
 
   <g stroke="#0b1020" stroke-width="1.5" stroke-linejoin="round">
+    {#if hair.back}<path d={hair.back} fill={hairColor} />{/if}
     <!-- Legs, then boots or bare shoes. -->
     <path d="M40 88h9l-1 36h-9z M51 88h9l1 36h-9z" fill="#3a3f55" />
     {#if gear.boots > 0}
@@ -60,17 +75,38 @@
     {/if}
 
     <!-- Hands, with gloves over them. -->
-    <circle cx="27" cy="86" r="5.5" fill={gear.gloves > 0 ? LEATHER[t.gloves] : '#f2c9a4'} />
-    <circle cx="73" cy="86" r="5.5" fill={gear.gloves > 0 ? LEATHER[t.gloves] : '#f2c9a4'} />
+    <circle cx="27" cy="86" r="5.5" fill={gear.gloves > 0 ? LEATHER[t.gloves] : skin} />
+    <circle cx="73" cy="86" r="5.5" fill={gear.gloves > 0 ? LEATHER[t.gloves] : skin} />
     {#if gear.gloves > 0 && t.gloves >= 1}
       <path d="M22 79l9 5 M78 79l-9 5" stroke={METAL[t.gloves]} stroke-width="3.5" />
     {/if}
 
-    <!-- Head: face, eyes and auburn hair. -->
-    <circle cx="50" cy="34" r="16" fill="#f2c9a4" />
-    <path d="M32 36q-4-26 20-26q22 0 17 27l-5-11q-8 4-18-2q-2 8-10 9l-1 9z" fill="#a8502c" />
-    <path d="M43 36v4 M57 36v4" stroke-width="3" stroke-linecap="round" />
-    <path d="M46 45q4 2.5 8 0" fill="none" />
+    <!-- Head: face, then the hair over it. -->
+    <circle cx="50" cy="34" r="16" fill={skin} />
+    <g stroke-linecap="round" fill="none">
+      {#if look.face === 2}
+        <path d="M40 38q3-4 6 0 M54 38q3-4 6 0" stroke-width="2.2" />
+        <path d="M43 43q7 10 14 0z" fill="#5a1f2a" />
+      {:else if look.face === 3}
+        <path d="M43 37v3 M57 37v3" stroke-width="3" />
+        <path d="M39 31l9 3.5 M61 31l-9 3.5" stroke-width="2.2" />
+        <path d="M45 47q5-4 10 0" />
+      {:else}
+        <path d="M43 36v4 M57 36v4" stroke-width="3" />
+        {#if look.face === 1}
+          <path d="M39 32h8 M53 32h8" stroke-width="2" />
+          <path d="M46 46h8" />
+        {:else}
+          <path d="M46 45q4 2.5 8 0" />
+        {/if}
+      {/if}
+      {#if look.face === 4}
+        <path d="M61 29l-6 17 M57 34l5 2 M55 40l5 2" stroke="#a63d4a" />
+      {:else if look.face === 5}
+        <path d="M39 43h.1 M42 45h.1 M38 46h.1 M61 43h.1 M58 45h.1 M62 46h.1" stroke="#8a4b2a" stroke-width="1.8" />
+      {/if}
+    </g>
+    <path d={hair.front} fill={hairColor} />
   </g>
 
   {#if gear.charm > 0}

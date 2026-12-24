@@ -1,4 +1,5 @@
 import Decimal from 'break_infinity.js';
+import { defaultLook, type Look } from './look';
 import { enemyMaxHp } from './balance';
 import { newDungeonProgress, type DungeonProgress } from './dungeon';
 import { noGear, type GearId } from './gear';
@@ -36,6 +37,7 @@ export const NAME_LENGTH = 16;
 export interface GameState {
   /** The hero's name; empty until the player has chosen one. */
   name: string;
+  look: Look;
   level: number;
   xp: Decimal;
   coins: Decimal;
@@ -90,6 +92,7 @@ const idleArt = (): ArtState => ({ cooldown: 0, ready: 0 });
 export function newGame(): GameState {
   return {
     name: '',
+    look: defaultLook(),
     level: 1,
     xp: new Decimal(0),
     coins: new Decimal(0),

@@ -372,6 +372,19 @@ describe('format', () => {
   });
 });
 
+describe('hero look', () => {
+  it('is kept by saving, and falls back to the default for unknown values', () => {
+    const s = newGame();
+    s.look = { skin: 2, face: 1, hair: 3, hairColor: 4 };
+    expect(deserialize(serialize(s)).look).toEqual(s.look);
+    const odd = JSON.parse(serialize(s));
+    odd.look = { skin: 99, face: -1, hair: 'x' };
+    expect(deserialize(JSON.stringify(odd)).look).toEqual(newGame().look);
+    delete odd.look;
+    expect(deserialize(JSON.stringify(odd)).look).toEqual(newGame().look);
+  });
+});
+
 describe('hero name', () => {
   it('is kept by saving, and empty for saves from before names', () => {
     const s = newGame();

@@ -5,9 +5,10 @@
 <script lang="ts">
   import type { GearId } from '../game/gear';
   import { RARITIES, type Relic, type RelicStat } from '../game/relics';
+  import type { Look } from '../game/look';
   import HeroPortrait from './HeroPortrait.svelte';
 
-  let { gear, relics }: { gear: Record<GearId, number>; relics: Relic[] } = $props();
+  let { gear, look, relics }: { gear: Record<GearId, number>; look: Look; relics: Relic[] } = $props();
 
   let best = $derived(relics.reduce((top, r) => Math.max(top, r.rarity), -1));
   let color = $derived(RARITIES[best]?.color);
@@ -28,11 +29,11 @@
 
   <!-- Attack speed: two afterimages trailing to the sides. -->
   {#if stats.has('speed')}
-    <div class="ghost left" aria-hidden="true"><HeroPortrait {gear} /></div>
-    <div class="ghost right" aria-hidden="true"><HeroPortrait {gear} /></div>
+    <div class="ghost left" aria-hidden="true"><HeroPortrait {gear} {look} /></div>
+    <div class="ghost right" aria-hidden="true"><HeroPortrait {gear} {look} /></div>
   {/if}
 
-  <div class={['body', { lit: best >= 3 }]}><HeroPortrait {gear} /></div>
+  <div class={['body', { lit: best >= 3 }]}><HeroPortrait {gear} {look} /></div>
 
   <svg class="layer" viewBox="0 0 100 140" aria-hidden="true">
     {#if runes}
