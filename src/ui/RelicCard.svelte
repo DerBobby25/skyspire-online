@@ -27,7 +27,13 @@
   /* The two rarest have their name in a gradient, only as wide as the text so both colours show. */
   b.rarity-3, b.rarity-4 { width: fit-content; background: linear-gradient(100deg, var(--from), var(--to)); background-clip: text; color: transparent; }
   .rarity-3 { --from: #e6ccff; --to: #9a62f0; }
-  .rarity-4 { --from: #ffb23d; --to: #ff3b30; }
+  /* Legendary: the colours keep running through the name, like on a critical hit but calmer. */
+  b.rarity-4 {
+    background: linear-gradient(100deg, #ffd35a, #ff8a1f, #ff3b30, #ff8a1f, #ffd35a) 0 0 / 200% 100%;
+    background-clip: text; animation: shimmer 2.4s linear infinite;
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { b.rarity-4 { animation: none; } }
   .line { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; line-height: 1.6; }
   small { display: block; color: var(--muted); }
   .skill { color: #6ee7a0; }
