@@ -26,6 +26,7 @@
   import MonsterSprite from './MonsterSprite.svelte';
   import RelicDrop from './RelicDrop.svelte';
   import CurrencyPlate from './CurrencyPlate.svelte';
+  import StarSky from './StarSky.svelte';
   import SummitWaves from './SummitWaves.svelte';
   import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
@@ -191,6 +192,8 @@
   let dead = game.respawn > 0;
   let runOver = game.dungeon.run?.phase === 'over';
 
+  /** Where the starry sky tears open: the middle of the boss. */
+  let skyOrigin = $state.raw({ x: window.innerWidth * 0.75, y: window.innerHeight * 0.45 });
   /** Counts summit bosses arriving, to play their entrance. */
   let arrival = $state(0);
   let facingSummit = game.fight.isBoss && isSummit(game.floor);
@@ -199,6 +202,8 @@
     const summoned = game.fight.isBoss && isSummit(game.floor);
     if (summoned && !facingSummit) {
       play('summit');
+      const box = sprite?.getBoundingClientRect();
+      if (box?.width) skyOrigin = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
       fanfareEnds = performance.now() + FANFARE;
       arrival += 1;
       if (!reducedMotion.matches) {
@@ -314,6 +319,7 @@
 <Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} summit={tab === 'tower' && summit} />
 
 {#if tab === 'tower'}
+  <StarSky on={summit && view.fight.isBoss} origin={skyOrigin} />
   <SummitWaves {waves} done={(key) => (waves = waves.filter((w) => w.key !== key))} />
 {/if}
 
