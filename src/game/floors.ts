@@ -1,10 +1,10 @@
 const THEMES = [
-  { name: 'Verdant Reach', color: '#4fbf6b', enemies: ['Thornling', 'Meadow Boar', 'Moss Wisp'], boss: 'Briar Warden' },
-  { name: 'Hollow Caverns', color: '#a98a6a', enemies: ['Cave Skitter', 'Stone Grub', 'Gloom Bat'], boss: 'Deepmaw' },
-  { name: 'Frostveil', color: '#74c7e8', enemies: ['Rime Fox', 'Ice Shard', 'Snow Lurker'], boss: 'Glacier Matron' },
-  { name: 'Ember Wastes', color: '#f08a4b', enemies: ['Cinder Hound', 'Ash Crawler', 'Flare Imp'], boss: 'Pyre Colossus' },
-  { name: 'Sunken Ruins', color: '#4bb8a9', enemies: ['Drowned Sentry', 'Tide Eel', 'Coral Husk'], boss: 'Abyss Regent' },
-  { name: 'Storm Heights', color: '#a48cf2', enemies: ['Gale Harpy', 'Spark Golem', 'Cloud Stalker'], boss: 'Tempest Sovereign' },
+  { name: 'Verdant Reach', color: '#4fbf6b', enemies: ['Thornling', 'Meadow Boar', 'Moss Wisp', 'Toadstool', 'Vine Weaver', 'Bark Snail'], boss: 'Briar Warden' },
+  { name: 'Hollow Caverns', color: '#a98a6a', enemies: ['Cave Skitter', 'Stone Grub', 'Gloom Bat', 'Tunnel Spider', 'Cave Toad', 'Bone Rattler'], boss: 'Deepmaw' },
+  { name: 'Frostveil', color: '#74c7e8', enemies: ['Rime Fox', 'Ice Shard', 'Snow Lurker', 'Frost Owl', 'Shiver Jelly', 'Hoarshell'], boss: 'Glacier Matron' },
+  { name: 'Ember Wastes', color: '#f08a4b', enemies: ['Cinder Hound', 'Ash Crawler', 'Flare Imp', 'Magma Snail', 'Ember Skull', 'Ash Stinger'], boss: 'Pyre Colossus' },
+  { name: 'Sunken Ruins', color: '#4bb8a9', enemies: ['Drowned Sentry', 'Tide Eel', 'Coral Husk', 'Reef Jelly', 'Barnacle Turtle', 'Mire Toad'], boss: 'Abyss Regent' },
+  { name: 'Storm Heights', color: '#a48cf2', enemies: ['Gale Harpy', 'Spark Golem', 'Cloud Stalker', 'Storm Eye', 'Roc Hatchling', 'Static Shroom'], boss: 'Tempest Sovereign' },
 ];
 
 export const FLOORS_PER_THEME = 10;
