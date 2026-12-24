@@ -34,6 +34,8 @@ export const DUNGEON = {
  * The curve bends upwards and climbs steeply over the last twenty floors, so win rates stay level.
  */
 export const tierFactor = (tier: number): number => {
+  // The first dungeon is the way in, so its enemies are a little frailer.
+  if (tier <= 10) return 0.8;
   const t = Math.min(tier, 100);
   return 1 + (t - 10) / 180 + 0.4 * ((t - 10) / 90) ** 2 + 1.7 * Math.max(0, (t - 80) / 20);
 };
