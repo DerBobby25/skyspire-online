@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import Decimal from 'break_infinity.js';
-import {
+import { reward,
   abandonRun, buyItem, canChoose, canEnter, chooseBuff, chooseOption, leaveShop, closeRun, difficultyFloor, dungeonTick, enterDungeon, enterRoom, inDungeon,
   reachable, rest, runStats, unlockedTiers, upgradeBuff, DUNGEON,
 } from './dungeon';
+import { gainXp } from './engine';
 import { EVENTS, rollShop } from './dungeonEvents';
 import { ROOM_GAP, generateMap, MAP_ROWS, paths } from './dungeonMap';
 import { deserialize, serialize } from './save';
@@ -70,6 +71,17 @@ describe('dungeons', () => {
         }
       }
     }
+  });
+
+  it('gives a strong hero no more than 25 level-ups for a first clear', () => {
+    const s = ready();
+    s.level = 40;
+    enterDungeon(s, 10, 0);
+    const run = s.dungeon.run!;
+    run.hero.attack = run.hero.attack.times(1e9);
+    const xp = reward(run, true, s.level).xp;
+    gainXp(s, xp);
+    expect(s.level).toBe(65);
   });
 
   it('rewards the first clear with a soul and less after that', () => {

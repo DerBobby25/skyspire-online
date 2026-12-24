@@ -1,7 +1,7 @@
 /** Dungeon runs: a map of rooms, idle fights with carried-over HP, and buffs for this run only. */
 import Decimal from 'break_infinity.js';
 import {
-  BALANCE, afterBlock, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, killCoins, killXp, missChance,
+  BALANCE, afterBlock, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, killCoins, killXp, missChance, xpToNext
 } from './balance';
 import { offerBuffs, power, buffDef, type OwnedBuff } from './dungeonBuffs';
 import { GLINT, describe, rollEvent, rollShop, type DungeonEvent, type Effect, type ShopItem } from './dungeonEvents';
@@ -13,9 +13,9 @@ import { computeStats } from './stats';
 
 export const DUNGEON = {
   cooldownMs: 20 * 60 * 1000,
-  /** Passive play that a victory is worth, in seconds. */
-  firstClearSeconds: 30 * 60,
-  repeatSeconds: 10 * 60,
+  /** What a victory is worth: coins as seconds of farming, XP as level-ups at most. */
+  first: { coinSeconds: 3 * 60, xpSeconds: 30 * 60, levels: 25 },
+  repeat: { coinSeconds: 60, xpSeconds: 10 * 60, levels: 8 },
   /** After this many seconds an enemy hits harder and harder. */
   enrageAfter: 60,
   enragePerSecond: 0.1,
@@ -227,16 +227,22 @@ function heal(s: GameState, run: Run, amount: Decimal, shown: boolean): void {
   if (shown) addHit(s, 'hero', healed, false, 'heal');
 }
 
-/** Rewards are what the hero would earn farming the dungeon's floor for a while. */
-export function reward(run: Run, first: boolean): { coins: Decimal; xp: Decimal } {
+/**
+ * Rewards follow what the hero would earn farming the dungeon's floor for a while.
+ * XP is also capped in level-ups, because overkill makes farming weak floors worth far too much.
+ */
+export function reward(run: Run, first: boolean, level: number): { coins: Decimal; xp: Decimal } {
   const floor = difficultyFloor(run.tier);
   const { attack, attackInterval, coinMultiplier, xpMultiplier } = run.hero;
   const perHit = attack.div(enemyMaxHp(floor)).toNumber();
   const kills = perHit >= 1 ? Math.min(BALANCE.maxOverkill, Math.floor(perHit) + 1) : 1 / Math.ceil(1 / Math.max(perHit, 0.1));
-  const total = (kills / attackInterval) * (first ? DUNGEON.firstClearSeconds : DUNGEON.repeatSeconds);
+  const perSecond = kills / attackInterval;
+  const { coinSeconds, xpSeconds, levels } = first ? DUNGEON.first : DUNGEON.repeat;
+  let cap = new Decimal(0);
+  for (let i = 0; i < levels; i++) cap = cap.plus(xpToNext(level + i));
   return {
-    coins: killCoins(floor).times(coinMultiplier).times(total).floor(),
-    xp: killXp(floor).times(xpMultiplier * total).floor(),
+    coins: killCoins(floor).times(coinMultiplier).times(perSecond * coinSeconds).floor(),
+    xp: Decimal.min(killXp(floor).times(xpMultiplier * perSecond * xpSeconds).floor(), cap.ceil()),
   };
 }
 
@@ -244,7 +250,7 @@ function finish(s: GameState, run: Run, won: boolean, now: number): void {
   const first = won && !s.dungeon.cleared.includes(run.tier);
   let gained = { coins: new Decimal(0), xp: new Decimal(0) };
   if (won) {
-    gained = reward(run, first);
+    gained = reward(run, first, s.level);
     s.coins = s.coins.plus(gained.coins);
     gainXp(s, gained.xp);
     if (first) {
