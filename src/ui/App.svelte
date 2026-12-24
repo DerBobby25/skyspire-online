@@ -11,7 +11,7 @@
     ARTS, artReady, bossUnlocked, canChallengeBoss, challengeBoss,
     goToFloor, hasArt, tick, useArt,
   } from '../game/engine';
-  import { dungeonTick, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
+  import { currentRoom, dungeonTick, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
   import Dungeon from './Dungeon.svelte';
   import { floorInfo } from '../game/floors';
   import { format, formatHp } from '../game/format';
@@ -57,6 +57,10 @@
   let dungeonSprite = $state<SVGSVGElement>();
   // A run in progress is where the player left off.
   let tab = $state<'tower' | 'dungeon'>(inDungeon(game) ? 'dungeon' : 'tower');
+  // The gate turns menacing while a boss is being fought.
+  let bossFight = $derived(
+    tab === 'tower' ? view.fight.isBoss : view.dungeon.run?.phase === 'fight' && currentRoom(view.dungeon.run)?.kind === 'boss',
+  );
   // Behind the dungeon tab: the landscape of the run, or of the newest dungeon.
   let scenery = $derived(
     tab === 'tower' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
@@ -237,7 +241,7 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
-<Backdrop theme={scenery.index} color={scenery.color} />
+<Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} />
 
 <main style:--theme={info.color} class={{ shake: view.respawn > 0, away: tab === 'dungeon' }}>
   <header>

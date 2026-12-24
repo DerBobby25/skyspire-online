@@ -2,7 +2,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  let { theme, color }: { theme: number; color: string } = $props();
+  let { theme, color, boss = false }: { theme: number; color: string; boss?: boolean } = $props();
+
+  // Spikes sticking out all around the arch, the longest one at the top.
+  const spikes = Array.from({ length: 11 }, (_, i) => {
+    const angle = Math.PI * (1 + i / 10);
+    const at = (radius: number, turn = 0) => `${250 + Math.cos(angle + turn) * radius} ${220 + Math.sin(angle + turn) * radius}`;
+    return `M${at(184, -0.07)}L${at(i === 5 ? 232 : i % 2 ? 204 : 216)}L${at(184, 0.07)}z`;
+  });
 
   let box: HTMLDivElement;
   let width = $state(0);
@@ -63,7 +70,7 @@
   });
 </script>
 
-<div class="backdrop" bind:this={box} style:--theme={color} aria-hidden="true">
+<div class={['backdrop', { boss }]} bind:this={box} style:--theme={color} aria-hidden="true">
   <svg>
     <defs>
       <pattern id="stones" width="50" height="26" patternUnits="userSpaceOnUse" patternTransform="translate({tx} {ty}) scale({scale})">
@@ -77,6 +84,10 @@
         <stop offset="0" stop-color="#000" stop-opacity="0.6" />
         <stop offset="1" stop-color="#000" stop-opacity="0" />
       </linearGradient>
+      <radialGradient id="blood" cx="0.5" cy="0.75" r="0.75">
+        <stop offset="0" stop-color="#ff2a2a" stop-opacity="0.5" />
+        <stop offset="1" stop-color="#2a0008" stop-opacity="0.65" />
+      </radialGradient>
       <clipPath id="arch"><path d="M70 370V220a180 180 0 0 1 360 0v150z" /></clipPath>
     </defs>
 
@@ -119,6 +130,32 @@
       <path d="M70 370V220a180 180 0 0 1 360 0v150" fill="none" stroke="#54689c" stroke-width="12" />
       <path d="M70 370V220a180 180 0 0 1 360 0v150" fill="none" stroke="#0d1328" stroke-width="12" stroke-dasharray="2 26" />
       <path d="M24 70h30v300H24z M446 70h30v300h-30z M18 56h42v16H18z M440 56h42v16h-42z M18 358h42v12H18z M440 358h42v12h-42z" fill="#2a3660" />
+
+      {#if boss}
+        <!-- A boss is waiting: the sky burns, the arch grows teeth and fires light up. -->
+        <g class="danger">
+          <path d="M70 370V220a180 180 0 0 1 360 0v150z" fill="url(#blood)" />
+          <path class="pulse" d="M70 370V220a180 180 0 0 1 360 0v150" fill="none" stroke="#ff3b3b" stroke-width="34" stroke-opacity="0.25" />
+          <path d="M70 370V220a180 180 0 0 1 360 0v150" fill="none" stroke="#8d2630" stroke-width="12" />
+          <path d="M70 370V220a180 180 0 0 1 360 0v150" fill="none" stroke="#2a0a10" stroke-width="12" stroke-dasharray="2 26" />
+          {#each spikes as d}
+            <path {d} fill="#8d2630" stroke="#2a0a10" stroke-width="2" />
+          {/each}
+          <!-- Skull on the keystone. -->
+          <g transform="translate(250 40)">
+            <path d="M-19 -2a19 18 0 0 1 38 0q0 9-8 12v8h-22v-8q-8-3-8-12z" fill="#d9d2c3" stroke="#2a0a10" stroke-width="3" />
+            <path class="eyes" d="M-12 -4l10 3-3 6-6-2z M12 -4l-10 3 3 6 6-2z" fill="#ff3b3b" />
+            <path d="M0 5l-3 6h6z M-5 14v4 M0 14v4 M5 14v4" stroke="#2a0a10" stroke-width="2" fill="#2a0a10" />
+          </g>
+          {#each [39, 461] as x}
+            <g transform="translate({x} 225)">
+              <path d="M-13 14h26l-7 13h-12z" fill="#2a0a10" stroke="#8d2630" stroke-width="3" />
+              <path class="flame" d="M0 -46c5 14 18 19 15 32-2 9-8 14-15 14s-14-5-15-14c-1-9 5-13 7-17 0 7 2 9 5 10 0-9-4-15 3-25z" fill="#e0452f" />
+              <path class="flame inner" d="M0 -24c3 8 9 10 8 16-1 5-4 8-8 8s-8-3-8-8c0-4 2-6 4-8 0 3 1 4 3 4 0-4-1-7 1-12z" fill="#ffc24a" />
+            </g>
+          {/each}
+        </g>
+      {/if}
     </g>
 
     <!-- The floor. -->
@@ -152,4 +189,16 @@
     position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.85;
   }
   svg { width: 100%; height: 100%; }
+  .boss { opacity: 0.95; }
+  .danger { animation: appear 0.5s ease-out; }
+  .pulse { animation: pulse 1.4s ease-in-out infinite alternate; }
+  .eyes { animation: pulse 0.7s ease-in-out infinite alternate; }
+  .flame { transform-origin: 0 0; animation: flicker 0.8s ease-in-out infinite alternate; }
+  .flame.inner { animation-duration: 0.5s; }
+  @keyframes appear { from { opacity: 0; } }
+  @keyframes pulse { from { opacity: 0.35; } }
+  @keyframes flicker { to { transform: scale(0.9, 1.12) skewX(4deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .danger, .pulse, .eyes, .flame { animation: none; }
+  }
 </style>
