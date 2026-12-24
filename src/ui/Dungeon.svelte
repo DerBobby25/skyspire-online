@@ -12,7 +12,7 @@
   import Bar from './Bar.svelte';
   import DamageNumbers, { type Float } from './DamageNumbers.svelte';
   import DungeonMap from './DungeonMap.svelte';
-  import HeroPortrait from './HeroPortrait.svelte';
+  import HeroAvatar from './HeroAvatar.svelte';
   import Icon from './Icon.svelte';
   import { BUFF_ICONS, CURSE_ICONS, EVENT_ICONS } from './icons';
   import MonsterSprite from './MonsterSprite.svelte';
@@ -206,7 +206,7 @@
     <div class="panel hero">
       <h3>{view.name || 'Climber'}</h3>
       <div class="figure">
-        <div class="jolt" bind:this={figure}><HeroPortrait gear={view.gear} /></div>
+        <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} relics={view.equipped} /></div>
         <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} {done} />
       </div>
       {#if stats}

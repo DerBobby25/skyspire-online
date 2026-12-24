@@ -6,7 +6,7 @@
   import SaveSettings from './SaveSettings.svelte';
   import Intro from './Intro.svelte';
   import NameDialog from './NameDialog.svelte';
-  import HeroPortrait from './HeroPortrait.svelte';
+  import HeroAvatar from './HeroAvatar.svelte';
   import { onMount } from 'svelte';
   import { BALANCE, xpToNext } from '../game/balance';
   import {
@@ -310,7 +310,7 @@
     <div class="figure">
       <!-- What happens to the hero shows on the hero: damage and healing numbers, and the jolt. -->
       <div class="portrait-box">
-        <div class="jolt" bind:this={figure}><HeroPortrait gear={view.gear} /></div>
+        <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} relics={view.equipped} /></div>
         <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
       </div>
       <HeroStats {view} {stats} />
