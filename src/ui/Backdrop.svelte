@@ -1,24 +1,25 @@
 <!-- The tower hall behind the whole page: the floor's landscape seen through a great arch under the stage. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BIOMES, along, noise, pathOf } from './biomes';
+  import { BIOMES, SUMMIT_GATE, along, noise, pathOf } from './biomes';
   import Weather from './Weather.svelte';
 
-  let { theme, color, boss = false }: { theme: number; color: string; boss?: boolean } = $props();
+  let { theme, color, boss = false, summit = false }: { theme: number; color: string; boss?: boolean; summit?: boolean } = $props();
 
   let biome = $derived(BIOMES[theme]!);
-  let rim = $derived(pathOf(biome.gate));
+  let gate = $derived(summit ? SUMMIT_GATE : biome.gate);
+  let rim = $derived(pathOf(gate));
   let hole = $derived(`${rim}Z`);
-  let apex = $derived(Math.min(...biome.gate.filter(([x]) => Math.abs(x - 250) < 70).map(([, y]) => y)));
+  let apex = $derived(Math.min(...gate.filter(([x]) => Math.abs(x - 250) < 70).map(([, y]) => y)));
   // Spikes sticking out all around the gate while a boss waits.
   let spikes = $derived(
-    along(biome.gate, 15).map(({ x, y, nx, ny }, i) => {
+    along(gate, summit ? 21 : 15).map(({ x, y, nx, ny }, i) => {
       const long = i % 2 ? 24 : 36;
       return `M${x - ny * 11} ${y + nx * 11}L${x + nx * long} ${y + ny * long}L${x + ny * 11} ${y - nx * 11}z`;
     }),
   );
   // Leaves, icicles or seaweed growing on the gate.
-  let growth = $derived(along(biome.gate, 34));
+  let growth = $derived(along(gate, 34));
 
   let box: HTMLDivElement;
   let width = $state(0);
@@ -202,6 +203,19 @@
     {/if}
 
     <g transform="translate({tx} {ty}) scale({scale})">
+    {#if summit}
+      <!-- A vast seal turns in the wall behind the gate. -->
+      <g class="sigil" fill="none" stroke="#e8c56a">
+        <circle cx="250" cy="180" r="300" stroke-width="3" stroke-dasharray="40 10 6 10" />
+        <circle cx="250" cy="180" r="326" stroke-width="12" stroke-dasharray="3 26" />
+        <path stroke-width="2" d="M250 -120L510 330H-10Z M250 480L-10 30H510Z" />
+      </g>
+      <g fill="#ffe9a8">
+        {#each [-60, 8, 492, 560] as x, i}
+          <path class="shaft" style:animation-delay="{-i * 0.7}s" d="M{x - 10} -200H{x + 10}L{x + 30} 370H{x - 30}Z" />
+        {/each}
+      </g>
+    {/if}
     <g clip-path="url(#arch)">
       <rect x="40" y="20" width="420" height="350" fill="url(#sky)" />
       <circle cx="340" cy="120" r="26" fill="var(--theme)" opacity="0.45" />
@@ -282,6 +296,30 @@
         </g>
       {/if}
 
+      {#if summit}
+        <!-- Two great doors that part when the boss is called. -->
+        <g clip-path="url(#arch)">
+          {#each [['left', 'M30 -30H250V370H30Z'], ['right', 'M250 -30H470V370H250Z']] as [side, d]}
+            <g class={['door', side, { open: boss }]}>
+              <path {d} fill="#1b1030" stroke="#e8c56a" stroke-width="4" />
+              <g transform={side === 'right' ? 'translate(500 0) scale(-1 1)' : undefined} fill="none" stroke="#8a6a2a" stroke-width="5">
+                <path d="M70 90H228V180H70z M70 200H228V348H70z" />
+                <path d="M149 90v90 M149 200v148" stroke-width="2" />
+                {#each [[82, 102], [216, 102], [82, 168], [216, 168], [82, 212], [216, 212], [82, 336], [216, 336]] as [x, y]}
+                  <circle cx={x} cy={y} r="4" fill="#e8c56a" stroke="none" />
+                {/each}
+              </g>
+              <!-- Half of the seal on each door. -->
+              <g fill="none" stroke="#ffd35a">
+                <path class="seal" stroke-width="7" d={side === 'left' ? 'M250 120a70 70 0 0 0 0 140' : 'M250 120a70 70 0 0 1 0 140'} />
+                <path class="seal" stroke-width="3" d={side === 'left' ? 'M250 140a50 50 0 0 0 0 100 M250 150L210 215H250' : 'M250 140a50 50 0 0 1 0 100 M250 150L290 215H250'} />
+              </g>
+            </g>
+          {/each}
+          {#if !boss}<path class="seam" d="M250 -30V370" stroke="#fff3c4" stroke-width="5" />{/if}
+        </g>
+      {/if}
+
       <!-- The gate. -->
       <path d={rim} fill="none" stroke={biome.trim} stroke-width={theme === 1 ? 20 : 13} stroke-linejoin={theme === 0 ? 'round' : 'miter'} />
       {#if theme === 1 || theme === 3}
@@ -316,8 +354,26 @@
         {/each}
       {/if}
 
+      {#if summit}
+        <path d={rim} fill="none" stroke="#120a22" stroke-width="40" />
+        <path d={rim} fill="none" stroke="#c99b3b" stroke-width="24" />
+        <path d={rim} fill="none" stroke="#3a2457" stroke-width="12" />
+        <path class="runes" d={rim} fill="none" stroke="#fff3c4" stroke-width="5" stroke-dasharray="3 9 12 9" />
+        {#each gate.slice(2, -2) as [x, y]}
+          <path d="M{x} {y - 13}L{x + 9} {y}L{x} {y + 13}L{x - 9} {y}Z" fill="#fff3c4" stroke="#8a6a2a" stroke-width="2" />
+        {/each}
+        {#each [-6, 506] as x}
+          <g transform="translate({x} 0)">
+            <path d="M-26 370L-18 20L0 -34L18 20L26 370Z" fill="#1b1030" stroke="#e8c56a" stroke-width="3" />
+            <path class="runes" d="M0 40V330" fill="none" stroke="#c9a6ff" stroke-width="6" stroke-dasharray="3 9 12 9" />
+            <path class="flame" d="M0 -110c10 26 30 34 24 56-4 14-14 20-24 20s-22-8-24-20c-2-16 8-24 12-30 1 12 8 15 12 16-2-14-8-24 0-42z" transform="translate(0 0)" fill="#c9a6ff" />
+            <circle cy="-52" r="34" fill="#c9a6ff" opacity="0.25" />
+          </g>
+        {/each}
+      {/if}
+
       <!-- A pillar of the theme on each side. -->
-      {#each ['translate(39 0)', 'translate(461 0) scale(-1 1)'] as place, side}
+      {#each summit ? [] : ['translate(39 0)', 'translate(461 0) scale(-1 1)'] as place, side}
         <g transform={place}>
           {#if theme === 0}
             <path d="M-14 370q8-20 7-60q-3-90 1-150q1-50-4-90h22q-6 50-2 100q6 100 2 150q2 34 14 50l-14-6-8 6-6-8z" fill="#4a3524" />
@@ -451,6 +507,14 @@
   .wheel.back { animation-duration: 60s; animation-direction: reverse; }
   .galaxy { transform-origin: 250px 190px; animation: turn 90s linear infinite; }
   .runes { animation: march 6s linear infinite; }
+  .sigil { opacity: 0.35; transform-origin: 250px 180px; animation: turn 80s linear infinite; }
+  .shaft { opacity: 0.06; animation: shine 3s ease-in-out infinite alternate; }
+  .door { transition: transform 1.4s cubic-bezier(0.6, 0, 0.3, 1); }
+  .door.left.open { transform: translateX(-190px); }
+  .door.right.open { transform: translateX(190px); }
+  .seal { filter: drop-shadow(0 0 6px #ffd35a); animation: shine 1.8s ease-in-out infinite alternate; }
+  .seam { animation: shine 1.2s ease-in-out infinite alternate; }
+  @keyframes shine { from { opacity: 0.08; } to { opacity: 0.75; } }
   .float { animation: bob 4s ease-in-out infinite alternate; }
   .float.slow { animation-duration: 5.5s; animation-delay: -2s; }
   @keyframes turn { to { transform: rotate(360deg); } }
@@ -460,6 +524,7 @@
   @keyframes pulse { from { opacity: 0.35; } }
   @keyframes flicker { to { transform: scale(0.9, 1.12) skewX(4deg); } }
   @media (prefers-reduced-motion: reduce) {
-    .danger, .pulse, .eyes, .flame, .wheel, .galaxy, .runes, .float { animation: none; }
+    .danger, .pulse, .eyes, .flame, .wheel, .galaxy, .runes, .float, .sigil, .shaft, .seal, .seam { animation: none; }
+    .door { transition: none; }
   }
 </style>

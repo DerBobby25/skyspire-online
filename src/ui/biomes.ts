@@ -36,6 +36,12 @@ const HATCH: Point[] = [[70, 370], [70, 150], [140, 70], [200, 70], [214, 48], [
 /** A tall, wide ring crowned by points. */
 const THRONE: Point[] = [[70, 370], ...arc(250, 235, 180, 180, 250, 8), [214, 62], [232, 66], [250, 30], [268, 66], [286, 62], ...arc(250, 235, 180, 290, 360, 8), [430, 370]];
 
+/** The gate of a summit: taller and wider than any other, the same in every area. */
+export const SUMMIT_GATE: Point[] = [
+  [70, 370], [44, 356], [44, 176], [66, 160], [58, 108], [110, 100], [126, 56], [188, 58], [214, 24], [250, -14],
+  [286, 24], [312, 58], [374, 56], [390, 100], [442, 108], [434, 160], [456, 176], [456, 356], [430, 370],
+];
+
 export interface Biome {
   gate: Point[];
   /** Wall colour, and the colour of the joints or patterns on it. */

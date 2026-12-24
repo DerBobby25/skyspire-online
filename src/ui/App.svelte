@@ -8,14 +8,14 @@
   import HeroDialog from './HeroDialog.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
   import { onMount } from 'svelte';
-  import { BALANCE, xpToNext } from '../game/balance';
+  import { BALANCE, bossTimeLimit, xpToNext } from '../game/balance';
   import {
     ARTS, artReady, bossUnlocked, canChallengeBoss, challengeBoss,
     goToFloor, hasArt, tick, useArt,
   } from '../game/engine';
   import { currentRoom, dungeonTick, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
   import Dungeon from './Dungeon.svelte';
-  import { floorInfo } from '../game/floors';
+  import { floorInfo, isSummit } from '../game/floors';
   import { format, formatHp } from '../game/format';
   import { loadGame, saveGame, serialize, deserialize } from '../game/save';
   import { newGame, type GameState } from '../game/state';
@@ -50,7 +50,10 @@
 
   let info = $derived(floorInfo(view.floor));
   let stats = $derived(computeStats(view));
-  let enemyName = $derived(view.fight.isBoss ? info.boss : info.enemy(view.fight.enemyIndex));
+  /** A hundredth floor, and whether the hero still stands before its closed gate. */
+  let summit = $derived(isSummit(view.floor));
+  let sealed = $derived(summit && !view.fight.isBoss);
+  let enemyName = $derived(summit || view.fight.isBoss ? info.boss : info.enemy(view.fight.enemyIndex));
 
   const artIds = Object.keys(ARTS) as ArtId[];
 
@@ -171,7 +174,24 @@
   let dead = game.respawn > 0;
   let runOver = game.dungeon.run?.phase === 'over';
 
+  /** Counts summit bosses arriving, to play their entrance. */
+  let arrival = $state(0);
+  let facingSummit = game.fight.isBoss && isSummit(game.floor);
+
   function watchFight() {
+    const summoned = game.fight.isBoss && isSummit(game.floor);
+    if (summoned && !facingSummit) {
+      play('summit');
+      arrival += 1;
+      if (!reducedMotion.matches) {
+        sprite?.animate(
+          [{ opacity: 0, transform: 'scale(0.2)', filter: 'brightness(8)' }, { opacity: 0, transform: 'scale(0.2)', offset: 0.35 }, { opacity: 1, transform: 'scale(1.15)', filter: 'brightness(3)', offset: 0.8 }, { transform: 'none' }],
+          { duration: 2000, easing: 'ease-out' },
+        );
+      }
+    }
+    if (!summoned) arrival = 0;
+    facingSummit = summoned;
     if (game.highestFloor > lastFloor) play('boss');
     if (game.respawn > 0 && !dead) play('death');
     lastFloor = game.highestFloor;
@@ -273,7 +293,16 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
-<Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} />
+<Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} summit={tab === 'tower' && summit} />
+
+{#if arrival && tab === 'tower'}
+  <!-- A summit boss arriving: the page flashes and its name is called out. -->
+  {#key arrival}
+    <div class="arrival" aria-hidden="true">
+      <div class="herald"><small>Summit Lord of floor {view.floor}</small><b>{info.boss}</b></div>
+    </div>
+  {/key}
+{/if}
 
 <main style:--theme={info.color} class={{ shake: view.respawn > 0, away: tab === 'dungeon' }}>
   <header>
@@ -384,10 +413,10 @@
     </div>
 
     <div class="stage monster">
-    <svg bind:this={sprite} viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class={{ boss: view.fight.isBoss, dead: view.wait > 0 }} aria-hidden="true">
-      <MonsterSprite theme={info.index} index={view.fight.enemyIndex} rank={view.fight.isBoss ? 'boss' : 'monster'} />
+    <svg bind:this={sprite} viewBox={summit ? '-4 -24 128 120' : '0 0 120 100'} preserveAspectRatio="xMidYMax meet" class={{ boss: view.fight.isBoss, summit, sealed, dead: view.wait > 0 }} aria-hidden="true">
+      <MonsterSprite theme={info.index} index={view.fight.enemyIndex} rank={summit ? 'summit' : view.fight.isBoss ? 'boss' : 'monster'} />
           </svg>
-      <EnemyStats {view} {stats} />
+      {#if !sealed}<EnemyStats {view} {stats} />{/if}
       <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} done={removeFloat} />
       {#each drops as drop (drop.key)}
         <RelicDrop rarity={drop.rarity} shift={drop.shift} done={() => (drops = drops.filter((d) => d.key !== drop.key))} />
@@ -395,17 +424,23 @@
     </div>
 
     <h3>{enemyName}</h3>
-    <Bar trail="orange" value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(view.fight.enemyHp)} / {formatHp(view.fight.enemyMaxHp)}" />
+    {#if sealed}
+      <p><small>No monsters dwell here. Only the Summit Lord waits behind the gate.</small></p>
+    {:else}
+      <Bar trail="orange" value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(view.fight.enemyHp)} / {formatHp(view.fight.enemyMaxHp)}" />
+    {/if}
     {#if view.fight.isBoss}
-      <Bar value={view.fight.timeLeft / BALANCE.bossTimeLimit} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
+      <Bar value={view.fight.timeLeft / bossTimeLimit(view.floor)} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
     {/if}
 
     {#if view.floor === view.highestFloor}
-      <Bar
-        value={view.exploration / stats.killsNeeded}
-        color="#6b56c9"
-        label={bossUnlocked(view) ? 'Boss room found' : `Exploring ${view.exploration} / ${stats.killsNeeded}`}
-      />
+      {#if !summit}
+        <Bar
+          value={view.exploration / stats.killsNeeded}
+          color="#6b56c9"
+          label={bossUnlocked(view) ? 'Boss room found' : `Exploring ${view.exploration} / ${stats.killsNeeded}`}
+        />
+      {/if}
       <div class="row">
         <label>
           <input type="checkbox" checked={view.autoBoss} onchange={(e) => act((s) => (s.autoBoss = e.currentTarget.checked))} />
@@ -415,7 +450,12 @@
         <button disabled={!canChallengeBoss(view)} onclick={() => act(challengeBoss)}>Challenge {info.boss}</button>
       </div>
     {:else}
-      <p><small>Floor cleared. Farming here.</small></p>
+      {#if summit}
+        <p><small>Already defeated: another victory is worth almost nothing.</small></p>
+        <button disabled={!canChallengeBoss(view)} onclick={() => act(challengeBoss)}>Challenge {info.boss} again</button>
+      {:else}
+        <p><small>Floor cleared. Farming here.</small></p>
+      {/if}
       <button onclick={() => act((s) => goToFloor(s, s.highestFloor))}>Return to floor {view.highestFloor}</button>
     {/if}
   </section>
@@ -591,4 +631,16 @@
     .relics { grid-column: 1 / -1; grid-row: 5; }
   }
   .arena svg.boss { overflow: visible; }
+  /* The summit boss gets all the room there is; before it is called, only the gate shows. */
+  .arena .monster > svg.summit { overflow: visible; padding: 3.2rem max(1rem, calc(50% - 16rem)) 0.4rem; }
+  /* Its wings and swords reach past the stage, so the floor's title and its name stay on top. */
+  .arena .row, .arena h3, .arena .monster ~ p { position: relative; z-index: 2; }
+  .arena svg.sealed { visibility: hidden; }
+  .arrival { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: grid; place-items: center; animation: flash 2.8s ease-out forwards; }
+  .herald { text-align: center; padding: 1rem 4rem; background: linear-gradient(90deg, #0000, #0b0618f2 20% 80%, #0000); border-block: 2px solid #e8c56a; animation: herald 2.8s ease-out forwards; }
+  .herald small { display: block; color: #c9a6ff; letter-spacing: 0.35em; text-transform: uppercase; }
+  .herald b { display: block; font-size: 2.6rem; color: #ffe29a; letter-spacing: 0.08em; text-shadow: 0 0 18px #ffb52e, 0 3px 4px #000; }
+  @keyframes flash { 0% { background: #0000; } 8% { background: #fff6d8cc; } 30% { background: #05020fb0; } 80% { background: #05020f80; } 100% { background: #0000; } }
+  @keyframes herald { 0% { opacity: 0; transform: scale(1.6); } 15%, 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .arrival { display: none; } }
 </style>

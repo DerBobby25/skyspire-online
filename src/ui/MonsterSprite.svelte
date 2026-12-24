@@ -1,10 +1,12 @@
 <!-- The figure of a monster, drawn inside a 120×100 svg owned by the parent. -->
 <script lang="ts">
-  let { theme, index, rank: given = 'monster' }: { theme: number; index: number; rank?: 'monster' | 'elite' | 'boss' | 'ancient' } = $props();
+  let { theme, index, rank: given = 'monster' }: { theme: number; index: number; rank?: 'monster' | 'elite' | 'boss' | 'ancient' | 'summit' } = $props();
 
   /** The ancient boss of a dungeon: a tower boss with everything turned up once more. */
-  let ancient = $derived(given === 'ancient');
-  let rank = $derived(given === 'ancient' ? 'boss' : given);
+  let ancient = $derived(given === 'ancient' || given === 'summit');
+  /** The boss of every hundredth floor: the ancient one and more. */
+  let summit = $derived(given === 'summit');
+  let rank = $derived(given === 'ancient' || given === 'summit' ? 'boss' : given);
 
   // Same order as the enemy names of each theme.
   const SHAPES = [
@@ -47,6 +49,24 @@
     <circle class="ember" style:animation-delay="{delay}s" cx={x} cy={y} r="1.8" />
   {/each}
 {/if}
+
+  {#if summit}
+    <g aria-hidden="true">
+      <!-- Pillars of light, a turning sunburst and a second, far larger pair of wings. -->
+      <g class="beams">
+        {#each [-26, 4, 116, 146] as x, i}
+          <path style:animation-delay="{-i * 0.6}s" d="M{x - 6} -60H{x + 6}L{x + 12} 94H{x - 12}Z" />
+        {/each}
+      </g>
+      <g class="burst">
+        {#each Array.from({ length: 24 }, (_, i) => i * 15) as angle, i}
+          <path d="M60 40L{i % 2 ? 56 : 58} {i % 2 ? -62 : -84}L{i % 2 ? 64 : 62} {i % 2 ? -62 : -84}Z" transform="rotate({angle} 60 40)" />
+        {/each}
+      </g>
+      <path class="titan left" d="M50 38 C30 -14 -12 -44 -68 -40 C-48 -28 -48 -18 -56 -10 C-36 -16 -32 -6 -40 8 C-22 -2 -14 8 -22 24 C-6 14 4 24 -2 40 C14 30 24 40 20 56 C32 46 44 52 52 58 Z" />
+      <path class="titan right" d="M70 38 C90 -14 132 -44 188 -40 C168 -28 168 -18 176 -10 C156 -16 152 -6 160 8 C142 -2 134 8 142 24 C126 14 116 24 122 40 C106 30 96 40 100 56 C88 46 76 52 68 58 Z" />
+    </g>
+  {/if}
 
   {#if ancient}
     <g aria-hidden="true">
@@ -553,6 +573,24 @@
   </g>
 {/if}
 
+{#if summit}
+  <g aria-hidden="true">
+    <!-- A ring of swords, falling stars, rising fire and waves through the floor. -->
+    {#each [0, 1, 2, 3, 4, 5, 6, 7] as i}
+      <path class="sword" style:animation-delay="{-i * 2}s" d="M0 -16L3.5 6H-3.5Z M-8 6H8V9H-8Z M-1.5 9H1.5V15H-1.5Z" />
+    {/each}
+    {#each [[-40, 0], [10, 1.1], [132, 0.5], [164, 1.7], [-12, 2.3], [96, 2.8]] as [x, delay]}
+      <path class="meteor" style:animation-delay="{delay}s" d="M{x} -56l-10 -18 6 14Z M{x} -56a2.5 2.5 0 1 0 .1 0Z" />
+    {/each}
+    {#each [-30, -8, 16, 40, 80, 104, 128, 150] as x, i}
+      <circle class="cinder" style:animation-delay="{i * 0.37}s" cx={x} cy="94" r={i % 2 ? 2 : 3} />
+    {/each}
+    {#each [0, 1, 2] as i}
+      <ellipse class="quake" style:animation-delay="{i * 0.8}s" cx="60" cy="92" rx="52" ry="9" />
+    {/each}
+  </g>
+{/if}
+
 {#if ancient}
   <g aria-hidden="true">
     <!-- Horns that float above the head, and a third eye between them. -->
@@ -594,6 +632,21 @@
   .ember { fill: var(--gold); opacity: 0; animation: ember 2s ease-out infinite; }
 
   /* A boss's presence. */
+  /* The summit boss. */
+  .beams path { fill: #ffe9a8; opacity: 0.1; animation: beam 2.6s ease-in-out infinite alternate; }
+  .burst { fill: #ffcf4d; opacity: 0.28; transform-origin: 60px 40px; animation: spin 40s linear infinite; }
+  .titan { fill: #1a0b2e; stroke: #ffd35a; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 6px #ffb52e); }
+  .titan.left { transform-origin: 50px 46px; animation: beat-l 3.2s ease-in-out infinite alternate; }
+  .titan.right { transform-origin: 70px 46px; animation: beat-r 3.2s ease-in-out infinite alternate; }
+  .sword { fill: #fff3c4; stroke: #b37a12; stroke-width: 0.9; filter: drop-shadow(0 0 4px #ffd35a); offset-path: path('M-60 30 C-60 110 180 110 180 30 C180 -50 -60 -50 -60 30'); animation: orbit 16s linear infinite; }
+  .meteor { fill: #fff3c4; opacity: 0; animation: fall 3s ease-in infinite; }
+  .cinder { fill: #ffb52e; opacity: 0; animation: rise-high 3s ease-out infinite; }
+  .quake { fill: none; stroke: #ffd35a; stroke-width: 1.5; opacity: 0; transform-origin: 60px 92px; animation: quake 2.4s ease-out infinite; }
+  @keyframes beam { to { opacity: 0.28; } }
+  @keyframes fall { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(34px, 140px); } }
+  @keyframes rise-high { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-110px); } }
+  @keyframes quake { 0% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(2.4); } }
+
   /* The ancient boss of a dungeon. */
   .abyss { fill: #07020f; opacity: 0.75; stroke: #ff2d55; stroke-width: 1.5; filter: drop-shadow(0 0 8px #ff2d55); }
   .wheel { transform-origin: 60px 40px; animation: spin 26s linear infinite; }
@@ -737,7 +790,7 @@
   @media (prefers-reduced-motion: reduce) {
     .body, .body *, .shadow, .aura, .ember, .halo, .rays, .blaze, .circle { animation: none; }
     .astral-ring, .star, .seraph-wing, .crown, .blade, .cog, .scan, .antenna-spin, .lid-jaw { animation: none; }
-    .wheel, .great, .bones, .horns, .pupil, .shard, .arc { animation: none; }
+    .beams path, .burst, .titan, .sword, .meteor, .cinder, .quake, .wheel, .great, .bones, .horns, .pupil, .shard, .arc { animation: none; }
     .tongue, .glint, .shock, .bolt, .shard, .spark { display: none; }
   }
 </style>

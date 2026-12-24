@@ -1,9 +1,9 @@
 import Decimal from 'break_infinity.js';
 import {
-  BALANCE, afterBlock, bossMaxHp, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion,
+  BALANCE, afterBlock, bossDamageFactor, bossMaxHp, bossTimeLimit, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion,
   killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
 import { inDungeon } from './dungeon';
-import { floorInfo } from './floors';
+import { floorInfo, isSummit } from './floors';
 import {
   BOSS_DROP_CHANCE, DROP_CHANCE, INVENTORY_SIZE, RARITIES, RELIC_SLOTS, relicScore, rollRelic, sellPrice, type Relic,
 } from './relics';
@@ -31,18 +31,23 @@ function addHit(s: GameState, target: HitEvent['target'], amount: Decimal, crit 
 
 // ---- floors and fights ----
 
-export const bossUnlocked = (s: GameState): boolean => s.exploration >= computeStats(s).killsNeeded;
+/** Whether the highest floor's boss can be fought. A summit has no monsters to work through first. */
+export const bossUnlocked = (s: GameState): boolean => isSummit(s.highestFloor) || s.exploration >= computeStats(s).killsNeeded;
+
+/** Standing before a summit's closed gate: nothing fights until the boss is challenged. */
+export const atGate = (s: GameState): boolean => !s.fight.isBoss && isSummit(s.floor);
 
 export function canChallengeBoss(s: GameState): boolean {
-  return bossUnlocked(s) && !s.fight.isBoss && s.respawn <= 0;
+  // A summit boss that was beaten before can be called again from its own floor.
+  return (atGate(s) || bossUnlocked(s)) && !s.fight.isBoss && s.respawn <= 0;
 }
 
 export function challengeBoss(s: GameState): void {
   if (!canChallengeBoss(s)) return;
-  s.floor = s.highestFloor;
+  if (!atGate(s)) s.floor = s.highestFloor;
   s.retreated = false;
   const hp = bossMaxHp(s.floor);
-  s.fight = { ...newFight(s.floor), isBoss: true, enemyHp: hp, enemyMaxHp: hp, timeLeft: BALANCE.bossTimeLimit };
+  s.fight = { ...newFight(s.floor), isBoss: true, enemyHp: hp, enemyMaxHp: hp, timeLeft: bossTimeLimit(s.floor) };
   s.heroHp = computeStats(s).maxHp;
   s.wait = 0;
   addLog(s, `Boss fight: ${floorInfo(s.floor).boss}!`);
@@ -114,13 +119,17 @@ function dropRelics(s: GameState, boss: boolean, count: number): void {
 function winFight(s: GameState, count: number): void {
   const stats = computeStats(s);
   const boss = s.fight.isBoss;
+  // A summit boss beaten before clears nothing and drops nothing.
+  const repeat = boss && s.floor < s.highestFloor;
   const reward = killReward(s, stats);
   s.coins = s.coins.plus(reward.coins.times(count));
   gainXp(s, reward.xp.times(count));
   if (count > 1) addHit(s, 'enemy', new Decimal(count), false, 'overkill');
-  dropRelics(s, boss, count);
+  if (!repeat) dropRelics(s, boss, count);
 
-  if (boss) {
+  if (repeat) {
+    addLog(s, `${floorInfo(s.floor).boss} fell again. There was little left to take.`);
+  } else if (boss) {
     addLog(s, `Floor ${s.floor} cleared!`);
     s.highestFloor += 1;
     s.floor = s.highestFloor;
@@ -142,7 +151,8 @@ function loseFight(s: GameState, reason: string): void {
   if (s.fight.isBoss) s.bossCooldown = BALANCE.bossRetryDelay;
   // Defeated on a farming floor: step down so idle play never gets stuck.
   else if (s.floor > 1) {
-    s.floor -= 1;
+    // Retreating past a summit: there would be nothing to farm at its gate.
+    s.floor -= isSummit(s.floor - 1) && s.floor > 2 ? 2 : 1;
     s.retreated = true;
     s.bossCooldown = BALANCE.bossRetryDelay;
     addLog(s, `Retreating to floor ${s.floor}.`);
@@ -167,10 +177,12 @@ function misses(s: GameState, meter: 'heroMissMeter' | 'enemyMissMeter', chance:
 
 /** Damage of the current enemy, before block. */
 export const enemyAttack = (s: GameState): Decimal =>
-  enemyDamage(s.floor).times(s.fight.isBoss ? BALANCE.bossDamageFactor : 1);
+  enemyDamage(s.floor).times(s.fight.isBoss ? bossDamageFactor(s.floor) : 1);
 
 export function killReward(s: GameState, stats: Stats): { coins: Decimal; xp: Decimal } {
-  const factor = s.fight.isBoss ? BALANCE.bossRewardFactor : 1;
+  const factor = !s.fight.isBoss ? 1
+    : s.floor < s.highestFloor ? BALANCE.summitRepeatReward
+    : BALANCE.bossRewardFactor;
   return {
     coins: killCoins(s.floor).times(factor).times(stats.coinMultiplier),
     xp: killXp(s.floor).times(factor * stats.xpMultiplier),
@@ -207,7 +219,7 @@ function hit(s: GameState, damage: Decimal, stats: Stats): boolean {
 export const hasArt = (s: GameState, id: ArtId): boolean => (s.skills[id] ?? 0) > 0;
 
 export function artReady(s: GameState, id: ArtId): boolean {
-  return !inDungeon(s) && hasArt(s, id) && s.arts[id].cooldown <= 0 && s.wait <= 0 && s.respawn <= 0;
+  return !inDungeon(s) && !atGate(s) && hasArt(s, id) && s.arts[id].cooldown <= 0 && s.wait <= 0 && s.respawn <= 0;
 }
 
 export function useArt(s: GameState, id: ArtId, clicked: boolean): void {
@@ -261,6 +273,7 @@ export function tick(s: GameState, dt: number): void {
 
   s.haste = Math.max(0, s.haste - dt);
   tickArts(s, dt, maxHp);
+  if (atGate(s)) return;
 
   const stats = computeStats(s);
   const f = s.fight;

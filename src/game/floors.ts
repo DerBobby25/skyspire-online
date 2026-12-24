@@ -13,6 +13,10 @@ const THEMES = [
 
 export const FLOORS_PER_THEME = 10;
 
+/** Every hundredth floor is a summit: no monsters, only one far greater boss behind its own gate. */
+export const SUMMIT_EVERY = 100;
+export const isSummit = (floor: number): boolean => floor % SUMMIT_EVERY === 0;
+
 function roman(n: number): string {
   if (n >= 4000) return String(n);
   const table: [number, string][] = [

@@ -1,8 +1,8 @@
 import Decimal from 'break_infinity.js';
 import { describe, expect, it } from 'vitest';
-import { BALANCE, afterBlock, enemyBlock, enemyEvasion, missChance } from './balance';
+import { BALANCE, afterBlock, bossMaxHp, enemyBlock, enemyDamage, enemyEvasion, killCoins, missChance } from './balance';
 import {
-  buyGear, challengeBoss, collectRelic, equipRelic, goToFloor, moveRelic, sellRelic, sortInventory, learn, respec, selectBuild, skillPoints, tick, unequipRelic, useArt,
+  buyGear, canChallengeBoss, challengeBoss, collectRelic, enemyAttack, equipRelic, goToFloor, moveRelic, sellRelic, sortInventory, learn, respec, selectBuild, skillPoints, tick, unequipRelic, useArt,
 } from './engine';
 import { format } from './format';
 import { RELIC_KINDS, THEMES } from './relicNames';
@@ -11,7 +11,7 @@ import { computeStats } from './stats';
 import { deserialize, serialize } from './save';
 import { playIdle } from './simulate';
 import { SKILLS, rankCost, spentOn } from './skills';
-import { newGame, type GameState } from './state';
+import { newFight, newGame, type GameState } from './state';
 
 function play(s: GameState, seconds: number) {
   for (let i = 0; i < seconds * 10; i++) tick(s, 0.1);
@@ -418,5 +418,47 @@ describe('hero name', () => {
     const old = JSON.parse(serialize(s));
     delete old.name;
     expect(deserialize(JSON.stringify(old)).name).toBe('');
+  });
+});
+
+describe('summit floors', () => {
+  const at = (highest: number, floor = highest) => {
+    const s = newGame();
+    s.highestFloor = highest;
+    s.floor = floor;
+    s.fight = newFight(floor);
+    s.autoBoss = false;
+    return s;
+  };
+
+  it('has no monsters, only a far greater boss that can be called at once', () => {
+    const s = at(100);
+    const hp = s.heroHp;
+    for (let i = 0; i < 50; i++) tick(s, 0.1);
+    expect(s.heroHp.gte(hp)).toBe(true);
+    expect(canChallengeBoss(s)).toBe(true);
+    challengeBoss(s);
+    expect(s.fight.enemyMaxHp.div(bossMaxHp(99)).toNumber()).toBeCloseTo(5 * 1.19);
+    expect(s.fight.timeLeft).toBe(4 * BALANCE.bossTimeLimit);
+    expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(0.8 * BALANCE.bossDamageFactor);
+  });
+
+  it('pays little and clears nothing when beaten again', () => {
+    const s = at(101, 100);
+    s.level = 5000;
+    s.gear.blade = 400;
+    s.gear.coat = 400;
+    expect(canChallengeBoss(s)).toBe(true);
+    challengeBoss(s);
+    expect(s.floor).toBe(100);
+    s.fight.enemyHp = new Decimal(1);
+    s.heroMissMeter = 0;
+    const before = s.coins;
+    for (let i = 0; i < 100 && s.fight.isBoss; i++) tick(s, 0.1);
+    expect(s.fight.isBoss).toBe(false);
+    expect(s.highestFloor).toBe(101);
+    expect(s.floor).toBe(100);
+    const normal = killCoins(100).times(computeStats(s).coinMultiplier);
+    expect(s.coins.minus(before).div(normal).toNumber()).toBeCloseTo(BALANCE.summitRepeatReward);
   });
 });

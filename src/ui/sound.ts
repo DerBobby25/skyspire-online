@@ -127,6 +127,20 @@ const SOUNDS = {
     noise('highpass', 6500, 1.4, 0.15, 0.7);
   },
   boss: () => notes([523, 659, 784, 1047], 0.1, 'square', 0.2),
+  // A summit boss arrives: the gate grinds open, a horn swells and a bell tolls over thunder.
+  summit: () => {
+    noise('lowpass', 180, 2.6, 1);
+    tone('sine', 70, 26, 2.4, 0.9);
+    for (const [f, delay] of [[98, 0.25], [147, 0.3], [196, 0.35]] as const) {
+      tone('sawtooth', f, f * 1.01, 1.9, 0.2, delay);
+      tone('square', f / 2, f / 2, 1.9, 0.1, delay);
+    }
+    for (const at of [1.3, 2.2]) {
+      for (const [f, volume] of [[220, 0.4], [523, 0.2], [659, 0.14], [1047, 0.08]] as const) tone('sine', f, f * 0.995, 1.8, volume, at);
+    }
+    noise('highpass', 3500, 0.5, 0.5, 1.3);
+    [392, 466, 587, 784].forEach((f, i) => tone('triangle', f, f, 1.6, 0.18, 1.5 + i * 0.16));
+  },
   death: () => notes([330, 247, 196, 131], 0.16, 'sawtooth', 0.25),
   level: () => notes([659, 880, 1319], 0.08, 'triangle', 0.3),
   buy: () => notes([988, 1319], 0.06, 'square', 0.18),

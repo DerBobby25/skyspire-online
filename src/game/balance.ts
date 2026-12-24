@@ -1,4 +1,5 @@
 import Decimal from 'break_infinity.js';
+import { isSummit } from './floors';
 
 /** Tuning numbers for combat and floors. Equipment is in gear.ts, skills in skills.ts. */
 export const BALANCE = {
@@ -46,6 +47,12 @@ export const BALANCE = {
   bossHpFactor: 14,
   bossDamageFactor: 2,
   bossRewardFactor: 10,
+  /** A summit boss compared to a normal boss of the same floor. */
+  summitHpFactor: 5,
+  summitTimeFactor: 4,
+  summitDamageFactor: 0.8,
+  /** Reward for beating a summit boss again, in normal monsters: not worth farming. */
+  summitRepeatReward: 1,
   /** A ready art waits this long for a click before it fires by itself. */
   artAutoDelay: 3,
   artClickBonus: 1.25,
@@ -54,8 +61,13 @@ export const BALANCE = {
 export const enemyMaxHp = (floor: number): Decimal => Decimal.pow(BALANCE.enemyHpGrowth, floor - 1).times(BALANCE.enemyHpBase);
 export const bossMaxHp = (floor: number): Decimal =>
   enemyMaxHp(floor).times(
-    Math.min(BALANCE.bossHpFactor, BALANCE.bossHpFactorStart + BALANCE.bossHpFactorStep * (floor - 1)),
+    Math.min(BALANCE.bossHpFactor, BALANCE.bossHpFactorStart + BALANCE.bossHpFactorStep * (floor - 1)) *
+      (isSummit(floor) ? BALANCE.summitHpFactor : 1),
   );
+export const bossTimeLimit = (floor: number): number =>
+  BALANCE.bossTimeLimit * (isSummit(floor) ? BALANCE.summitTimeFactor : 1);
+export const bossDamageFactor = (floor: number): number =>
+  BALANCE.bossDamageFactor * (isSummit(floor) ? BALANCE.summitDamageFactor : 1);
 /** Block value of an enemy, a growing share of its HP so it stays relevant. */
 export const enemyBlock = (floor: number): Decimal =>
   enemyMaxHp(floor).times(
