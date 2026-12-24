@@ -151,13 +151,13 @@
 <style>
   .souls { color: #c79bff; font-weight: 600; margin-left: auto; margin-right: 0.8rem; }
   h3 { margin: 0; font-size: 0.95rem; }
-  .layout { display: grid; grid-template-columns: 19rem 1fr; gap: 1.5rem; align-items: start; }
+  .layout { display: grid; grid-template-columns: 15rem 1fr; gap: 1.5rem; align-items: start; }
   .column { display: flex; flex-direction: column; gap: 0.6rem; }
   small { color: var(--muted); }
   label { font-size: 0.85rem; }
   select { font: inherit; background: #1d2a4d; color: var(--text); border: 1px solid var(--line); border-radius: 4px; }
   .row { display: flex; justify-content: space-between; align-items: center; }
-  .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; padding: 6px; background: #1b2442; border: 1px solid var(--line); border-radius: 6px; user-select: none; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 6px; background: #1b2442; border: 1px solid var(--line); border-radius: 6px; user-select: none; }
   .equipment { grid-template-columns: repeat(5, 1fr); }
   .shop { display: flex; flex-direction: column; align-items: center; padding: 0.7rem; border: 2px dashed var(--gold); border-radius: 6px; color: var(--gold); }
   .shop span { font-size: 0.85rem; }

@@ -7,7 +7,7 @@
   import GearIcon from './GearIcon.svelte';
 
   let { view, act }: { view: GameState; act: (action: (s: GameState) => unknown) => void } = $props();
-  const COLUMNS = 3;
+  const COLUMNS = 2;
 </script>
 
 <div class="row">
@@ -28,11 +28,13 @@
         <GearIcon id={item.id} />
         <span class="name">
           <b>{item.slot}</b>
-          <small>{unlocked ? `+${level}` : `Floor ${item.unlockFloor}`}</small>
+          <span class="line">
+            <small>{unlocked ? `+${level}` : `Floor ${item.unlockFloor}`}</small>
+            {#if unlocked}
+              <span class="price">{maxed ? 'Max' : `◈ ${format(gearCost(view, item.id))}`}</span>
+            {/if}
+          </span>
         </span>
-        {#if unlocked}
-          <span class="price">{maxed ? 'Max' : `◈ ${format(gearCost(view, item.id))}`}</span>
-        {/if}
       </button>
       <div class={['tip', { end: i % COLUMNS === COLUMNS - 1 }]} role="tooltip">
         <b>{unlocked ? `${gearName(item.id, level)} +${level}` : item.slot}</b>
@@ -52,11 +54,12 @@
   h3 { margin: 0; font-size: 0.95rem; }
   h3 small { font-weight: normal; margin-left: 0.5rem; }
   small { color: var(--muted); }
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
   .tile { position: relative; }
   .tile > button { width: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; text-align: left; }
   .name { flex: 1; min-width: 0; line-height: 1.2; }
-  .name b, .name small { display: block; }
+  .name b { display: block; }
+  .line { display: flex; justify-content: space-between; gap: 0.3rem; }
   .price { color: var(--gold); white-space: nowrap; font-size: 0.85rem; }
   .tip {
     display: none; position: absolute; z-index: 15; bottom: calc(100% + 6px); left: 0; width: 14rem; padding: 0.4rem 0.6rem;

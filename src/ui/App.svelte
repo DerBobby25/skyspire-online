@@ -21,7 +21,7 @@
   import Bar from './Bar.svelte';
   import Icon from './Icon.svelte';
   import MonsterSprite from './MonsterSprite.svelte';
-  import Scene from './Scene.svelte';
+  import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
   import DeathOverlay from './DeathOverlay.svelte';
   import EnemyStats from './EnemyStats.svelte';
@@ -232,7 +232,11 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
-<main style:--theme={info.color} class={{ shake: view.respawn > 0, logging: showLog && tab === 'tower', away: tab === 'dungeon', halted: tab === 'tower' && inDungeon(view) }}>
+{#if tab === 'tower'}
+  <Backdrop theme={info.index} color={info.color} />
+{/if}
+
+<main style:--theme={info.color} class={{ shake: view.respawn > 0, away: tab === 'dungeon' }}>
   <header>
     <h1><Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span></h1>
     <nav>
@@ -251,8 +255,6 @@
     <section class="panel dungeon">
       <Dungeon {view} {act} floats={inDungeon(view) ? floats : []} done={removeFloat} bind:sprite={dungeonSprite} />
     </section>
-  {:else if inDungeon(view)}
-    <p class="paused">The tower is paused while your dungeon run goes on.</p>
   {/if}
 
   <aside class="panel rail" aria-label="Tower">
@@ -299,7 +301,10 @@
     {/if}
   </section>
 
-  <section class="panel arena">
+  <section class="arena">
+    {#if inDungeon(view)}
+      <p class="paused">The tower is paused while your dungeon run goes on.</p>
+    {/if}
     {#if view.respawn > 0}
       <DeathOverlay left={view.respawn} total={BALANCE.respawnTime} />
     {/if}
@@ -313,8 +318,7 @@
     </div>
 
     <div class="stage monster">
-    <Scene theme={info.index} />
-    <svg bind:this={sprite} viewBox="0 0 120 100" class={{ boss: view.fight.isBoss, dead: view.wait > 0 }} aria-hidden="true">
+    <svg bind:this={sprite} viewBox="0 0 120 100" preserveAspectRatio="xMidYMax meet" class={{ boss: view.fight.isBoss, dead: view.wait > 0 }} aria-hidden="true">
       <MonsterSprite theme={info.index} index={view.fight.enemyIndex} rank={view.fight.isBoss ? 'boss' : 'monster'} />
           </svg>
       <EnemyStats {view} {stats} />
@@ -376,7 +380,7 @@
 </main>
 
 <style>
-  main { max-width: 1200px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: 5.5rem 1fr 1.2fr 1.3fr; grid-template-rows: auto auto auto auto auto; align-items: start; gap: 1rem; }
+  main { max-width: 1900px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: 5.5rem minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr); grid-template-rows: auto auto auto auto auto; align-items: start; gap: 1rem; }
   header, footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   footer { justify-content: flex-end; }
   h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; }
@@ -385,17 +389,16 @@
   h3 { margin: 0.5rem 0 0; font-size: 0.95rem; }
   small { color: var(--muted); }
   p { margin: 0; }
-  main.logging { max-width: 1520px; grid-template-columns: 5.5rem 1fr 1.2fr 1.3fr 0.9fr; }
   .tools { display: flex; align-items: center; gap: 1rem; }
   .on { border-color: var(--accent); }
   nav { display: flex; gap: 0.3rem; }
   nav .on { background: var(--accent); color: var(--bg); font-weight: 600; }
-  .dungeon, .paused { grid-column: 1 / -1; }
-  .paused { color: var(--gold); text-align: center; }
+  .dungeon { grid-column: 1 / -1; }
+  .paused { color: var(--gold); }
   /* The tower stays in the page, only hidden, so its parts keep their state. */
   main.away > :not(header, .dungeon, footer) { display: none; }
   .coins { color: var(--gold); font-size: 1.3rem; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .panel { background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
   .stage { position: relative; }
   .profile { position: relative; }
   .levelup {
@@ -419,23 +422,39 @@
   @media (prefers-reduced-motion: reduce) {
     .shake { animation: none; }
   }
-  .relics { grid-column: 2 / 5; }
-  /* The log runs down the right edge; like the skills it scrolls instead of stretching rows. */
-  .log { grid-column: 5; grid-row: 2 / span 3; align-self: stretch; contain: size; overflow: hidden; }
-  .gear { grid-column: 2 / 4; }
-  .side { grid-column: 4; grid-row: span 2; }
+  .profile { grid-column: 2; grid-row: 2; }
+  .gear { grid-column: 2; grid-row: 3; align-self: stretch; }
+  .side { grid-column: 3; grid-row: 2 / span 2; }
+  .relics { grid-column: 2 / 4; grid-row: 4; }
+  footer { grid-row: 5; }
+  /* The log slides over the right edge, so opening it moves nothing. */
+  .log { position: fixed; z-index: 25; top: 4.5rem; right: 1rem; bottom: 1rem; width: 20rem; background: var(--panel); box-shadow: 0 10px 40px #000a; }
   /* As tall as the two rows beside it, and never taller. */
   .rail { grid-column: 1; grid-row: 2 / span 2; align-self: stretch; contain: size; padding: 0.5rem 0.4rem; gap: 0.3rem; }
-  /* Fixed, so boss fights and three sword arts never resize the top row. */
-  .profile, .arena { height: 31rem; }
+  /* Fixed, so three sword arts never resize the row. */
+  .profile { height: 31rem; }
   .monster { flex: 1; min-height: 0; }
-  .arena { position: relative; border-color: var(--theme); text-align: center; }
+  /* No box: the enemy stands right in the scenery, and stays in view while the menus scroll. */
+  .arena {
+    grid-column: 4; grid-row: 2 / span 3; align-self: start; position: sticky; top: 0.5rem;
+    height: clamp(34rem, calc(100vh - 6rem), 58rem); display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center;
+  }
+  .arena > :global(*) { width: min(100%, 34rem); }
+  .arena > .monster { width: 100%; }
+  .arena h2 { font-size: 1.6rem; }
+  /* Numbers to match the size of the enemy. */
+  .arena :global(.layer span) { font-size: 2rem; }
+  .arena :global(.layer span.crit) { font-size: 3.2rem; }
+  .arena :global(.layer span.miss), .arena :global(.layer span.overkill), .arena :global(.layer span.relic) { font-size: 1.5rem; }
+  .arena h3 { font-size: 1.3rem; }
+  .arena .title, .arena h3, .arena p, .arena label { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   .row small { display: block; }
   .title { flex: 1; }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.2s; }
   /* Room on both sides, so wide figures stay clear of the enemy stats. */
-  .monster > svg { box-sizing: border-box; padding: 0.5rem 2.5rem 0; }
+  .monster > svg { box-sizing: border-box; padding: 3rem 6rem 0 4rem; }
+  svg:not(.boss) { filter: drop-shadow(0 8px 12px #0008); }
   svg.boss { filter: drop-shadow(0 0 12px var(--theme)); }
   svg.dead { opacity: 0.15; }
   /* Exactly as tall as both rows beside it: its own content never stretches them, it scrolls. */
@@ -457,14 +476,15 @@
   ul { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex: 1; min-height: 0; overflow: auto; }
   li { padding: 0.15rem 0; }
   li:first-child { color: var(--text); }
-  /* The pause notice takes a row of its own, so everything placed by row moves down one. */
-  .paused { grid-row: 2; }
-  main.halted .rail { grid-row: 3 / span 2; }
-  main.halted .log { grid-row: 3 / span 3; }
-  /* Too narrow for a fourth column: the log moves below. */
-  @media (max-width: 1340px) {
-    main.logging { grid-template-columns: 5.5rem 1fr 1.2fr 1.3fr; }
-    .relics { grid-column: 2 / -1; }
-    .log, main.halted .log { grid-column: 1 / -1; grid-row: auto; contain: none; max-height: 16rem; }
+  /* Too narrow for side by side: the enemy goes on top. */
+  @media (max-width: 1150px) {
+    main { grid-template-columns: 5.5rem 1fr 1.2fr; }
+    .arena { grid-column: 1 / -1; grid-row: 2; position: static; height: 34rem; }
+    .rail { grid-row: 3 / span 2; }
+    .profile { grid-row: 3; }
+    .side { grid-row: 3 / span 2; }
+    .gear { grid-row: 4; }
+    .relics { grid-column: 1 / -1; grid-row: 5; }
+    footer { grid-row: 6; }
   }
 </style>
