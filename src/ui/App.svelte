@@ -673,7 +673,9 @@
   .arena .row, .arena h3, .arena .monster ~ p { position: relative; z-index: 2; }
   .arena svg.sealed { visibility: hidden; }
   /* While fought it floats in the open sky. `translate`, so it does not fight with the flinch's `transform`. */
-  .arena svg.summit.boss { animation: hover 2.4s ease-in-out infinite alternate; }
+  /* Sideways is slower than up and down, so its path never looks like a plain loop. */
+  .arena svg.summit.boss { animation: hover 2.4s ease-in-out infinite alternate, drift 3.9s ease-in-out infinite alternate; }
+  @keyframes drift { from { left: -22px; } to { left: 22px; } }
   @keyframes hover { from { translate: 0 18px; } to { translate: 0 -32px; } }
   @media (prefers-reduced-motion: reduce) { .arena svg.summit.boss { animation: none; } }
   .arrival { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: grid; place-items: center; animation: flash 2.8s ease-out forwards; }
