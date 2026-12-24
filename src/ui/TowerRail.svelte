@@ -1,52 +1,72 @@
-<!-- A cut-out of the endless tower: the storeys around the hero, to see and to jump between them. -->
+<!-- A cut-out of the endless tower: every storey the hero has reached, to scroll through and to jump between. -->
 <script lang="ts">
   import { goToFloor } from '../game/engine';
   import { floorInfo } from '../game/floors';
-  import { unlockedTiers, nextTier } from '../game/dungeon';
+  import { unlockedTiers } from '../game/dungeon';
   import type { GameState } from '../game/state';
   import Icon from './Icon.svelte';
 
   let { view, act }: { view: GameState; act: (action: (s: GameState) => unknown) => void } = $props();
 
-  const SHOWN = 16;
+  /** Height of a storey in pixels. */
+  const ROW = 40;
+  const SPARE = 4;
 
-  // The hero stays in view, with a few locked storeys above the highest one.
-  let top = $derived(Math.max(SHOWN, Math.min(view.highestFloor + 3, view.floor + SHOWN / 2)));
-  let floors = $derived(Array.from({ length: SHOWN }, (_, i) => top - i));
-  let gates = $derived(new Set([...unlockedTiers(view.highestFloor), nextTier(view.highestFloor)]));
+  let floor = $derived(view.floor);
+  let highest = $derived(view.highestFloor);
+  let gates = $derived(new Set(unlockedTiers(highest)));
+
+  let scroller: HTMLDivElement;
+  let height = $state(0);
+  let scrolled = $state(0);
+
+  // The tower is endless, so only the storeys in sight exist on the page. The highest one is on top.
+  let first = $derived(Math.max(0, Math.min(highest - 1, Math.floor(scrolled / ROW) - SPARE)));
+  let count = $derived(Math.min(highest - first, Math.ceil(height / ROW) + 2 * SPARE));
+  let floors = $derived(Array.from({ length: count }, (_, i) => highest - first - i));
+
+  // Bring the hero back into view when they change floors; scrolling around in between is left alone.
+  $effect(() => {
+    if (!height) return;
+    scroller.scrollTop = (highest - floor) * ROW - (height - ROW) / 2;
+    scrolled = scroller.scrollTop;
+  });
 </script>
 
 <div class="sky" title="The tower never ends">∞</div>
-<div class="tower">
-  {#each floors as floor (floor)}
-    {const locked = $derived(floor > view.highestFloor)}
-    <button
-      class={{ here: floor === view.floor, locked, frontier: floor === view.highestFloor }}
-      style:--storey={floorInfo(floor).color}
-      disabled={locked}
-      title="Floor {floor} · {floorInfo(floor).theme}{gates.has(floor) ? ' · opens a dungeon' : ''}"
-      onclick={() => act((s) => goToFloor(s, floor))}
-    >
-      <span class="mark">
-        {#if floor === view.floor}<Icon name="hero" />{:else if floor === view.highestFloor}<Icon name="crown" />{:else if locked}<Icon name="lock" size="0.9em" />{/if}
-      </span>
-      <b>{floor}</b>
-      <span class="mark gate">{#if gates.has(floor)}<Icon name="gate" />{/if}</span>
-    </button>
-  {/each}
+<div class="tower" bind:this={scroller} bind:clientHeight={height} onscroll={() => (scrolled = scroller.scrollTop)}>
+  <div class="storeys" style:height="{highest * ROW}px">
+    {#each floors as n (n)}
+      <button
+        class={{ here: n === floor, frontier: n === highest }}
+        style:top="{(highest - n) * ROW}px"
+        style:height="{ROW}px"
+        style:--storey={floorInfo(n).color}
+        title="Floor {n} · {floorInfo(n).theme}{gates.has(n) ? ' · opens a dungeon' : ''}"
+        onclick={() => act((s) => goToFloor(s, n))}
+      >
+        <span class="mark">
+          {#if n === floor}<Icon name="hero" />{:else if n === highest}<Icon name="crown" />{/if}
+        </span>
+        <b>{n}</b>
+        <span class="mark gate">{#if gates.has(n)}<Icon name="gate" />{/if}</span>
+      </button>
+    {/each}
+  </div>
 </div>
-<div class="ground">{floors.at(-1)! > 1 ? '⋮' : 'Entrance'}</div>
+<div class="ground">Entrance</div>
 
 <style>
   .sky { text-align: center; color: var(--muted); font-size: 1.6rem; line-height: 1; text-shadow: 0 0 12px var(--accent); }
-  .tower { flex: 1; min-height: 0; display: flex; flex-direction: column; border-inline: 4px solid #2b3658; }
+  .tower { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3b4a78 transparent; border-inline: 4px solid #2b3658; }
+  /* A short tower stands on the ground. */
+  .storeys { position: relative; flex-shrink: 0; margin-top: auto; }
   button {
-    flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.1rem; padding: 0 0.25rem;
+    position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.1rem; padding: 0 0.15rem;
     border: 0; border-radius: 0; border-bottom: 2px solid #0b1020; font-size: 0.8rem; overflow: hidden;
     background: color-mix(in srgb, var(--storey) 24%, #141b30);
   }
   button:hover:not(:disabled) { background: color-mix(in srgb, var(--storey) 45%, #141b30); }
-  button.locked { background: #111626; color: var(--muted); opacity: 0.6; }
   button.frontier { color: var(--gold); }
   button.here { background: color-mix(in srgb, var(--storey) 70%, #141b30); box-shadow: inset 0 0 0 2px #fff; color: #fff; }
   .mark { display: flex; width: 1.1em; justify-content: center; }
