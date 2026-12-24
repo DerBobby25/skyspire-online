@@ -70,7 +70,7 @@
       </ul>
 
       <h3>Saving</h3>
-      <p>Your progress is saved in this browser. The game only runs while it is open: there is no offline progress. Use <b>Export save</b> and <b>Import save</b> at the bottom to move to another device.</p>
+      <p>Your progress is saved in this browser. The game only runs while it is open: there is no offline progress. Use <b>Export save</b> and <b>Import save</b> behind the gear button at the top to move to another device.</p>
     </div>
     <button onclick={() => dialog.close()}>Start climbing</button>
   </div>

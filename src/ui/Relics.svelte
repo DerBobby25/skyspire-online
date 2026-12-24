@@ -90,6 +90,20 @@
   {/each}
 </div>
 
+</div>
+
+<div class="column">
+<div class="row">
+  <h3>Inventory {view.inventory.length} / {INVENTORY_SIZE}</h3>
+  <span class="souls" title="Boss Souls from dungeons"><Icon name="soul" /> {view.dungeon.souls}</span>
+  <button onclick={() => act(sortInventory)}>Sort</button>
+</div>
+<div class="grid inventory">
+  {#each { length: INVENTORY_SIZE }, i}
+    {@render slot(bySlot.get(i), `Inventory slot ${i + 1}`, () => dropOnInventory(i))}
+  {/each}
+</div>
+
 <div
   class={['shop', { active: overShop }]}
   role="region"
@@ -120,21 +134,6 @@
     {/each}
   </select>
 </label>
-</div>
-
-<div class="column">
-<div class="row">
-  <h3>Inventory {view.inventory.length} / {INVENTORY_SIZE}</h3>
-  <span class="souls" title="Boss Souls from dungeons"><Icon name="soul" /> {view.dungeon.souls}</span>
-  <button onclick={() => act(sortInventory)}>Sort</button>
-</div>
-<div class="grid inventory">
-  {#each { length: INVENTORY_SIZE }, i}
-    {@render slot(bySlot.get(i), `Inventory slot ${i + 1}`, () => dropOnInventory(i))}
-  {/each}
-</div>
-
-
 </div>
 </div>
 

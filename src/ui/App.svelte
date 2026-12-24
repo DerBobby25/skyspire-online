@@ -3,6 +3,7 @@
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, unlockSound } from './sound';
   import SoundSettings from './SoundSettings.svelte';
+  import SaveSettings from './SaveSettings.svelte';
   import Intro from './Intro.svelte';
   import { onMount } from 'svelte';
   import { BALANCE, xpToNext } from '../game/balance';
@@ -247,6 +248,7 @@
       <div class="coins">◈ {format(view.coins)} coins</div>
       <button aria-pressed={showLog} class={{ on: showLog }} onclick={() => (showLog = !showLog)}>Log</button>
       <SoundSettings />
+      <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
       <Intro />
     </div>
   </header>
@@ -372,17 +374,11 @@
     </section>
   {/if}
 
-  <footer>
-    <button onclick={exportSave}>Export save</button>
-    <button onclick={importSave}>Import save</button>
-    <button onclick={reset}>Reset</button>
-  </footer>
 </main>
 
 <style>
-  main { max-width: 2560px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto auto; align-items: start; gap: 1rem; }
-  header, footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-  footer { justify-content: flex-end; }
+  main { max-width: 2560px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
+  header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; }
   h1 span { color: var(--accent); }
   h2 { margin: 0; font-size: 1.1rem; }
@@ -396,7 +392,7 @@
   .dungeon { grid-column: 1 / -1; }
   .paused { color: var(--gold); }
   /* The tower stays in the page, only hidden, so its parts keep their state. */
-  main.away > :not(header, .dungeon, footer) { display: none; }
+  main.away > :not(header, .dungeon) { display: none; }
   .coins { color: var(--gold); font-size: 1.3rem; }
   .panel { background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
   .stage { position: relative; }
@@ -426,7 +422,6 @@
   .gear { grid-column: 1; grid-row: 3; align-self: stretch; }
   .side { grid-column: 2; grid-row: 2 / span 2; }
   .relics { grid-column: 1 / 3; grid-row: 4; }
-  footer { grid-row: 5; }
   /* The log slides over the right edge, so opening it moves nothing. */
   .log { position: fixed; z-index: 25; top: 4.5rem; right: 1rem; bottom: 1rem; width: 20rem; background: var(--panel); box-shadow: 0 10px 40px #000a; }
   /* Fixed, so three sword arts never resize the row. */
@@ -482,7 +477,6 @@
     .relics { grid-column: 3; grid-row: 2 / span 2; }
     .arena { grid-column: 4; grid-row: 2 / span 2; }
     .rail { grid-column: 5; grid-row: 2 / span 2; }
-    footer { grid-row: 4; }
   }
   /* Too narrow for side by side: the enemy goes on top. */
   @media (max-width: 1150px) {
@@ -493,6 +487,5 @@
     .side { grid-row: 3 / span 2; }
     .gear { grid-row: 4; }
     .relics { grid-column: 1 / -1; grid-row: 5; }
-    footer { grid-row: 6; }
   }
 </style>
