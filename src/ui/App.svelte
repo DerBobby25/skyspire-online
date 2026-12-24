@@ -453,7 +453,10 @@
 
 <style>
   main { max-width: 2560px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
-  header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  /* Equal side columns keep the tabs in the middle, however wide the title and the tools are. */
+  header { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; }
+  header > h1 { justify-self: start; }
+  header > .tools { justify-self: end; }
   h1 { position: relative; top: -0.3rem; isolation: isolate; margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; text-shadow: 0 2px 4px #000; }
   /* Reaches out to the page edges, past main's padding. */
   .banner { position: absolute; z-index: -1; left: -1rem; top: calc(50% - 1.8rem); width: calc(100% + 5rem); height: 4rem; overflow: visible; filter: drop-shadow(0 3px 6px #000a); }
