@@ -283,10 +283,15 @@ const SOUNDS = {
     noise('bandpass', 1800, 0.07, 0.5);
     tone('triangle', 220, 90, 0.08, 0.35);
   },
+  // Heard over and over with fast attacks, so it is deep and round rather than sharp. A heavier blow than a plain
+  // hit with a soft bell after it tells the two apart.
   crit: () => {
-    noise('highpass', 2500, 0.15, 0.6);
-    tone('square', 520, 110, 0.18, 0.3);
-    tone('sine', 1500, 1200, 0.2, 0.2);
+    // A little higher or lower each time, so that a run of them does not drone on one note.
+    const pitch = 0.94 + Math.random() * 0.12;
+    noise('bandpass', 900, 0.09, 0.45);
+    tone('triangle', 190 * pitch, 60, 0.16, 0.5);
+    tone('sine', 660 * pitch, 640 * pitch, 0.18, 0.11, 0.015);
+    tone('sine', 990 * pitch, 970 * pitch, 0.12, 0.05, 0.015);
   },
   miss: () => noise('highpass', 5000, 0.12, 0.2),
   hurt: () => tone('sawtooth', 150, 60, 0.12, 0.25),
@@ -386,11 +391,14 @@ export type Sound = keyof typeof SOUNDS;
 const channelOf = (sound: Sound): Channel =>
   sound.startsWith('relic') ? 'loot' : sound === 'death' ? 'death' : sound === 'buy' || sound === 'sell' || sound === 'learn' || sound === 'level' ? 'ui' : 'combat';
 
+/** The least milliseconds between two of the same sound, where the usual 60 are too few. */
+const APART: Partial<Record<Sound, number>> = { crit: 140 };
+
 export function play(sound: Sound): void {
   if (!enabled[channelOf(sound)] || document.hidden || context?.state !== 'running') return;
   // Several events in the same instant would only add up to a loud click.
   const now = performance.now();
-  if (now - (lastPlayed[sound] ?? -1000) < 60) return;
+  if (now - (lastPlayed[sound] ?? -1000) < (APART[sound] ?? 60)) return;
   lastPlayed[sound] = now;
   output = channels[channelOf(sound)];
   SOUNDS[sound]();
