@@ -316,7 +316,9 @@
   .run { display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
   /* Exactly fills the screen below the header; many dungeons scroll inside the box. */
   .lobby { display: flex; flex-direction: column; height: calc(100vh - 6.6rem); }
-  .lobby > .panel { flex: 1; min-height: 0; }
+  /* See-through like the skill tree, so the wall shows. */
+  .lobby > .panel { flex: 1; min-height: 0; background: #070b1780; }
+  .lobby .entry { background: #070b17a6; }
   .hero { grid-column: 1; grid-row: 1; }
   .figure { position: relative; height: 17rem; flex-shrink: 0; }
   .jolt { height: 100%; }
