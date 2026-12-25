@@ -75,12 +75,14 @@
     position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; visibility: hidden;
     background: radial-gradient(circle at var(--x) var(--y), #241650, #0a0724 45%, #020109);
     clip-path: circle(0 at var(--x) var(--y));
-    transition: clip-path 1.2s ease-in, visibility 0s 1.2s;
+    /* Not rendered while closed: hidden alone, the turning stars would go on being worked out on every frame. */
+    content-visibility: hidden;
+    transition: clip-path 1.2s ease-in, visibility 0s 1.2s, content-visibility 0s 1.2s allow-discrete;
   }
   /* Opens only once the flash of the arrival has cleared. */
   .sky.on {
-    visibility: visible; clip-path: circle(150vmax at var(--x) var(--y));
-    transition: clip-path 2.6s cubic-bezier(0.5, 0, 0.3, 1) 1.3s, visibility 0s;
+    visibility: visible; content-visibility: visible; clip-path: circle(150vmax at var(--x) var(--y));
+    transition: clip-path 2.6s cubic-bezier(0.5, 0, 0.3, 1) 1.3s, visibility 0s, content-visibility 0s allow-discrete;
   }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .field { inset: auto; left: 50%; top: 50%; width: 145vmax; height: 145vmax; margin: -72.5vmax; animation: turn 240s linear infinite; will-change: transform; }

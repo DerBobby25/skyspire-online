@@ -3,8 +3,8 @@
 /* Reduced: the large, the many and the filtered go; idle figures and what tells of the fight stay. */
 :root[data-motion='reduced'] :is(.backdrop .view, .backdrop .sigil) { animation: none !important; }
 :root[data-motion='reduced'] .sky .field { animation: none !important; will-change: auto !important; }
-:root[data-motion='reduced'] :is(svg .burst, svg .beams path, svg .astral-ring, svg .star) { animation: none !important; }
-:root[data-motion='reduced'] :is(svg .sword, svg .meteor, svg .cinder, svg .quake) { display: none; }
+:root[data-motion='reduced'] :is(.fx.burst, .fx.beam, .fx.astral-ring, .fx.star) { animation: none !important; }
+:root[data-motion='reduced'] :is(.fx.sword, .fx.meteor, .fx.cinder, .fx.quake) { display: none; }
 :root[data-motion='reduced'] .avatar .ghost { display: none; }
 :root[data-motion='reduced'] .avatar .mythic { animation: none !important; }
 :root[data-motion='reduced'] .slot > img { animation: none !important; }
@@ -19,4 +19,4 @@
 :root[data-motion='minimal'] *::after { animation: none !important; transition: none !important; }
 /* What only shows by moving, or would be left standing over everything. */
 :root[data-motion='minimal'] :is(.arrival, .levelup, .flash, .sky .shooting, .sky .edge, .avatar .ghost, .raids .embers, .drop :is(.rays, .beam, .ring, .spark)) { display: none !important; }
-:root[data-motion='minimal'] :is(svg .sword, svg .meteor, svg .cinder, svg .quake, svg .ember) { display: none; }
+:root[data-motion='minimal'] :is(.fx.sword, .fx.meteor, .fx.cinder, .fx.quake, .fx.ember) { display: none; }

@@ -35,15 +35,15 @@
 </script>
 
 <script lang="ts">
+  import { flipbook } from './flipbook';
+
   let { figure: f }: { figure: ReturnType<typeof figure> } = $props();
 </script>
 
 <svg x={60 - (f.width * f.size) / 2} y={92 - f.ground * f.size} width={f.width * f.size} height={f.height * f.size} viewBox="0 0 {f.width} {f.height}" overflow="hidden">
-  <image href={f.href} width={f.width * 4} height={f.height} style:--run="{-f.width * 4}px" />
+  <image href={f.href} width={f.width * 4} height={f.height} {@attach flipbook(4, 0.9, f.width)} />
 </svg>
 
 <style>
-  image { image-rendering: pixelated; animation: frames 0.9s steps(4) infinite; }
-  @keyframes frames { to { transform: translateX(var(--run)); } }
-  @media (prefers-reduced-motion: reduce) { image { animation: none; } }
+  image { image-rendering: pixelated; }
 </style>

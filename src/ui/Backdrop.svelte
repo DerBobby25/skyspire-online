@@ -61,9 +61,8 @@
 
   onMount(() => {
     if (preview) return;
-    let frame = 0;
     const follow = () => {
-      frame = requestAnimationFrame(follow);
+      if (!box.checkVisibility()) return;
       const stage = document.querySelector('[data-stage]')?.getBoundingClientRect();
       if (!stage?.width) return;
       const own = box.getBoundingClientRect();
@@ -75,8 +74,31 @@
       floor = ground - own.top;
       scale = Math.max(0.5, Math.min((ground - Math.max(stage.top, 0)) / 395, stage.width / 465));
     };
+    // The stage only moves when the player does something or the window changes. Then it is followed frame by
+    // frame for a moment; otherwise a glance now and then is enough, instead of a measurement on every frame.
+    let frame = 0;
+    let until = 0;
+    const step = () => {
+      follow();
+      frame = performance.now() < until ? requestAnimationFrame(step) : 0;
+    };
+    const wake = () => {
+      until = performance.now() + 600;
+      frame ||= requestAnimationFrame(step);
+    };
+    const events = ['scroll', 'resize', 'pointerdown', 'pointerup', 'keydown'] as const;
+    for (const name of events) window.addEventListener(name, wake, { capture: true, passive: true });
+    const sizes = new ResizeObserver(wake);
+    sizes.observe(document.body);
+    const glance = setInterval(follow, 250);
     follow();
-    return () => cancelAnimationFrame(frame);
+    wake();
+    return () => {
+      for (const name of events) window.removeEventListener(name, wake, { capture: true });
+      sizes.disconnect();
+      clearInterval(glance);
+      cancelAnimationFrame(frame);
+    };
   });
 </script>
 

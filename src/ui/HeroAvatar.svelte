@@ -6,6 +6,7 @@
   import { GEAR, MILESTONE, type GearId } from '../game/gear';
   import type { Relic, RelicStat } from '../game/relics';
   import type { Look } from '../game/look';
+  import { flipbook } from './flipbook';
   import HeroPortrait from './HeroPortrait.svelte';
   import { AURA_FPS, AURA_FRAMES, AURA_PAD } from './pixel/auraArt';
   import { FINE } from './pixel/fine';
@@ -43,7 +44,7 @@
 {#snippet layer(href: string)}
   <svg class="layer" viewBox={HERO_VIEW} aria-hidden="true">
     <svg x={-AURA_PAD} y={-AURA_PAD} {width} {height} viewBox="0 0 {width * FINE} {height * FINE}" overflow="hidden">
-      <image {href} width={width * FINE * AURA_FRAMES} height={height * FINE} style:--run="{-width * FINE * AURA_FRAMES}px" style:animation="frames {AURA_FRAMES / AURA_FPS}s steps({AURA_FRAMES}) infinite" />
+      <image {href} width={width * FINE * AURA_FRAMES} height={height * FINE} {@attach flipbook(AURA_FRAMES, AURA_FRAMES / AURA_FPS, width * FINE)} />
     </svg>
   </svg>
 {/snippet}
@@ -76,10 +77,8 @@
   .ghost.right { --shift: 13px; animation-delay: -0.35s; }
   @keyframes mythic { to { filter: hue-rotate(360deg); } }
   @keyframes trail { from { transform: translateX(0); opacity: 0.05; } to { transform: translateX(var(--shift)); opacity: 0.38; } }
-  @keyframes -global-frames { to { transform: translateX(var(--run)); } }
   /* Without animations the lasting effects stay as they are. */
   @media (prefers-reduced-motion: reduce) {
     .mythic, .ghost { animation: none; }
-    image { animation: none !important; }
   }
 </style>
