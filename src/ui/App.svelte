@@ -592,6 +592,8 @@
   }
   header > h1 { justify-self: start; }
   header > .tools { justify-self: end; }
+  /* Level with the title, in the middle of the shaded strip. */
+  header > nav, header > .tools { position: relative; top: -0.3rem; }
   h1 { position: relative; top: -0.3rem; isolation: isolate; margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; text-shadow: 0 2px 4px #000; }
   /* Reaches out to the page edges, past main's padding. */
   .banner { position: absolute; z-index: -1; left: -1rem; top: calc(50% - 1.8rem); width: calc(100% + 5rem); height: 4rem; overflow: visible; filter: drop-shadow(0 3px 6px #000a); }
@@ -735,6 +737,7 @@
   @media (max-width: 1250px) {
     header { grid-template-columns: auto auto; }
     nav { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+    header > nav { top: 0; }
     /* With the tabs on a row of their own, the shade covers both rows. */
     header::before { height: auto; bottom: -0.5rem; }
   }
