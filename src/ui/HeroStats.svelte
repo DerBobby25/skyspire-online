@@ -51,5 +51,6 @@
 </div>
 
 <style>
-  .stats { display: flex; flex-direction: column; justify-content: center; gap: 0.45rem; font-size: 0.9rem; }
+  /* In front of what the hero's relics paint beyond the figure. */
+  .stats { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 0.45rem; font-size: 0.9rem; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 </style>
