@@ -288,12 +288,12 @@ const SOUNDS = {
   crit: () => {
     // A little higher or lower each time, so that a run of them does not drone on one note.
     const pitch = 0.94 + Math.random() * 0.12;
-    noise('bandpass', 900, 0.09, 0.45);
-    tone('triangle', 190 * pitch, 60, 0.16, 0.5);
-    // Up a major third, from E to G sharp: the small step that sounds cheerful.
-    tone('sine', 659 * pitch, 659 * pitch, 0.1, 0.1, 0.015);
-    tone('sine', 831 * pitch, 831 * pitch, 0.2, 0.12, 0.07);
-    tone('sine', 1662 * pitch, 1662 * pitch, 0.12, 0.025, 0.07);
+    noise('bandpass', 750, 0.09, 0.45);
+    tone('triangle', 160 * pitch, 52, 0.16, 0.5);
+    // Up a major third, from C to E: the small step that sounds cheerful.
+    tone('sine', 523 * pitch, 523 * pitch, 0.1, 0.1, 0.015);
+    tone('sine', 659 * pitch, 659 * pitch, 0.2, 0.12, 0.07);
+    tone('sine', 1318 * pitch, 1318 * pitch, 0.12, 0.025, 0.07);
   },
   miss: () => noise('highpass', 5000, 0.12, 0.2),
   hurt: () => tone('sawtooth', 150, 60, 0.12, 0.25),
