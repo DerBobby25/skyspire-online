@@ -40,8 +40,9 @@ export const DUNGEON = {
  * The curve bends upwards and climbs steeply over the last twenty floors, so win rates stay level.
  */
 export const tierFactor = (tier: number): number => {
-  // The first dungeon is the way in, so its enemies are a little frailer.
-  if (tier <= 10) return 0.8;
+  // The first dungeon is the way in, so its enemies are frailer, and the second gets no surcharge yet.
+  if (tier <= 10) return 0.7;
+  if (tier <= 20) return 1;
   const t = Math.min(tier, 100);
   return 1 + (t - 10) / 180 + 0.4 * ((t - 10) / 90) ** 2 + 1.7 * Math.max(0, (t - 80) / 20);
 };
@@ -231,10 +232,10 @@ export function reachable(run: Run): number[] {
 }
 
 /** How much stronger the enemies of a map row are than those of the first. */
-/** How a dungeon's extra strength splits up. The easier first dungeon is only about health. */
+/** How a dungeon's extra strength splits up. In the easier first dungeon enemies also hit more softly. */
 export const tierScale = (tier: number): { hp: number; damage: number } => {
   const factor = tierFactor(tier);
-  return factor <= 1 ? { hp: factor, damage: 1 } : { hp: factor ** DUNGEON.tierHpShare, damage: factor ** DUNGEON.tierDamageShare };
+  return factor <= 1 ? { hp: factor, damage: tier <= 10 ? 0.9 : 1 } : { hp: factor ** DUNGEON.tierHpShare, damage: factor ** DUNGEON.tierDamageShare };
 };
 
 export const depthFactor = (row: number) => ({ hp: DUNGEON.hpPerRow ** row, damage: DUNGEON.damagePerRow ** row });
