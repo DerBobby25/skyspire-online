@@ -32,7 +32,7 @@
   /* Only a readout, so a quieter surface than the buttons, with the same outline and height. */
   .plate {
     position: relative; display: flex; align-items: center; gap: 0.5rem; height: 34px; box-sizing: border-box; padding: 0 0.7rem;
-    border: 1px solid var(--line); border-radius: 6px; background: #0d1428d9;
+    border: 1px solid var(--line); border-radius: 6px; background: color-mix(in srgb, var(--tone) 14%, #0d1428e6);
   }
   .coins { --tone: var(--gold); min-width: 7rem; }
   .souls { --tone: #b794f6; min-width: 4rem; }
