@@ -40,19 +40,19 @@ export const BALANCE = {
   enemyHpBase: 34,
   enemyHpGrowth: 1.19,
   /** Extra HP of the tower's normal monsters. Bosses and dungeons are measured without it. */
-  monsterHpFactor: 1.08,
+  monsterHpFactor: 1.15,
   enemyDamageGrowth: 1.145,
   killXpGrowth: 1.04,
   /** Boss HP relative to a normal enemy, rising over the first floors. */
   bossHpFactorStart: 7,
   bossHpFactorStep: 3,
   bossHpFactor: 12,
-  bossDamageFactor: 2,
+  bossDamageFactor: 2.3,
   bossRewardFactor: 10,
   /** A summit boss compared to a normal boss of the same floor. */
   summitHpFactor: 6.42,
   summitTimeFactor: 5,
-  summitDamageFactor: 0.84,
+  summitDamageFactor: 0.73,
   /** Reward for beating a summit boss again, in normal monsters: not worth farming. */
   summitRepeatReward: 1,
   /** A ready art waits this long for a click before it fires by itself. */
