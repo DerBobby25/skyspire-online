@@ -3,6 +3,7 @@
 <script lang="ts">
   import { GEAR, MILESTONE, gearName, type GearId } from '../game/gear';
   import type { Look } from '../game/look';
+  import { flipbook } from './flipbook';
   import { FINE } from './pixel/fine';
   import { HERO_FPS, HERO_FRAMES, HERO_PAD, HERO_VIEW } from './pixel/heroArt';
   import { requestHero, type Strips } from './pixel/painter';
@@ -34,7 +35,7 @@
   <title>{worn.join('\n')}</title>
   {#if shown}
     <svg x={-HERO_PAD} y={-HERO_PAD} {width} {height} viewBox="0 0 {width * FINE} {height * FINE}" overflow="hidden">
-      <image href={shown.urls[0]} width={width * FINE * shown.frames} height={height * FINE} style:--run="{-width * FINE * shown.frames}px" style:animation={shown.frames > 1 ? `hero-idle ${HERO_FRAMES / HERO_FPS}s steps(${HERO_FRAMES}) infinite` : 'none'} />
+      <image href={shown.urls[0]} width={width * FINE * shown.frames} height={height * FINE} {@attach flipbook(shown.frames, HERO_FRAMES / HERO_FPS, width * FINE)} />
     </svg>
   {/if}
 </svg>
@@ -42,6 +43,4 @@
 <style>
   .portrait { display: block; width: 100%; height: 100%; overflow: visible; }
   image { image-rendering: pixelated; }
-  @keyframes -global-hero-idle { to { transform: translateX(var(--run)); } }
-  @media (prefers-reduced-motion: reduce) { image { animation: none !important; } }
 </style>

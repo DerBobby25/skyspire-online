@@ -4,6 +4,9 @@
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, setDrone, unlockSound } from './sound';
   import Settings from './Settings.svelte';
+  import FpsCounter from './FpsCounter.svelte';
+  import { preloadFloor } from './preload';
+  import { fps } from './fps.svelte';
   import { motion } from './motion.svelte';
   import Intro from './Intro.svelte';
   import Tour from './Tour.svelte';
@@ -16,7 +19,7 @@
     goToFloor, hasArt, tick, useArt, skillPoints } from '../game/engine';
   import { currentRoom, dungeonTick, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
   import Dungeon from './Dungeon.svelte';
-  import { floorInfo, isSummit } from '../game/floors';
+  import { floorInfo, isSummit, SUMMIT_EVERY } from '../game/floors';
   import { format, formatHp } from '../game/format';
   import { loadGame, saveGame, serialize, deserialize } from '../game/save';
   import { newGame, type GameState } from '../game/state';
@@ -24,7 +27,7 @@
   import { computeStats } from '../game/stats';
   import Bar from './Bar.svelte';
   import Icon from './Icon.svelte';
-  import MonsterSprite from './MonsterSprite.svelte';
+  import MonsterStage from './MonsterStage.svelte';
   import RelicDrop from './RelicDrop.svelte';
   import CurrencyPlate from './CurrencyPlate.svelte';
   import { APP_VERSION, isIncompatible, isOutdated } from '../game/version';
@@ -87,6 +90,12 @@
   let stats = $derived(computeStats(view));
   /** A hundredth floor, and whether the hero still stands before its closed gate. */
   let summit = $derived(isSummit(view.floor));
+
+  // The floors one step away, and the summit last reached, which is a jump away at any time.
+  let floorsNear = $derived(
+    [view.floor - 1, view.floor, view.floor + 1, view.highestFloor - (view.highestFloor % SUMMIT_EVERY)].filter((f) => f >= 1).join(),
+  );
+  $effect(() => floorsNear.split(',').forEach((f) => preloadFloor(Number(f))));
   let sealed = $derived(summit && !view.fight.isBoss);
   let enemyName = $derived(summit || view.fight.isBoss ? info.boss : info.enemy(view.fight.enemyIndex));
 
@@ -95,10 +104,10 @@
   let floats = $state.raw<Float[]>([]);
   let nextKey = 0;
 
-  let sprite: SVGSVGElement;
+  let sprite: HTMLDivElement;
   let figure: HTMLDivElement;
   let dungeonFigure = $state<HTMLDivElement>();
-  let dungeonSprite = $state<SVGSVGElement>();
+  let dungeonSprite = $state<HTMLDivElement>();
   // A run in progress is where the player left off.
   let tab = $state<'tower' | 'dungeon' | 'skills' | 'raids'>(inDungeon(game) ? 'dungeon' : 'tower');
   // The gate turns menacing while a boss is being fought.
@@ -127,23 +136,36 @@
   /** Filters are redrawn on every frame, so only the full setting flashes with them. */
   const tint = (filter: string) => (motion.level === 'full' ? filter : 'none');
 
+  let flinch: Animation | undefined;
+  let glare: Animation | undefined;
+
   function shakeEnemy(crit: boolean) {
     if (stillness()) return;
     // A summit boss is far too mighty to be thrown about: it barely flinches.
     const heavy = !inDungeon(game) && game.fight.isBoss && isSummit(game.floor);
     // Only ever from side to side: tipping or swelling would smear the pixels.
     const x = heavy ? (crit ? 4 : 1) : crit ? 18 : 5;
-    (inDungeon(game) ? dungeonSprite : sprite)?.animate(
+    const foe = inDungeon(game) ? dungeonSprite : sprite;
+    const timing = { duration: crit ? 420 : 200, easing: 'ease-out' };
+    // The jolt and the flash are apart, on the box and on what is in it, and a new hit ends the last one's: two
+    // movements at once, or both in one, would have to be worked out on every frame.
+    flinch?.cancel();
+    glare?.cancel();
+    flinch = foe?.animate(
       [
         { transform: 'none' },
-        { transform: `translateX(${-x}px)`, filter: tint(crit ? `brightness(${heavy ? 1.35 : 2})` : `brightness(${heavy ? 1.1 : 1.3})`) },
+        { transform: `translateX(${-x}px)` },
         { transform: `translateX(${x}px)` },
         { transform: `translateX(${-x / 2}px)` },
         { transform: `translateX(${x / 3}px)` },
         { transform: 'none' },
       ],
-      { duration: crit ? 420 : 200, easing: 'ease-out' },
+      timing,
     );
+    if (motion.level === 'full') {
+      const bright = `brightness(${crit ? (heavy ? 1.35 : 2) : heavy ? 1.1 : 1.3})`;
+      glare = foe?.firstElementChild?.animate([{ filter: 'none' }, { filter: bright, offset: 0.2 }, { filter: 'none' }], timing);
+    }
   }
 
   /** A hit on the hero: a short jolt with a red flash. */
@@ -548,9 +570,14 @@
     </div>
 
     <div class="stage monster">
-    <svg bind:this={sprite} viewBox={summit ? '-4 -24 128 120' : '0 0 120 100'} preserveAspectRatio="xMidYMax meet" class={{ boss: view.fight.isBoss, summit, sealed, dead: view.wait > 0 }} aria-hidden="true">
-      <MonsterSprite theme={info.index} index={view.fight.enemyIndex} rank={summit ? 'summit' : view.fight.isBoss ? 'boss' : 'monster'} />
-          </svg>
+    <!-- The summit's lord floats: up and down by the outer box, sideways by the inner. -->
+    <div class={['mount', { floating: summit && view.fight.isBoss }]}>
+      <div class="sway">
+        <div bind:this={sprite} class={['foe', { boss: view.fight.isBoss, summit, sealed, dead: view.wait > 0 }]}>
+          <MonsterStage theme={info.index} index={view.fight.enemyIndex} rank={summit ? 'summit' : view.fight.isBoss ? 'boss' : 'monster'} view={summit ? [-4, -24, 128, 120] : [0, 0, 120, 100]} />
+        </div>
+      </div>
+    </div>
       {#if !sealed}<EnemyStats {view} {stats} />{/if}
       <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} done={removeFloat} />
       {#each drops as drop (drop.key)}
@@ -624,6 +651,7 @@
 </main>
 
 <Tour bind:this={tour} bind:tab ondone={finishTour} />
+{#if fps.shown}<FpsCounter />{/if}
 
 
 
@@ -664,9 +692,10 @@
   nav .raid { border-color: #ff5a1f; background: linear-gradient(135deg, #ff9f4333, #e0240f66); color: #ffc08a; font-weight: 600; box-shadow: 0 0 10px #ff3b1466; }
   nav .raid.on { background: linear-gradient(135deg, #ffa62b, #e0240f); color: #fff; box-shadow: 0 0 18px #ff3b14; text-shadow: 0 1px 2px #5a0a00; }
   .page { grid-column: 1 / -1; }
-  .hall.gone { visibility: hidden; }
+  /* What is out of sight is not rendered at all: hidden alone, its animations would go on being worked out. */
+  .hall.gone { visibility: hidden; content-visibility: hidden; }
   /* Only once the starry sky has fully opened over it; it is back at once when the sky closes. */
-  .hall.covered { visibility: hidden; transition: visibility 0s 4s; }
+  .hall.covered { visibility: hidden; content-visibility: hidden; transition: visibility 0s 4s, content-visibility 0s 4s allow-discrete; }
   /* A wall of dark grey blocks, a little darker towards the edges. */
   .plain {
     position: fixed; inset: 0; z-index: -1; pointer-events: none;
@@ -742,20 +771,20 @@
   .row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   .row small { display: block; }
   .title { flex: 1; }
-  svg { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.2s; }
+  .mount, .sway, .foe { position: absolute; inset: 0; }
+  .foe { box-sizing: border-box; transition: opacity 0.2s; }
   /* Room on both sides, so wide figures stay clear of the enemy stats. */
-  .monster > svg { box-sizing: border-box; padding: 3rem max(5rem, calc(50% - 12rem)) 0; }
-  svg:not(.boss) { filter: drop-shadow(0 8px 12px #0008); }
-  svg.boss { filter: drop-shadow(0 0 12px var(--theme)); }
-  /* The summit boss is far too big and busy for glow filters, which are worked out anew on every frame. Its glow
-     is a still picture behind it instead. */
-  .arena svg.summit, .arena svg.summit :global(*) { filter: none; }
-  .arena svg.summit :global(.halo) { display: none; }
-  .arena .monster:has(> svg.summit.boss)::before {
+  .foe { padding: 3rem max(5rem, calc(50% - 12rem)) 0; }
+  /* The shadow is on the figure alone: around moving effects it would be worked out on every frame. */
+  .foe:not(.boss) :global(.figure) { filter: drop-shadow(0 8px 12px #0008); }
+  .foe.boss :global(.figure) { filter: drop-shadow(0 0 12px var(--theme)); }
+  /* The summit boss is far too big and busy for glow filters. Its glow is a still picture behind it instead. */
+  .foe.summit :global(.figure) { filter: none; }
+  .arena .monster:has(.foe.summit.boss)::before {
     content: ''; position: absolute; inset: -5% 0; pointer-events: none;
     background: radial-gradient(closest-side, color-mix(in srgb, var(--theme) 45%, transparent), #0000);
   }
-  svg.dead { opacity: 0.15; }
+  .foe.dead { opacity: 0.15; }
   /* Same tiles as in the skill tree. */
   .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: calc(17rem + var(--room) + var(--grow)); flex-shrink: 0; }
   .portrait-box, .jolt { position: relative; height: calc(17rem + var(--room) + var(--grow)); }
@@ -810,18 +839,18 @@
     .gear { grid-row: 4; }
     .relics { grid-column: 2 / -1; grid-row: 3 / span 2; contain: none; }
   }
-  .arena svg.boss { overflow: visible; }
   /* The summit boss gets all the room there is; before it is called, only the gate shows. */
-  .arena .monster > svg.summit { overflow: visible; padding: 3.2rem max(1rem, calc(50% - 16rem)) 0.4rem; }
+  .arena .foe.summit { padding: 3.2rem max(1rem, calc(50% - 16rem)) 0.4rem; }
   /* Its wings and swords reach past the stage, so the floor's title and its name stay on top. */
   .arena .row, .arena h3, .arena .monster ~ p { position: relative; z-index: 2; }
-  .arena svg.sealed { visibility: hidden; }
-  /* While fought it floats in the open sky. `translate`, so it does not fight with the flinch's `transform`. */
-  /* Sideways is slower than up and down, so its path never looks like a plain loop. */
-  .arena svg.summit.boss { animation: hover 2.4s ease-in-out infinite alternate, drift 3.9s ease-in-out infinite alternate; }
-  @keyframes drift { from { left: -22px; } to { left: 22px; } }
-  @keyframes hover { from { translate: 0 18px; } to { translate: 0 -32px; } }
-  @media (prefers-reduced-motion: reduce) { .arena svg.summit.boss { animation: none; } }
+  .arena .foe.sealed { visibility: hidden; }
+  /* While fought it floats in the open sky. Sideways is slower than up and down, so its path never looks like a
+     plain loop. */
+  .arena .mount.floating { animation: hover 2.4s ease-in-out infinite alternate; }
+  .arena .floating .sway { animation: drift 3.9s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translateX(-22px); } to { transform: translateX(22px); } }
+  @keyframes hover { from { transform: translateY(18px); } to { transform: translateY(-32px); } }
+  @media (prefers-reduced-motion: reduce) { .arena .mount.floating, .arena .floating .sway { animation: none; } }
   .arrival { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: grid; place-items: center; animation: flash 2.8s ease-out forwards; }
   .herald { text-align: center; padding: 1rem 4rem; background: linear-gradient(90deg, #0000, #0b0618f2 20% 80%, #0000); border-block: 2px solid #e8c56a; animation: herald 2.8s ease-out forwards; }
   .herald small { display: block; color: #c9a6ff; letter-spacing: 0.35em; text-transform: uppercase; }

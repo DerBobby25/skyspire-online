@@ -18,6 +18,7 @@
   import Icon from './Icon.svelte';
   import { BUFF_ICONS, CURSE_ICONS, EVENT_ICONS } from './icons';
   import MonsterSprite from './MonsterSprite.svelte';
+  import MonsterStage from './MonsterStage.svelte';
   import SkillIcon from './SkillIcon.svelte';
 
   let { view, act, floats, done, sprite = $bindable(), figure = $bindable() }: {
@@ -25,7 +26,7 @@
     act: (action: (s: GameState) => unknown) => void;
     floats: Float[];
     done: (key: number) => void;
-    sprite?: SVGSVGElement;
+    sprite?: HTMLDivElement;
     figure?: HTMLDivElement;
   } = $props();
 
@@ -89,7 +90,7 @@
     regenerates during fights. Buffs last for one run. The first clear of each dungeon gives a Boss Soul.
   </small>
   <div class="list">
-    <div class="entry locked">
+    <div class="entry locked" data-still>
       <div class="window">
         {@render scene(nextTier(view.highestFloor))}
         <span class="seal"><Icon name="lock" size="3.5rem" /></span>
@@ -99,7 +100,7 @@
     </div>
     {#each tiers as tier (tier)}
       {const left = $derived(cooldownLeft(view, tier, now))}
-      <div class="entry" style:--theme={floorInfo(tier).color}>
+      <div class="entry" data-still style:--theme={floorInfo(tier).color}>
         <div class="window">{@render scene(tier)}</div>
         <b>Floor {tier} dungeon · {floorInfo(tier).theme}</b>
         <small>Boss: Ancient {floorInfo(tier).boss}</small>
@@ -126,9 +127,9 @@
       {:else if run.phase === 'fight' && run.fight}
         <h3>{enemyName}</h3>
         <div class="monster" style:--theme={info!.color}>
-          <svg bind:this={sprite} viewBox={room?.kind === 'boss' ? '-4 -20 128 116' : '0 0 120 100'} preserveAspectRatio="xMidYMax meet" class={{ big: room?.kind !== 'monster', ancient: room?.kind === 'boss' }} aria-hidden="true">
-            <MonsterSprite theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'ancient' : room?.kind === 'elite' ? 'elite' : 'monster'} />
-          </svg>
+          <div bind:this={sprite} class={['foe', { big: room?.kind !== 'monster', ancient: room?.kind === 'boss' }]}>
+            <MonsterStage theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'ancient' : room?.kind === 'elite' ? 'elite' : 'monster'} view={room?.kind === 'boss' ? [-4, -20, 128, 116] : [0, 0, 120, 100]} />
+          </div>
           <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} {done} />
         </div>
         <Bar trail="orange" value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} / {formatHp(run.fight.enemyMaxHp)}" />
@@ -355,11 +356,11 @@
   .locked > b, .locked > small { opacity: 0.55; }
   /* Ends just below the floor line: under the two headings in a fight, at the top of the stage in the lobby. */
   .monster { position: relative; flex: none; height: calc(var(--ground) - 4.9rem); width: 100%; }
-  .monster svg { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
-  .monster svg { filter: drop-shadow(0 8px 12px #0008); }
-  .monster svg.big { filter: drop-shadow(0 0 12px var(--gold)); }
+  .foe { position: absolute; inset: 0; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
+  .foe :global(.figure) { filter: drop-shadow(0 8px 12px #0008); }
+  .foe.big :global(.figure) { filter: drop-shadow(0 0 12px var(--gold)); }
   /* The ancient boss reaches beyond its box with wings and horns. */
-  .monster svg.ancient { overflow: visible; padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
+  .foe.ancient { padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
   /* Numbers to match the size of the enemy. */
   .monster :global(.layer span) { font-size: 3.12rem; }
   .monster :global(.layer span.crit) { font-size: 3.7rem; }

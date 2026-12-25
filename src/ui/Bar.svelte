@@ -10,37 +10,45 @@
 
   let width = $derived(Math.max(0, Math.min(1, value)) * 100);
 
-  // The trail is moved frame by frame: a CSS transition would start over with every new hit.
+  // The trail holds for a moment and then drains, faster and faster. It is handed to the graphics card as one
+  // animation; a CSS transition would start over with every new hit.
   const HOLD = 0.25;
   /** In percent of the bar per second, per second. */
   const PULL = 250;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let behind = $state(0);
+  /** Where the trail started to drain from and when, and where it is headed. */
+  let from = 0;
+  let began = 0;
   let target = 0;
-  let frame = 0;
+  let run: Animation | undefined;
+  let trailing = $state<HTMLDivElement>();
   let bar: HTMLDivElement;
+
+  /** Where the trail is now, in percent. */
+  const behind = () => Math.max(target, from - (PULL / 2) * Math.max(0, (performance.now() - began) / 1000 - HOLD) ** 2);
+  /** The trail is as wide as the bar and slid out to the left, so that its bright end stays as it is. */
+  const slid = (percent: number) => `translateX(${percent - 100}%)`;
+
+  function move() {
+    run?.cancel();
+    run = undefined;
+    if (!trailing) return;
+    trailing.style.transform = slid(target);
+    if (from <= target) return;
+    run = trailing.animate([{ transform: slid(from) }, { transform: slid(target) }], {
+      delay: HOLD * 1000,
+      duration: Math.sqrt((from - target) / (PULL / 2)) * 1000,
+      // Exactly a steadily growing speed.
+      easing: 'cubic-bezier(0.333, 0, 0.667, 0.333)',
+      fill: 'backwards',
+    });
+    run.currentTime = performance.now() - began;
+  }
+
   /** How long a hit shows as white and as a jolt of the bar. */
   const IMPACT_FRAMES = 4;
   /** What the latest hit took off, for the white blink. */
   let lost = $state.raw<{ from: number; size: number }>();
-
-  function drain() {
-    let hold = HOLD;
-    let speed = 0;
-    let last = performance.now();
-    const step = (now: number) => {
-      // A frame's time can lie just before the start, and a hidden tab reports long gaps.
-      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
-      last = now;
-      if (hold > 0) hold -= dt;
-      else {
-        speed += PULL * dt;
-        behind = Math.max(target, behind - speed * dt);
-      }
-      frame = behind > target ? requestAnimationFrame(step) : 0;
-    };
-    frame = requestAnimationFrame(step);
-  }
 
   /** Takes the white away again after its frames on screen. A newer hit keeps its own. */
   function blink(mine: typeof lost) {
@@ -54,33 +62,39 @@
 
   $effect(() => {
     const next = width;
-    if (!trail) return;
+    if (!trail || !trailing) return;
     untrack(() => {
+      const now = behind();
       // Once the bar is back up to the trail (healing, the next enemy) there is nothing left to drain.
-      if (next >= behind || still.matches || motion.level === 'minimal') {
-        cancelAnimationFrame(frame);
-        frame = 0;
-        behind = next;
+      if (next >= now || still.matches || motion.level === 'minimal') {
+        from = target = next;
         lost = undefined;
-      } else if (next < target) {
+        move();
+        return;
+      }
+      if (next < target) {
         lost = { from: next, size: target - next };
         blink(lost);
         if (motion.level === 'full') bar.animate(
-          [{ translate: '0 0' }, { translate: '-6px 2px' }, { translate: '5px -2px' }, { translate: '-3px 1px' }, { translate: '0 0' }],
+          [{ transform: 'none' }, { transform: 'translate(-6px, 2px)' }, { transform: 'translate(5px, -2px)' }, { transform: 'translate(-3px, 1px)' }, { transform: 'none' }],
           { duration: (IMPACT_FRAMES * 1000) / 60 },
         );
       }
+      if (next === target) return;
+      // A trail that had come to rest starts afresh; one still on its way goes on as it was.
+      if (now <= target) {
+        from = now;
+        began = performance.now();
+      }
       target = next;
-      if (behind > target && !frame) drain();
+      move();
     });
   });
-
-  $effect(() => () => cancelAnimationFrame(frame));
 </script>
 
 <div class={['bar', { big: trail }]} bind:this={bar}>
   <!-- The trail lies under the fill, so only the difference shows. -->
-  {#if trail}<div class={['trail', trail]} style:width="{behind}%"></div>{/if}
+  {#if trail}<div class={['trail', trail]} bind:this={trailing}></div>{/if}
   <div class="fill" style:width="{width}%" style:background={color}></div>
   {#if trail}
     {#if lost}<div class="flash" style:left="{lost.from}%" style:width="{lost.size}%"></div>{/if}
@@ -98,6 +112,7 @@
     -webkit-text-stroke: 3px #0a0612; paint-order: stroke fill; text-shadow: 0 2px 3px #000, 0 0 6px #000a;
   }
   .fill, .trail { position: absolute; inset: 0 auto 0 0; }
+  .trail { width: 100%; transform: translateX(-100%); }
   .orange { background: linear-gradient(90deg, #f2780c calc(100% - 14px), #ffb02e calc(100% - 4px), #fff1c2); }
   .green { background: linear-gradient(90deg, #7ee8a2 calc(100% - 14px), #b4f7c8 calc(100% - 4px), #f0fff4); }
   .flash { position: absolute; top: 0; bottom: 0; background: #fff; }

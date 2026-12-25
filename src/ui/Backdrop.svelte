@@ -15,6 +15,20 @@
   const WALL = 384 * UNIT;
   const CEILING = { width: 384 * UNIT, height: 96 * UNIT };
   const FLOOR = { width: 2000 * UNIT, height: 460 * UNIT };
+
+  /** Every picture the hall of an area can show, for fetching it ahead of time. */
+  export function picturesOf(theme: number, summit: boolean): string[] {
+    const names = [`wall-${theme}`, `view-${theme}`, `floor-${theme}`, 'flame'];
+    if (summit) names.push('summit-sigil', 'summit-door', 'summit-gate', 'summit-danger');
+    else {
+      names.push(`gate-${theme}`, `danger-${theme}`, `decor-${theme}`);
+      if (hasCeiling(theme)) names.push(`ceiling-${theme}`);
+    }
+    return names.map(picture);
+  }
+
+  /** Nothing hangs from the open sky. */
+  const hasCeiling = (theme: number) => theme !== 5 && theme !== 9;
 </script>
 
 <script lang="ts">
@@ -61,9 +75,8 @@
 
   onMount(() => {
     if (preview) return;
-    let frame = 0;
     const follow = () => {
-      frame = requestAnimationFrame(follow);
+      if (!box.checkVisibility()) return;
       const stage = document.querySelector('[data-stage]')?.getBoundingClientRect();
       if (!stage?.width) return;
       const own = box.getBoundingClientRect();
@@ -75,8 +88,31 @@
       floor = ground - own.top;
       scale = Math.max(0.5, Math.min((ground - Math.max(stage.top, 0)) / 395, stage.width / 465));
     };
+    // The stage only moves when the player does something or the window changes. Then it is followed frame by
+    // frame for a moment; otherwise a glance now and then is enough, instead of a measurement on every frame.
+    let frame = 0;
+    let until = 0;
+    const step = () => {
+      follow();
+      frame = performance.now() < until ? requestAnimationFrame(step) : 0;
+    };
+    const wake = () => {
+      until = performance.now() + 600;
+      frame ||= requestAnimationFrame(step);
+    };
+    const events = ['scroll', 'resize', 'pointerdown', 'pointerup', 'keydown'] as const;
+    for (const name of events) window.addEventListener(name, wake, { capture: true, passive: true });
+    const sizes = new ResizeObserver(wake);
+    sizes.observe(document.body);
+    const glance = setInterval(follow, 250);
     follow();
-    return () => cancelAnimationFrame(frame);
+    wake();
+    return () => {
+      for (const name of events) window.removeEventListener(name, wake, { capture: true });
+      sizes.disconnect();
+      clearInterval(glance);
+      cancelAnimationFrame(frame);
+    };
   });
 </script>
 
@@ -122,8 +158,7 @@
     <img src={picture(`decor-${theme}`)} style={place(DECOR)} alt="" />
   {/if}
 
-  <!-- Nothing hangs from the open sky. -->
-  {#if theme !== 5 && theme !== 9}
+  {#if hasCeiling(theme)}
     <div class="ceiling" style:background-image="url({picture(`ceiling-${theme}`)})" style:background-size="{CEILING.width * scale}px {CEILING.height * scale}px" style:height="{CEILING.height * scale}px"></div>
   {/if}
 </div>

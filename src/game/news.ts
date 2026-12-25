@@ -37,7 +37,12 @@ export const RELEASES: Release[] = [
       },
       {
         heading: 'Performance',
-        items: ['A new setting for animations, full, reduced or minimal, helps slower computers.'],
+        items: [
+          'A new setting for animations, full, reduced or minimal, helps slower computers.',
+          'Fights take much less work to draw, and look the same.',
+          'The scenery and monsters of the neighbouring floors are loaded ahead of time.',
+          'The settings can show the frame rate.',
+        ],
       },
       {
         heading: 'Also',

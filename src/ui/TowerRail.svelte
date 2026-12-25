@@ -1,5 +1,6 @@
 <!-- A cut-out of the endless tower: every storey the hero has reached, to scroll through and to jump between. -->
 <script lang="ts">
+  import { preloadFloor } from './preload';
   import { goToFloor } from '../game/engine';
   import { floorInfo } from '../game/floors';
   import { unlockedTiers } from '../game/dungeon';
@@ -43,6 +44,7 @@
         style:height="{ROW}px"
         style:--storey={floorInfo(n).color}
         title="Floor {n} · {floorInfo(n).theme}{gates.has(n) ? ' · opens a dungeon' : ''}"
+        onpointerenter={() => preloadFloor(n)}
         onclick={() => act((s) => goToFloor(s, n))}
       >
         <span class="mark">
