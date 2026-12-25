@@ -1,4 +1,4 @@
-// The relics in pixels: a plain shape for each kind of jewellery, and what plays behind the rarer ones.
+// The relics in pixels: a shape in three shades for each kind of jewellery, and what plays behind the rarer ones.
 import { RARITIES } from '../../game/relics';
 import type { RelicKind } from '../../game/relicNames';
 import { mix, tone } from './heroArt';
@@ -12,27 +12,69 @@ const RAINBOW = ['#ff3b5c', '#ffb52e', '#fff15a', '#5fff7a', '#35c8ff', '#b56bff
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 type Points = [number, number][];
 
-// Plain shapes of sixteen pixels square: '#' is the relic, 'o' a light spot on its stone. The outline is added.
-const KINDS: Record<RelicKind, string[]> = {
-  ring: ['', '', '.....######.....', '....##oo####....', '....########....', '...####..####...', '...##......##...', '..##........##..', '..##........##..', '...##......##...', '...###....###...', '.....######.....'],
-  necklace: ['', '..#..........#..', '..#..........#..', '..#..........#..', '...#........#...', '....#......#....', '.....#....#.....', '......#..#......', '.......##.......', '......#oo#......', '.....##o###.....', '......####......', '.......##.......'],
-  bracelet: ['', '', '', '.....######.....', '...###....###...', '..##........##..', '..#..........#..', '..##........##..', '..####....####..', '...####oo####...', '.....##oo##.....', '.......##.......'],
-  earring: ['', '......####......', '.....##..##.....', '..........#.....', '.........##.....', '........##......', '.......##.......', '......####......', '.....#oo###.....', '....##o#####....', '....########....', '.....######.....', '......####......'],
-  brooch: ['', '.......##.......', '.......##.......', '...##..##..##...', '...###.##.###...', '....########....', '.....##oo##.....', '.#####oo######..', '.##############.', '.....######.....', '....########....', '...###.##.###...', '...##..##..##...', '.......##.......'],
-  belt: ['', '', '', '', '....########....', '....#......#....', '#####..oo..#####', '#####..##..#####', '#####..##..#####', '....#......#....', '....########....'],
-  circlet: ['', '', '', '.......##.......', '..#....##....#..', '..##..####..##..', '..###.####.###..', '..############..', '..#####oo#####..', '..############..', '', '..############..'],
-  talisman: ['', '......####......', '......#..#......', '......####......', '...##########...', '...##########...', '...####oo####...', '....###oo###....', '....########....', '.....######.....', '......####......', '.......##.......'],
+const ICON = 24;
+/** Is this pixel part of a shape? */
+type Shape = (x: number, y: number) => boolean;
+
+const oval = (cx: number, cy: number, rx: number, ry: number): Shape => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+/** An oval band `w` pixels wide. */
+const hoop = (cx: number, cy: number, rx: number, ry: number, w: number): Shape => {
+  const outer = oval(cx, cy, rx, ry), inner = oval(cx, cy, rx - w, ry - w);
+  return (x, y) => outer(x, y) && !inner(x, y);
+};
+const poly = (...points: Points): Shape => (x, y) => {
+  let inside = false;
+  points.forEach(([ax, ay], i) => {
+    const [bx, by] = points.at(i - 1)!;
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+  });
+  return inside;
+};
+const line = (ax: number, ay: number, bx: number, by: number, w: number): Shape => (x, y) => {
+  const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+  return Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y) <= w / 2;
+};
+const gem = (cx: number, cy: number, rx: number, ry = rx): Shape => (x, y) => Math.abs(x - cx) / rx + Math.abs(y - cy) / ry <= 1;
+
+/** Each kind: the metal it is made of, and the stones set into it. */
+const KINDS: Record<RelicKind, { metal: Shape[]; stones: Shape[] }> = {
+  ring: { metal: [hoop(11.5, 15, 8, 7.5, 3), poly([7, 8], [16, 8], [14, 11], [9, 11])], stones: [poly([8.5, 2], [14.5, 2], [17.5, 5], [11.5, 10.5], [5.5, 5])] },
+  necklace: { metal: [line(3, 2, 6, 9, 2), line(6, 9, 11.5, 13, 2), line(20, 2, 17, 9, 2), line(17, 9, 11.5, 13, 2), gem(11.5, 17.5, 6)], stones: [gem(11.5, 17.5, 3)] },
+  bracelet: { metal: [hoop(11.5, 12, 10.5, 8, 3.5)], stones: [gem(11.5, 18.5, 4), oval(4, 15.5, 1.6, 1.6), oval(19, 15.5, 1.6, 1.6)] },
+  earring: { metal: [(x, y) => hoop(12, 5.5, 4, 4, 1.8)(x, y) && !(x < 12 && y > 5), line(12, 9.5, 12, 12, 2), poly([11.5, 10], [18, 17], [15.5, 22], [7.5, 22], [5, 17])], stones: [gem(11.5, 17, 3.5)] },
+  brooch: { metal: [gem(11.5, 11.5, 3, 11.5), gem(11.5, 11.5, 11.5, 3), line(5, 5, 18, 18, 2.4), line(18, 5, 5, 18, 2.4), oval(11.5, 11.5, 6, 6)], stones: [oval(11.5, 11.5, 3.2, 3.2)] },
+  belt: { metal: [(x, y) => (x < 4 || x > 19) && y >= 9 && y <= 15, (x, y) => x >= 4 && x <= 19 && y >= 5 && y <= 19 && !(x >= 7 && x <= 16 && y >= 8 && y <= 16), (x, y) => x >= 7 && x <= 16 && (y === 11 || y === 12)], stones: [gem(11.5, 12, 3.5)] },
+  circlet: { metal: [poly([2, 19], [2, 6], [7, 12], [11.5, 3], [16, 12], [21, 6], [21, 19]), (x, y) => x >= 2 && x <= 21 && y >= 18 && y <= 21, oval(2.5, 5, 1.8, 1.8), oval(11.5, 3, 1.8, 1.8), oval(20.5, 5, 1.8, 1.8)], stones: [gem(11.5, 14.5, 3.2)] },
+  talisman: { metal: [hoop(11.5, 4, 3.5, 3.5, 1.8), poly([5, 7], [18, 7], [21, 10], [15.5, 20], [11.5, 23], [7.5, 20], [2, 10])], stones: [gem(11.5, 13.5, 4, 5)] },
 };
 
-/** A piece of jewellery, flat in the colour of its rarity with a dark outline. */
+/** A piece of jewellery: three shades, lit from the upper left, with a dark outline. */
 export function paintKind(kind: RelicKind, rarity: number): Canvas {
-  const c = new Canvas(16, 16);
-  // Paler than the glow behind it, so that it stands out.
-  const color = rarity === 5 ? '#ffffff' : mix(RARITIES[rarity]!.color, '#ffffff', 0.3);
-  const on = (x: number, y: number) => (KINDS[kind][y]?.[x] ?? '.') !== '.';
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    if (on(x, y)) c.set(x, y, rgb(KINDS[kind][y]![x] === 'o' ? (rarity === 5 ? '#ff4fa3' : '#ffffff') : color));
-    else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) c.set(x, y, rgb('#0a0612'));
+  const c = new Canvas(ICON, ICON);
+  const color = rarity === 5 ? '#ffe4f4' : RARITIES[rarity]!.color;
+  const stone = rarity === 5 ? '#ff4fa3' : mix(color, '#ffffff', 0.25);
+  const shades = (base: string) => [mix(base, '#140a2a', 0.42), base, mix(base, '#ffffff', 0.55)].map(rgb);
+  const metal = shades(color), jewel = shades(mix(stone, rarity === 5 ? '#ff4fa3' : '#2a1850', rarity === 5 ? 0 : 0.18));
+  const { metal: bands, stones } = KINDS[kind];
+  const inside = (shapes: Shape[], x: number, y: number) => x >= 0 && y >= 0 && x < ICON && y < ICON && shapes.some((s) => s(x, y));
+  const any = (x: number, y: number) => inside(bands, x, y) || inside(stones, x, y);
+  for (let y = 0; y < ICON; y++) for (let x = 0; x < ICON; x++) {
+    const layer = inside(stones, x, y) ? stones : inside(bands, x, y) ? bands : null;
+    if (!layer) {
+      if (any(x - 1, y) || any(x + 1, y) || any(x, y - 1) || any(x, y + 1)) c.set(x, y, rgb('#0a0612'));
+      continue;
+    }
+    // A rim towards the light is bright, one away from it dark; a stone also has a dark seam around it.
+    const lit = !inside(layer, x - 1, y) || !inside(layer, x, y - 1);
+    const shaded = !inside(layer, x + 1, y) || !inside(layer, x, y + 1) || !inside(layer, x + 1, y + 1);
+    const seam = layer === bands && (inside(stones, x - 1, y) || inside(stones, x + 1, y) || inside(stones, x, y - 1) || inside(stones, x, y + 1));
+    c.set(x, y, (layer === stones ? jewel : metal)[seam || (shaded && !lit) ? 0 : lit && !shaded ? 2 : 1]!);
+  }
+  // A glint on each stone.
+  for (const s of stones) {
+    search: for (let y = 0; y < ICON; y++) for (let x = 0; x < ICON; x++) {
+      if (s(x, y) && s(x + 1, y + 1) && s(x + 1, y + 2) && s(x, y + 1)) { c.set(x + 1, y + 1, [255, 255, 255]); break search; }
+    }
   }
   return c;
 }

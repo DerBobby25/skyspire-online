@@ -92,7 +92,7 @@
   }
   .filled:hover:not(:disabled) { border-color: var(--rarity); filter: brightness(1.35); }
   /* The relic itself sits a little high, to leave the bottom row to the icons. */
-  .slot > :global(img) { width: 62%; height: 62%; translate: 0 -6%; }
+  .slot > :global(img) { width: 66%; height: 66%; translate: 0 -6%; }
   .stats { --mark: 0.85rem; position: absolute; right: 2px; bottom: 2px; display: flex; gap: 1px; pointer-events: none; color: #e6ecff; filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 1px #000); }
   .rarity-5 .stats { --mark: 0.72rem; gap: 0; }
   .slot.rarity-5 { border-color: #fff; background: #1a1030; }
