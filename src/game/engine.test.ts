@@ -12,7 +12,7 @@ import { deserialize, serialize } from './save';
 import { playIdle } from './simulate';
 import { BOARD, KEYSTONE_COSTS, SKILLS, rankCost, spentOn } from './skills';
 import { newFight, newGame, type GameState } from './state';
-import { APP_VERSION, FRESH_SAVE_VERSION, isOutdated } from './version';
+import { APP_VERSION, INCOMPATIBLE_SAVES_UP_TO, OUTDATED_SAVES_UP_TO, isIncompatible, isOutdated } from './version';
 
 function play(s: GameState, seconds: number) {
   for (let i = 0; i < seconds * 10; i++) tick(s, 0.1);
@@ -516,14 +516,19 @@ describe('version', () => {
 
   it('keeps an old save marked as old until the player has decided', () => {
     const stored = (appVersion?: string) => JSON.stringify({ ...JSON.parse(serialize(newGame())), appVersion });
-    for (const old of [undefined, '0.1.0']) {
+    for (const old of [undefined, '0.0.9', OUTDATED_SAVES_UP_TO, INCOMPATIBLE_SAVES_UP_TO]) {
       const s = deserialize(stored(old));
       expect(isOutdated(s.appVersion)).toBe(true);
       expect(isOutdated(deserialize(serialize(s)).appVersion)).toBe(true);
     }
-    for (const recent of [FRESH_SAVE_VERSION, '0.2.0', '1.0.0']) expect(deserialize(stored(recent)).appVersion).toBe(APP_VERSION);
-    // A version above the running one would tell every new game to start over.
+    for (const recent of [APP_VERSION, '0.2.0', '1.0.0']) expect(deserialize(stored(recent)).appVersion).toBe(APP_VERSION);
+    // A limit that reaches the running version would tell every new game to start over.
     expect(isOutdated(APP_VERSION)).toBe(false);
+  });
+
+  it('tells saves that cannot be carried on from those that only should not', () => {
+    for (const old of ['', '0.1.1', INCOMPATIBLE_SAVES_UP_TO]) expect(isIncompatible(old)).toBe(true);
+    expect(isIncompatible(APP_VERSION)).toBe(false);
   });
 });
 

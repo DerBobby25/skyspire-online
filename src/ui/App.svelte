@@ -25,7 +25,7 @@
   import MonsterSprite from './MonsterSprite.svelte';
   import RelicDrop from './RelicDrop.svelte';
   import CurrencyPlate from './CurrencyPlate.svelte';
-  import { APP_VERSION, isOutdated } from '../game/version';
+  import { APP_VERSION, isIncompatible, isOutdated } from '../game/version';
   import UpdateNotice from './UpdateNotice.svelte';
   import StarSky from './StarSky.svelte';
   import SummitWaves from './SummitWaves.svelte';
@@ -53,6 +53,7 @@
 
   /** An old save waits for the player's decision before anything else is asked. */
   let outdated = $derived(isOutdated(view.appVersion));
+  let incompatible = $derived(isIncompatible(view.appVersion));
   let info = $derived(floorInfo(view.floor));
   let stats = $derived(computeStats(view));
   /** A hundredth floor, and whether the hero still stands before its closed gate. */
@@ -286,7 +287,10 @@
     const text = prompt('Paste your save:');
     if (!text) return;
     try {
-      replace(deserialize(atob(text.trim())));
+      const loaded = deserialize(atob(text.trim()));
+      // Refused before it replaces anything: the current progress stays.
+      if (isIncompatible(loaded.appVersion)) alert('That save is from an older version and is not compatible with this one.');
+      else replace(loaded);
     } catch {
       alert('That save could not be read.');
     }
@@ -334,6 +338,7 @@
 
 <UpdateNotice
   open={outdated}
+  {incompatible}
   onexport={exportSave}
   onreset={reset}
   onkeep={() =>
