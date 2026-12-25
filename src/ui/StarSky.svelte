@@ -48,17 +48,17 @@
     <ellipse cx="1220" cy="330" rx="420" ry="420" fill="url(#nebula-gold)" opacity="0.55" />
   </svg>
   <!-- Nothing inside these pictures moves: each is drawn once, then only turned and faded. -->
-  <svg class="field" viewBox="0 0 2000 2000" fill="none" stroke="#e4eaff" stroke-linecap="round">
+  <svg class="field" viewBox="0 0 2000 2000" fill="none" stroke="#e4eaff" stroke-linecap="square">
     {#each dust as layer}<path d={layer.d} stroke-width={layer.size} opacity={layer.opacity} />{/each}
   </svg>
   {#each twinkling as layer}
     <svg class="field twinkle" style:animation-delay="0s, {layer.late}s" viewBox="0 0 2000 2000">
       <g fill="#fff">
-        {#each layer.dots as s}<circle cx={s.x} cy={s.y} r={s.r} />{/each}
+        {#each layer.dots as s}<rect x={s.x - s.r} y={s.y - s.r} width={s.r * 2} height={s.r * 2} />{/each}
       </g>
       <g fill="#fff3c4">
         {#each layer.bright as s}
-          <path d="M{s.x} {s.y - 10}Q{s.x} {s.y} {s.x + 10} {s.y}Q{s.x} {s.y} {s.x} {s.y + 10}Q{s.x} {s.y} {s.x - 10} {s.y}Q{s.x} {s.y} {s.x} {s.y - 10}Z" />
+          <path d="M{s.x - 2} {s.y - 10}h4v8h8v4h-8v8h-4v-8h-8v-4h8Z" />
         {/each}
       </g>
     </svg>
