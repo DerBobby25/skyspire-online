@@ -1,10 +1,15 @@
 /** Short effects synthesized with Web Audio, so there are no audio files. */
 
 const KEY = 'skyspire-sound';
+const VOLUME_KEY = 'skyspire-volume';
 const VOLUME = 0.25;
 
 let context: AudioContext | undefined;
 let master: GainNode;
+/** One volume control for each channel, between its sounds and `master`. */
+let channels: Record<Channel, GainNode>;
+/** Where the sound being made goes: the control of its channel. */
+let output: GainNode;
 let noiseBuffer: AudioBuffer;
 export const CHANNELS = [
   { id: 'ui', name: 'Interface', text: 'Buying, selling, learning, level-ups' },
@@ -28,9 +33,30 @@ function load(): Record<Channel, boolean> {
 }
 
 const enabled = load();
+
+/** Per channel, from 0 to 1; 1 is as loud as the game gets. */
+function loadVolumes(): Record<Channel, number> {
+  const all = { ui: 1, combat: 1, loot: 1, death: 1 };
+  try {
+    return { ...all, ...JSON.parse(localStorage.getItem(VOLUME_KEY) ?? '{}') };
+  } catch {
+    return all;
+  }
+}
+
+const volumes = loadVolumes();
+/** Loudness is heard unevenly, so the middle of a slider should sound about half as loud. */
+const gainOf = (volume: number) => volume * volume;
 const lastPlayed: Partial<Record<Sound, number>> = {};
 
 export const soundSettings = () => ({ ...enabled });
+export const soundVolumes = () => ({ ...volumes });
+
+export function setVolume(channel: Channel, volume: number): void {
+  volumes[channel] = volume;
+  localStorage.setItem(VOLUME_KEY, JSON.stringify(volumes));
+  if (channels) channels[channel].gain.value = gainOf(volume);
+}
 
 export function setSoundOn(channel: Channel, on: boolean): void {
   enabled[channel] = on;
@@ -44,6 +70,13 @@ export function unlockSound(): void {
     master = context.createGain();
     master.gain.value = VOLUME;
     master.connect(context.destination);
+    channels = {} as typeof channels;
+    for (const { id } of CHANNELS) {
+      channels[id] = context.createGain();
+      channels[id].gain.value = gainOf(volumes[id]);
+      channels[id].connect(master);
+    }
+    output = channels.ui;
     noiseBuffer = context.createBuffer(1, context.sampleRate / 2, context.sampleRate);
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -57,7 +90,7 @@ function shape(source: AudioScheduledSourceNode, target: AudioNode, volume: numb
   const gain = context!.createGain();
   gain.gain.setValueAtTime(volume, start);
   gain.gain.exponentialRampToValueAtTime(0.001, start + length);
-  target.connect(gain).connect(master);
+  target.connect(gain).connect(output);
   source.start(start);
   source.stop(start + length);
 }
@@ -91,7 +124,7 @@ function shimmer(frequency: number, length: number, volume: number, delay = 0): 
   gain.gain.setValueAtTime(0.001, start);
   gain.gain.exponentialRampToValueAtTime(volume, start + length * 0.35);
   gain.gain.exponentialRampToValueAtTime(0.001, start + length);
-  gain.connect(master);
+  gain.connect(output);
   for (const detune of [-9, 9]) {
     const osc = context!.createOscillator();
     osc.type = 'sine';
@@ -193,7 +226,7 @@ function startDrone(): NonNullable<typeof drone> {
   const out = context!.createGain();
   out.gain.setValueAtTime(0.001, now);
   out.gain.exponentialRampToValueAtTime(1, now + 2);
-  out.connect(master);
+  out.connect(channels.combat);
   // The two upper saws are slightly apart, so the hum slowly beats.
   const filter = context!.createBiquadFilter();
   filter.type = 'lowpass';
@@ -250,10 +283,17 @@ const SOUNDS = {
     noise('bandpass', 1800, 0.07, 0.5);
     tone('triangle', 220, 90, 0.08, 0.35);
   },
+  // Heard over and over with fast attacks, so it is deep and round rather than sharp. A heavier blow than a plain
+  // hit with two soft bells after it, the second higher, tells the two apart and sounds pleased about it.
   crit: () => {
-    noise('highpass', 2500, 0.15, 0.6);
-    tone('square', 520, 110, 0.18, 0.3);
-    tone('sine', 1500, 1200, 0.2, 0.2);
+    // A little higher or lower each time, so that a run of them does not drone on one note.
+    const pitch = 0.94 + Math.random() * 0.12;
+    noise('bandpass', 750, 0.09, 0.45);
+    tone('triangle', 160 * pitch, 52, 0.16, 0.5);
+    // Up a major third, from C to E: the small step that sounds cheerful.
+    tone('sine', 523 * pitch, 523 * pitch, 0.1, 0.1, 0.015);
+    tone('sine', 659 * pitch, 659 * pitch, 0.2, 0.12, 0.07);
+    tone('sine', 1318 * pitch, 1318 * pitch, 0.12, 0.025, 0.07);
   },
   miss: () => noise('highpass', 5000, 0.12, 0.2),
   hurt: () => tone('sawtooth', 150, 60, 0.12, 0.25),
@@ -311,7 +351,7 @@ const SOUNDS = {
     const bus = context!.createDynamicsCompressor();
     bus.threshold.value = -16;
     bus.ratio.value = 8;
-    bus.connect(master);
+    bus.connect(output);
     // The ground wakes: a rumble and a drone on D that rubs against the note above it.
     roar(bus, 70, 240, 0, 4.2, 1.1, 2.5);
     dread(bus, 36.7, 0, 4.3, 0.5, 260, 1.6, 7);
@@ -353,11 +393,15 @@ export type Sound = keyof typeof SOUNDS;
 const channelOf = (sound: Sound): Channel =>
   sound.startsWith('relic') ? 'loot' : sound === 'death' ? 'death' : sound === 'buy' || sound === 'sell' || sound === 'learn' || sound === 'level' ? 'ui' : 'combat';
 
+/** The least milliseconds between two of the same sound, where the usual 60 are too few. */
+const APART: Partial<Record<Sound, number>> = { crit: 140 };
+
 export function play(sound: Sound): void {
   if (!enabled[channelOf(sound)] || document.hidden || context?.state !== 'running') return;
   // Several events in the same instant would only add up to a loud click.
   const now = performance.now();
-  if (now - (lastPlayed[sound] ?? -1000) < 60) return;
+  if (now - (lastPlayed[sound] ?? -1000) < (APART[sound] ?? 60)) return;
   lastPlayed[sound] = now;
+  output = channels[channelOf(sound)];
   SOUNDS[sound]();
 }

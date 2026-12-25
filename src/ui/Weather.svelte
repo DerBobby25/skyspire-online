@@ -37,7 +37,7 @@
       class={kind.name}
       style:left="{noise(i, 2) * 100}%"
       style:top="{noise(i, 3) * 100}%"
-      style:--size="{0.5 + noise(i, 4)}"
+      style:--size="{Math.round((0.5 + noise(i, 4)) * 2) / 2}"
       style:animation-duration="{seconds}s"
       style:animation-delay="{-seconds * noise(i, 5)}s"
     ></span>
@@ -46,7 +46,7 @@
 
 <style>
   .weather { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
-  span { position: absolute; width: calc(var(--size) * 6px); height: calc(var(--size) * 6px); border-radius: 50%; animation: linear infinite; }
+  span { position: absolute; width: calc(var(--size) * 6px); height: calc(var(--size) * 6px); animation: linear infinite; }
   .firefly { background: #e6ff8a; box-shadow: 0 0 10px 3px #b8f04a99; animation-name: wander; animation-timing-function: ease-in-out; }
   .dust { background: #c9ab8a; opacity: 0.35; animation-name: fall; }
   .snow { background: #eaf8ff; opacity: 0.75; animation-name: fall; }
@@ -54,7 +54,7 @@
   .bubble { width: calc(var(--size) * 11px); height: calc(var(--size) * 11px); border: 1px solid #a8f0e4; opacity: 0.45; animation-name: rise; }
   .rain { width: 1.5px; height: calc(var(--size) * 34px); border-radius: 0; background: linear-gradient(#0000, #cfc4ff99); animation-name: pour; }
   .sand { width: calc(var(--size) * 14px); height: 1.5px; border-radius: 0; background: linear-gradient(90deg, #0000, #ffdc9a); opacity: 0.6; animation-name: blow; }
-  .petal { width: calc(var(--size) * 9px); height: calc(var(--size) * 6px); border-radius: 80% 0 80% 0; background: #c92a4a; opacity: 0.8; animation-name: fall; }
+  .petal { width: calc(var(--size) * 9px); height: calc(var(--size) * 6px); clip-path: polygon(0 0, 66% 0, 66% 34%, 100% 34%, 100% 100%, 34% 100%, 34% 66%, 0 66%); background: #c92a4a; opacity: 0.8; animation-name: fall; }
   .steam { width: calc(var(--size) * 60px); height: calc(var(--size) * 60px); background: radial-gradient(closest-side, #cfd8e630, #0000); animation-name: rise; }
   .stardust { background: #fff3c4; box-shadow: 0 0 9px 2px #c9a6ff; animation-name: rise; }
   .meteor { position: absolute; top: -5%; left: 70%; width: 2px; height: 140px; background: linear-gradient(#0000, #fff6d8); transform: rotate(45deg); opacity: 0; animation: meteor 7s linear infinite; }

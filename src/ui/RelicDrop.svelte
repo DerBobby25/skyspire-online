@@ -1,6 +1,8 @@
 <!-- What happens when a relic drops: the rarer it is, the bigger the moment. -->
 <script lang="ts">
   import { RARITIES } from '../game/relics';
+  import { paintGem, paintRing } from './pixel/relicArt';
+  import { toUrl } from './pixel/url';
 
   let { rarity, shift = 0, done }: { rarity: number; shift?: number; done: () => void } = $props();
 
@@ -14,6 +16,9 @@
     { time: 4.5, rings: 4, sparks: 44 },
   ];
   let show = $derived(SHOWS[rarity]!);
+  // Painted in one colour; for a mythic drop a filter turns these two through the rainbow.
+  let gem = $derived(toUrl([paintGem(RARITIES[rarity]!.color)]));
+  let ring = $derived(toUrl([paintRing(RARITIES[rarity]!.color)]));
 </script>
 
 <div
@@ -29,47 +34,49 @@
     <i class="rays"></i>
     <i class="beam"></i>
   {/if}
-  {#each Array(show.rings) as _, i}<i class="ring" style:animation-delay="{0.15 + i * 0.25}s"></i>{/each}
+  {#each Array(show.rings) as _, i}<img class="ring" src={ring} alt="" style:animation-delay="{0.15 + i * 0.25}s" />{/each}
   {#each Array(show.sparks) as _, i}
     <i class="spark" style:--angle="{(360 / show.sparks) * i}deg" style:--far="{70 + ((i * 37) % 60) + rarity * 14}px" style:animation-delay="{0.15 + (i % 3) * 0.12}s"></i>
   {/each}
-  <svg class="gem" viewBox="0 0 40 48">
-    <path d="M20 2L36 16L20 46L4 16Z" />
-    <path class="facet" d="M4 16H36 M20 2L13 16L20 46L27 16Z" />
-  </svg>
+  <img class="gem" src={gem} alt="" />
   <b class="label">{RARITIES[rarity]!.name} relic!</b>
 </div>
 
 <style>
   /* A point in the middle of the arena; everything is placed around it. */
   .drop { position: absolute; left: calc(50% + var(--shift)); top: 42%; width: 0; height: 0; z-index: 4; pointer-events: none; animation: life var(--time) linear forwards; }
-  i, .gem, .label { position: absolute; display: block; }
+  i, img, .label { position: absolute; display: block; }
+  img { image-rendering: pixelated; max-width: none; }
 
-  .gem { width: 44px; height: 53px; left: -22px; top: -26px; fill: var(--c); stroke: #0a0612; stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 0 8px var(--c)); animation: pop var(--time) ease-out forwards; }
-  .facet { fill: #fff5; stroke-width: 1.2; }
+  .gem { width: 48px; height: 56px; left: -24px; top: -28px; animation: pop var(--time) ease-out forwards; }
   .label {
-    left: 0; top: 40px; translate: -50% 0; white-space: nowrap; font-size: 1.4rem; font-weight: 900; color: var(--c);
-    -webkit-text-stroke: 0.2em #0a0612; paint-order: stroke fill; text-shadow: 0 3px 6px #000c; animation: name var(--time) ease-out forwards;
+    left: 0; top: 40px; translate: -50% 0; white-space: nowrap; font-size: 1.6rem; color: var(--c);
+    text-shadow: -2px 0 0 #0a0612, 2px 0 0 #0a0612, 0 -2px 0 #0a0612, 0 2px 0 #0a0612, 2px 2px 0 #0a0612, -2px -2px 0 #0a0612, 2px -2px 0 #0a0612, -2px 2px 0 #0a0612; animation: name var(--time) ease-out forwards;
   }
-  .ring { width: 180px; height: 44px; left: -90px; top: 8px; border: 3px solid var(--c); border-radius: 50%; box-shadow: 0 0 14px var(--c); opacity: 0; animation: ring 0.9s ease-out forwards; }
-  .spark { width: 7px; height: 7px; left: -3px; top: -3px; background: var(--c); border: 1px solid #fff; rotate: 45deg; box-shadow: 0 0 8px var(--c); opacity: 0; animation: spark 0.9s ease-out forwards; }
-  .beam { width: 70px; height: 700px; left: -35px; bottom: -30px; background: linear-gradient(90deg, transparent, var(--c), #fff, var(--c), transparent); mask-image: linear-gradient(transparent, #000 60%, #000 92%, transparent); transform-origin: center; animation: beam var(--time) ease-out forwards; }
-  .rays { width: 340px; height: 340px; left: -170px; top: -170px; border-radius: 50%; background: repeating-conic-gradient(var(--c) 0 9deg, transparent 9deg 30deg); mask-image: radial-gradient(closest-side, #000 20%, transparent); animation: rays var(--time) linear forwards; }
+  .ring { width: 180px; height: 48px; left: -90px; top: 6px; opacity: 0; animation: ring 0.9s steps(9) forwards; }
+  .spark { width: 8px; height: 8px; left: -4px; top: -4px; background: var(--c); box-shadow: inset 0 0 0 2px #fff9; opacity: 0; animation: spark 0.9s steps(9) forwards; }
+  /* A column of hard-edged bands. */
+  .beam { width: 70px; height: 700px; left: -35px; bottom: -30px; background: linear-gradient(90deg, #0000 0 10%, color-mix(in srgb, var(--c) 45%, #0000) 10% 25%, var(--c) 25% 40%, #fff 40% 60%, var(--c) 60% 75%, color-mix(in srgb, var(--c) 45%, #0000) 75% 90%, #0000 90%); mask-image: linear-gradient(transparent 0 15%, #0005 15% 30%, #000a 30% 45%, #000 45% 90%, #000a 90% 95%, #0000 95%); transform-origin: center; animation: beam var(--time) steps(8) forwards; }
+  .rays { width: 340px; height: 340px; left: -170px; top: -170px; border-radius: 50%; background: repeating-conic-gradient(var(--c) 0 9deg, transparent 9deg 30deg); mask-image: radial-gradient(closest-side, #000 0 35%, #000a 35% 55%, #0006 55% 75%, #0003 75% 92%, #0000 92%); animation: rays var(--time) steps(24) forwards; }
 
-  /* Epic and up: the gem turns as it arrives. */
+  /* Epic and up: the gem leaps higher as it arrives. It does not turn, which would thin its pixels to a flickering line. */
   .r3 .gem, .r4 .gem, .r5 .gem { animation-name: spin-in; }
-  .r4 .gem, .r5 .gem { width: 76px; height: 91px; left: -38px; top: -46px; }
+  .r4 .gem, .r5 .gem { width: 96px; height: 112px; left: -48px; top: -56px; }
   .r4 .label, .r5 .label { top: 60px; font-size: 2.6rem; letter-spacing: 0.08em; text-transform: uppercase; }
   .r4 .beam, .r5 .beam { width: 150px; left: -75px; }
   .r4 .rays, .r5 .rays { width: 620px; height: 620px; left: -310px; top: -310px; }
-  .r4 .ring, .r5 .ring { width: 340px; height: 80px; left: -170px; top: -4px; }
-  .flash { position: fixed; inset: -100vmax; background: radial-gradient(circle, #fff6d0 0, var(--c) 12%, transparent 40%); opacity: 0; animation: flash 0.7s ease-out forwards; }
+  .r4 .ring, .r5 .ring { width: 360px; height: 96px; left: -180px; top: -12px; }
+  /* The whole screen lights up for a moment, evenly: a shape would show its edges and where its middle is. */
+  .flash { position: fixed; inset: 0; background: color-mix(in srgb, var(--c) 65%, #fff); opacity: 0; animation: flash 0.6s steps(3) forwards; }
 
   /* Mythic: the whole show keeps turning through the rainbow. */
   /* The colour itself runs, not a filter on the whole drop: that would pin the page-wide flash inside the page and make it scroll. */
   .drop.r5 { animation: life var(--time) linear forwards, hues 1.2s linear infinite; }
-  .r5 .label { -webkit-text-stroke: 0; color: transparent; text-shadow: none; filter: drop-shadow(0 0 6px #000) drop-shadow(0 2px 2px #000); background: linear-gradient(90deg, #ff3b5c, #ffb52e, #fff15a, #5fff7a, #35c8ff, #b56bff); background-clip: text; }
+  .r5 .label { color: transparent; text-shadow: none; filter: drop-shadow(0 0 6px #000) drop-shadow(0 2px 2px #000); background: linear-gradient(90deg, #ff3b5c, #ffb52e, #fff15a, #5fff7a, #35c8ff, #b56bff); background-clip: text; }
   @keyframes hues { 0%, 100% { --c: #ff3b5c; } 17% { --c: #ffb52e; } 34% { --c: #fff15a; } 50% { --c: #5fff7a; } 67% { --c: #35c8ff; } 84% { --c: #b56bff; } }
+  .r5 .gem { animation: spin-in var(--time) ease-out forwards, turn-hue 1.2s linear infinite; }
+  .r5 .ring { animation: ring 0.9s steps(9) forwards, turn-hue 1.2s linear infinite; }
+  @keyframes turn-hue { to { filter: hue-rotate(360deg); } }
 
   @keyframes life { to { opacity: 1; } }
   @keyframes pop {
@@ -81,10 +88,12 @@
     100% { transform: translateY(-40px) scale(0.6); opacity: 0; }
   }
   @keyframes spin-in {
-    0% { transform: translateY(60px) scale(0) rotateY(0); }
-    30% { transform: translateY(-20px) scale(1.5) rotateY(720deg); }
-    45%, 82% { transform: translateY(0) scale(1) rotateY(1080deg); opacity: 1; }
-    100% { transform: translateY(-50px) scale(0.6) rotateY(1080deg); opacity: 0; }
+    0% { transform: translateY(60px) scale(0); }
+    16% { transform: translateY(-24px) scale(1.35); }
+    26% { transform: translateY(4px) scale(0.9); }
+    36% { transform: translateY(-10px) scale(1.08); }
+    45%, 82% { transform: translateY(0) scale(1); opacity: 1; }
+    100% { transform: translateY(-50px) scale(0.6); opacity: 0; }
   }
   @keyframes name {
     0%, 12% { transform: scale(0); opacity: 0; }
@@ -99,12 +108,12 @@
   }
   @keyframes beam { 0% { transform: scaleX(0); opacity: 0; } 15% { transform: scaleX(1.5); opacity: 0.9; } 30%, 70% { transform: scaleX(1); opacity: 0.6; } 100% { transform: scaleX(0); opacity: 0; } }
   @keyframes rays { 0% { transform: rotate(0) scale(0.3); opacity: 0; } 20% { opacity: 0.55; } 75% { opacity: 0.45; } 100% { transform: rotate(120deg) scale(1.1); opacity: 0; } }
-  @keyframes flash { 0% { opacity: 0; } 15% { opacity: 0.85; } 100% { opacity: 0; } }
+  @keyframes flash { 0% { opacity: 0; } 20% { opacity: 0.4; } 100% { opacity: 0; } }
 
   /* Without animations: the gem and its name, standing still until it goes. */
   @media (prefers-reduced-motion: reduce) {
     .flash, .rays, .beam, .ring, .spark { display: none; }
     .drop.r5 { animation: life var(--time) linear forwards; }
-    .gem, .label, .r3 .gem, .r4 .gem { animation: none; }
+    .gem, .label, .r3 .gem, .r4 .gem, .r5 .gem { animation: none; }
   }
 </style>

@@ -1,3 +1,5 @@
+@import '@fontsource/jersey-10/latin-400.css';
+
 :root {
   --bg: #0b1020;
   --panel: #141c33;
@@ -7,7 +9,11 @@
   --accent: #5ad1ff;
   --gold: #ffd166;
   color-scheme: dark;
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  /* On trial: a pixel font everywhere. It is small for its size, so it is scaled to letters as tall as before, and it
+     has no bold of its own; a made-up one would smear the pixels. */
+  font-family: 'Jersey 10', 'Segoe UI', system-ui, sans-serif;
+  font-size-adjust: ex-height 0.5;
+  font-synthesis: none;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: radial-gradient(circle at 50% 0, #1b2850, var(--bg) 60%) fixed; color: var(--text); }
@@ -31,6 +37,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   --stage: clamp(34rem, calc(100vh - 8.6rem), 52rem);
   --ground: calc(var(--stage) * 0.68);
 }
+/* Tall screens have room to spare below the panels: the hero and what stands beside it grow into it. */
+:root { --grow: clamp(0rem, calc(100vh - 62rem), 9rem); }
 .groundline { position: absolute; top: var(--ground); left: 0; height: 0; }
 @media (max-width: 1150px) {
   :root { --stage: 34rem; }
