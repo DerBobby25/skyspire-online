@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { motion } from './motion.svelte';
 
   /**
    * `trail` is for health: a hit blinks white and jolts the bar, and what it took stays in this colour
@@ -56,7 +57,7 @@
     if (!trail) return;
     untrack(() => {
       // Once the bar is back up to the trail (healing, the next enemy) there is nothing left to drain.
-      if (next >= behind || still.matches) {
+      if (next >= behind || still.matches || motion.level === 'minimal') {
         cancelAnimationFrame(frame);
         frame = 0;
         behind = next;
@@ -64,7 +65,7 @@
       } else if (next < target) {
         lost = { from: next, size: target - next };
         blink(lost);
-        bar.animate(
+        if (motion.level === 'full') bar.animate(
           [{ translate: '0 0' }, { translate: '-6px 2px' }, { translate: '5px -2px' }, { translate: '-3px 1px' }, { translate: '0 0' }],
           { duration: (IMPACT_FRAMES * 1000) / 60 },
         );

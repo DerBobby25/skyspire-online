@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { noise } from './biomes';
+  import { motion } from './motion.svelte';
 
   let { theme }: { theme: number } = $props();
 
@@ -20,8 +21,10 @@
     { name: 'stardust', count: 60, seconds: 16 },
   ];
   let kind = $derived(KINDS[theme]!);
+  let count = $derived(motion.level === 'full' ? kind.count : Math.ceil(kind.count / 2));
 </script>
 
+{#if motion.level !== 'minimal'}
 <div class="weather" aria-hidden="true">
   {#if theme === 5}
     <div class="flash"></div>
@@ -31,7 +34,7 @@
     <i class="meteor"></i>
     <i class="meteor late"></i>
   {/if}
-  {#each { length: kind.count }, i}
+  {#each { length: count }, i}
     {const seconds = $derived(kind.seconds * (0.7 + noise(i, 1) * 0.6))}
     <span
       class={kind.name}
@@ -43,6 +46,7 @@
     ></span>
   {/each}
 </div>
+{/if}
 
 <style>
   .weather { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }

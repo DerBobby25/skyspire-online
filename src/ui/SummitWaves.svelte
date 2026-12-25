@@ -1,5 +1,6 @@
 <!-- The shockwaves a summit boss sends over the whole page with every attack, behind all of the interface. -->
 <script lang="ts">
+  import { motion } from './motion.svelte';
   let { waves, done }: { waves: { key: number; x: number; y: number }[]; done: (key: number) => void } = $props();
 
   /** Far enough to roll past the corner of the screen furthest from where the wave starts. */
@@ -7,7 +8,8 @@
 </script>
 
 <div class="waves" aria-hidden="true">
-  {#each waves as wave (wave.key)}
+  <!-- Each covers the whole page, so only the full setting draws them. -->
+  {#each motion.level === 'full' ? waves : [] as wave (wave.key)}
     {const size = $derived(2 * reach(wave.x, wave.y))}
     <span style:left="{wave.x - size / 2}px" style:top="{wave.y - size / 2}px" style:width="{size}px" style:height="{size}px" onanimationend={() => done(wave.key)}></span>
   {/each}

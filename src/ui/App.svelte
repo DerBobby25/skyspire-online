@@ -4,6 +4,7 @@
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, setDrone, unlockSound } from './sound';
   import Settings from './Settings.svelte';
+  import { motion } from './motion.svelte';
   import Intro from './Intro.svelte';
   import Tour from './Tour.svelte';
   import HeroDialog from './HeroDialog.svelte';
@@ -121,9 +122,13 @@
     toured = true;
   }
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** Whether nothing is to be thrown about, by the system's wish or the game's setting. */
+  const stillness = () => reducedMotion.matches || motion.level === 'minimal';
+  /** Filters are redrawn on every frame, so only the full setting flashes with them. */
+  const tint = (filter: string) => (motion.level === 'full' ? filter : 'none');
 
   function shakeEnemy(crit: boolean) {
-    if (reducedMotion.matches) return;
+    if (stillness()) return;
     // A summit boss is far too mighty to be thrown about: it barely flinches.
     const heavy = !inDungeon(game) && game.fight.isBoss && isSummit(game.floor);
     // Only ever from side to side: tipping or swelling would smear the pixels.
@@ -131,7 +136,7 @@
     (inDungeon(game) ? dungeonSprite : sprite)?.animate(
       [
         { transform: 'none' },
-        { transform: `translateX(${-x}px)`, filter: crit ? `brightness(${heavy ? 1.35 : 2})` : `brightness(${heavy ? 1.1 : 1.3})` },
+        { transform: `translateX(${-x}px)`, filter: tint(crit ? `brightness(${heavy ? 1.35 : 2})` : `brightness(${heavy ? 1.1 : 1.3})`) },
         { transform: `translateX(${x}px)` },
         { transform: `translateX(${-x / 2}px)` },
         { transform: `translateX(${x / 3}px)` },
@@ -143,11 +148,11 @@
 
   /** A hit on the hero: a short jolt with a red flash. */
   function shakeHero() {
-    if (reducedMotion.matches) return;
+    if (stillness()) return;
     (inDungeon(game) ? dungeonFigure : figure)?.animate(
       [
         { transform: 'none' },
-        { transform: 'translateX(-7px) rotate(-4deg)', filter: 'brightness(1.4) sepia(1) hue-rotate(-50deg) saturate(4)' },
+        { transform: 'translateX(-7px) rotate(-4deg)', filter: tint('brightness(1.4) sepia(1) hue-rotate(-50deg) saturate(4)') },
         { transform: 'translateX(6px) rotate(3deg)' },
         { transform: 'translateX(-3px)' },
         { transform: 'none' },
@@ -162,7 +167,7 @@
   function watchSpawn() {
     if (monster(game) === lastMonster) return;
     lastMonster = monster(game);
-    sprite?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-in' });
+    if (!stillness()) sprite?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-in' });
   }
 
   let editingHero = $state(false);
@@ -255,7 +260,7 @@
       fanfareEnds = performance.now() + FANFARE;
       arrival += 1;
       attacks = 0;
-      if (!reducedMotion.matches) {
+      if (!stillness()) {
         sprite?.animate(
           [{ opacity: 0, transform: 'scale(0.2)', filter: 'brightness(8)' }, { opacity: 0, transform: 'scale(0.2)', offset: 0.35 }, { opacity: 1, transform: 'scale(1.15)', filter: 'brightness(3)', offset: 0.8 }, { transform: 'none' }],
           { duration: 2000, easing: 'ease-out' },

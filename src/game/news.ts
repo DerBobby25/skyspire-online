@@ -36,6 +36,10 @@ export const RELEASES: Release[] = [
         ],
       },
       {
+        heading: 'Performance',
+        items: ['A new setting for animations, full, reduced or minimal, helps slower computers.'],
+      },
+      {
         heading: 'Also',
         items: [
           'A walkthrough lights up each part of the page. The ? button brings it back.',

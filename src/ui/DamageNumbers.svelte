@@ -12,7 +12,7 @@
 
 <div class="layer" aria-hidden="true">
   {#each floats as f (f.key)}
-    <span class={[f.target, f.kind, { crit: f.crit }]} style:left="{f.x}%" onanimationend={(e) => e.target === e.currentTarget && done(f.key)}>
+    <span data-timer class={[f.target, f.kind, { crit: f.crit }]} style:left="{f.x}%" onanimationend={(e) => e.target === e.currentTarget && done(f.key)}>
       {#if f.kind === 'miss'}MISS{:else if f.kind === 'overkill'}OVERKILL ×{f.amount.toNumber()}{:else}{f.kind === 'heal' ? '+' : f.target === 'hero' ? '−' : ''}{formatRate(f.amount)}{/if}
     </span>
   {/each}
@@ -61,4 +61,8 @@
     100% { transform: translateY(-58px); opacity: 0; }
   }
   @media (prefers-reduced-motion: reduce) { span.damage { animation-name: rise; } }
+  :global(:root[data-motion='reduced']) span.damage { animation-name: rise; animation-timing-function: ease-out; }
+  /* Minimal: the number stands where it is for a moment and goes. */
+  :global(:root[data-motion='minimal']) span { animation: hold 0.7s linear forwards; }
+  @keyframes hold { from, to { transform: none; } }
 </style>
