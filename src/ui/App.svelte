@@ -11,8 +11,7 @@
   import { BALANCE, bossTimeLimit, xpToNext } from '../game/balance';
   import {
     ARTS, artReady, bossUnlocked, canChallengeBoss, challengeBoss,
-    goToFloor, hasArt, tick, useArt,
-  } from '../game/engine';
+    goToFloor, hasArt, tick, useArt, skillPoints } from '../game/engine';
   import { currentRoom, dungeonTick, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
   import Dungeon from './Dungeon.svelte';
   import { floorInfo, isSummit } from '../game/floors';
@@ -71,14 +70,16 @@
   let dungeonFigure = $state<HTMLDivElement>();
   let dungeonSprite = $state<SVGSVGElement>();
   // A run in progress is where the player left off.
-  let tab = $state<'tower' | 'dungeon'>(inDungeon(game) ? 'dungeon' : 'tower');
+  let tab = $state<'tower' | 'dungeon' | 'skills'>(inDungeon(game) ? 'dungeon' : 'tower');
   // The gate turns menacing while a boss is being fought.
   let bossFight = $derived(
-    tab === 'tower' ? view.fight.isBoss : view.dungeon.run?.phase === 'fight' && currentRoom(view.dungeon.run)?.kind === 'boss',
+    tab === 'tower'
+      ? view.fight.isBoss
+      : tab === 'dungeon' && view.dungeon.run?.phase === 'fight' && currentRoom(view.dungeon.run)?.kind === 'boss',
   );
   // Behind the dungeon tab: the landscape of the run, or of the newest dungeon.
   let scenery = $derived(
-    tab === 'tower' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
+    tab !== 'dungeon' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
   );
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -360,7 +361,7 @@
   {/key}
 {/if}
 
-<main style:--theme={info.color} class={{ away: tab === 'dungeon' }}>
+<main style:--theme={info.color} class={{ away: tab !== 'tower' }}>
   <header>
     <h1>
       <!-- A banner hanging from the top left corner of the page: flat under the title, then slanting up. -->
@@ -374,6 +375,10 @@
     <nav>
       <button class={{ on: tab === 'tower' }} aria-pressed={tab === 'tower'} onclick={() => (tab = 'tower')}><Icon name="tower" /> Tower</button>
       <button class={{ on: tab === 'dungeon' }} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
+      <button class={{ on: tab === 'skills' }} aria-pressed={tab === 'skills'} onclick={() => (tab = 'skills')}>
+        <Icon name="hero" /> Skills
+        {#if skillPoints(view) > 0}<span class="badge" title="Free skill points">{format(skillPoints(view))}</span>{/if}
+      </button>
     </nav>
     <div class="tools">
       <CurrencyPlate kind="coins" amount={format(view.coins)} />
@@ -398,8 +403,14 @@
     </div>
   </header>
 
+  {#if tab === 'skills'}
+    <section class="page skills">
+      <SkillTree {view} {act} />
+    </section>
+  {/if}
+
   {#if tab === 'dungeon'}
-    <section class="dungeon">
+    <section class="page">
       <Dungeon {view} {act} floats={inDungeon(view) ? floats : []} done={removeFloat} bind:sprite={dungeonSprite} bind:figure={dungeonFigure} />
     </section>
   {/if}
@@ -446,7 +457,7 @@
           </div>
         </div>
       {:else}
-        <small>Learn sword arts in the skill tree.</small>
+        <small>Learn sword arts in the Skills tab.</small>
       {/each}
     </div>
     {#if artIds.some((id) => hasArt(view, id))}
@@ -528,10 +539,6 @@
     <TowerRail {view} {act} />
   </aside>
 
-  <section class="panel side">
-    <SkillTree {view} {act} />
-  </section>
-
   <section class="panel gear">
     <Equipment {view} {act} />
   </section>
@@ -554,7 +561,7 @@
 
 
 <style>
-  main { max-width: 2560px; margin: 0 auto; padding: 1rem 1rem 0.25rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
+  main { max-width: 2560px; margin: 0 auto; padding: 1rem 1rem 0.25rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(21rem, 27rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
   /* Equal side columns keep the tabs in the middle, however wide the title and the tools are. */
   header { grid-column: 1 / -1; margin-bottom: 0.6rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; }
   header > h1 { justify-self: start; }
@@ -574,10 +581,12 @@
   .on { border-color: var(--accent); }
   nav { display: flex; gap: 0.3rem; }
   nav .on { background: var(--accent); color: var(--bg); font-weight: 600; }
-  .dungeon { grid-column: 1 / -1; }
+  .page { grid-column: 1 / -1; }
+  .skills { display: flex; flex-direction: column; gap: 0.6rem; }
+  .badge { display: inline-block; min-width: 1.3rem; margin-left: 0.2rem; padding: 0 0.3rem; border-radius: 0.7rem; background: var(--gold); color: #1a1200; font-size: 0.75rem; font-weight: 800; }
   .paused { color: var(--gold); }
   /* The tower stays in the page, only hidden, so its parts keep their state. */
-  main.away > :not(header, .dungeon) { display: none; }
+  main.away > :not(header, .page) { display: none; }
   /* No empty rows below the dungeon: their gaps would make the page scroll. */
   main.away { grid-template-rows: auto auto; }
   .panel { background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
@@ -608,8 +617,8 @@
   .edit { margin-left: auto; padding: 0 0.45rem; font-size: 0.9rem; line-height: 1.5; }
   h2.who { display: flex; align-items: center; gap: 0.35rem; }
   .gear { grid-column: 1; grid-row: 3; align-self: stretch; }
-  .side { grid-column: 2; grid-row: 2 / span 2; }
-  .relics { grid-column: 1 / 3; grid-row: 4; }
+  /* As tall as the panels beside it: it takes its rows' height and scrolls within. */
+  .relics { grid-column: 2; grid-row: 2 / span 2; align-self: stretch; contain: size; overflow: auto; }
   /* The log slides over the right edge, so opening it moves nothing. */
   .log { position: fixed; z-index: 25; top: 4.5rem; right: 1rem; bottom: 1rem; width: 20rem; background: var(--panel); box-shadow: 0 10px 40px #000a; }
   /* Fixed, so three sword arts never resize the row. */
@@ -617,11 +626,11 @@
   .monster { flex: 1; min-height: 0; }
   /* No box: the enemy stands right in the scenery, and stays in view while the menus scroll. */
   .arena {
-    grid-column: 3; grid-row: 2 / span 3; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center;
+    grid-column: 3; grid-row: 2 / span 2; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center;
   }
   /* The enemy and the floors beside it share one height and stay in view while the menus scroll. */
   .arena, .rail { align-self: start; position: sticky; top: 0.5rem; height: var(--stage); }
-  .rail { grid-column: 4; grid-row: 2 / span 3; padding: 0.5rem 0.4rem; gap: 0.3rem; }
+  .rail { grid-column: 4; grid-row: 2 / span 2; padding: 0.5rem 0.4rem; gap: 0.3rem; }
   .arena > :global(*) { width: min(100%, 34rem); }
   /* A header of fixed height and a monster box that ends just below the floor line. */
   .arena > .row:first-of-type { height: 4rem; flex-shrink: 0; }
@@ -646,9 +655,6 @@
   svg:not(.boss) { filter: drop-shadow(0 8px 12px #0008); }
   svg.boss { filter: drop-shadow(0 0 12px var(--theme)); }
   svg.dead { opacity: 0.15; }
-  /* Exactly as tall as both rows beside it: its own content never stretches them, it scrolls. */
-  .side { align-self: stretch; contain: size; overflow: auto; }
-  .side > :global(*) { flex-shrink: 0; }
   /* Same tiles as in the skill tree. */
   .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: 17rem; flex-shrink: 0; }
   .portrait-box, .jolt { position: relative; height: 17rem; }
@@ -674,13 +680,8 @@
   ul { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex: 1; min-height: 0; overflow: auto; }
   li { padding: 0.15rem 0; }
   li:first-child { color: var(--text); }
-  /* Wide screens: the relics get a column of their own, so nothing needs scrolling. */
   @media (min-width: 1700px) {
-    main { grid-template-columns: minmax(18rem, 21rem) minmax(20rem, 25rem) minmax(21rem, 27rem) minmax(24rem, 1fr) 6rem; }
-    /* As tall as the panels beside it: like the skill tree, it takes its rows' height. */
-    .relics { grid-column: 3; grid-row: 2 / span 2; align-self: stretch; contain: size; overflow: auto; }
-    .arena { grid-column: 4; grid-row: 2 / span 2; }
-    .rail { grid-column: 5; grid-row: 2 / span 2; }
+    main { grid-template-columns: minmax(18rem, 21rem) minmax(23rem, 28rem) minmax(24rem, 1fr) 6rem; }
   }
   /* Too narrow for side by side: the enemy goes on top. */
   @media (max-width: 1150px) {
@@ -688,9 +689,8 @@
     .arena { grid-column: 1 / 3; grid-row: 2; position: relative; top: 0; }
     .rail { grid-column: 3; grid-row: 2; position: static; }
     .profile { grid-row: 3; }
-    .side { grid-row: 3 / span 2; }
     .gear { grid-row: 4; }
-    .relics { grid-column: 1 / -1; grid-row: 5; }
+    .relics { grid-column: 2 / -1; grid-row: 3 / span 2; contain: none; }
   }
   .arena svg.boss { overflow: visible; }
   /* The summit boss gets all the room there is; before it is called, only the gate shows. */

@@ -46,7 +46,9 @@
 
       <h3>Skills and builds</h3>
       <ul>
-        <li>Every level-up gives a skill point for the Blade, Guard or Fortune tree. Shift-click learns 10 ranks. Stronger skills need points in their tree first.</li>
+        <li>Every level-up gives a skill point. Spend them in the <b>Skills</b> tab: the tree has a Blade, a Guard and a Fortune branch, and each forks into two paths.</li>
+        <li>A skill opens once the one before it has enough ranks. Shift-click learns 10 ranks. Bridges join neighbouring branches.</li>
+        <li><b>Keystones</b> at the end of a path change how you fight, each with a drawback. Every further keystone costs more.</li>
         <li><b>Build 1, 2 and 3</b> each have their own allocation of all your points. The selected one is active. Switching and resetting are free.</li>
       </ul>
 

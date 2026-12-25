@@ -147,7 +147,7 @@
 
 <style>
   h3 { margin: 0; font-size: 0.95rem; }
-  .layout { display: grid; grid-template-columns: 18rem 1fr; gap: 1.5rem; align-items: start; }
+  .layout { display: grid; grid-template-columns: 1fr; gap: 0.8rem; align-items: start; }
   .column { display: flex; flex-direction: column; gap: 0.6rem; }
   small { color: var(--muted); }
   label { font-size: 0.85rem; }
@@ -161,11 +161,8 @@
   .message { min-height: 1.2em; color: var(--gold); }
   .tooltip { position: fixed; z-index: 20; pointer-events: none; text-align: left; }
   /* In its own narrow column the inventory goes below the equipped relics. */
-  @media (min-width: 1700px) {
-    .layout { grid-template-columns: 1fr; gap: 0.8rem; }
-    /* Five wide, like the equipped row, so both have slots of the same size. */
-    .inventory { grid-template-columns: repeat(5, 1fr); }
-    /* Capped, so the whole column fits the height of the panels beside it. */
-    .grid { width: 100%; max-width: 26rem; align-self: center; }
-  }
+  /* The inventory goes below the equipped relics, five wide, so both have slots of the same size. */
+  .inventory { grid-template-columns: repeat(5, 1fr); }
+  /* Capped, so the whole column fits the height of the panels beside it. */
+  .grid { width: 100%; max-width: 26rem; align-self: center; }
 </style>

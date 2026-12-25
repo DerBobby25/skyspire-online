@@ -62,12 +62,19 @@ export interface Hero {
   coinMultiplier: Decimal;
   xpMultiplier: number;
   arts: ArtId[];
+  /** Skill keystones and bridges. Runs started before the skill tree have none. */
+  sureHit?: boolean;
+  bossDamage?: number;
+  counter?: number;
+  undying?: boolean;
 }
 
 export interface DungeonFight {
   enemyHp: Decimal;
   enemyMaxHp: Decimal;
   heroTimer: number;
+  /** The Undying keystone already saved the hero in this fight. */
+  saved?: boolean;
   enemyTimer: number;
   elapsed: number;
   /** Hits that landed, for effects that count them. */
@@ -162,6 +169,10 @@ function snapshot(s: GameState): Hero {
     damageTaken: stats.damageTaken,
     regen: stats.regen,
     cleaveMultiplier: stats.cleaveMultiplier,
+    sureHit: stats.sureHit,
+    bossDamage: stats.bossDamage,
+    counter: stats.counter,
+    undying: stats.undying,
     coinMultiplier: stats.coinMultiplier,
     xpMultiplier: stats.xpMultiplier,
     arts: (Object.keys(ARTS) as ArtId[]).filter((id) => (s.skills[id] ?? 0) > 0),
@@ -311,7 +322,7 @@ function strike(s: GameState, run: Run, damage: Decimal, now: number): boolean {
   const fight = run.fight!;
   const stats = runStats(run);
   const floor = difficultyFloor(run.tier);
-  run.heroMissMeter += missChance(enemyEvasion(floor), stats.accuracy);
+  run.heroMissMeter += stats.sureHit ? 0 : missChance(enemyEvasion(floor), stats.accuracy);
   if (run.heroMissMeter >= 1) {
     run.heroMissMeter -= 1;
     addHit(s, 'enemy', new Decimal(0), false, 'miss');
@@ -326,6 +337,7 @@ function strike(s: GameState, run: Run, damage: Decimal, now: number): boolean {
   const opener = power(run.buffs, 'opener');
   if (opener && fight.landed === 1) damage = damage.times(4 * opener);
   if (fight.enemyHp.lt(fight.enemyMaxHp.times(0.35))) damage = damage.times(1 + power(run.buffs, 'executioner'));
+  if (currentRoom(run)!.kind === 'boss') damage = damage.times(1 + (stats.bossDamage ?? 0));
   damage = afterBlock(damage, enemyBlock(floor));
   addHit(s, 'enemy', damage, crit);
   fight.enemyHp = fight.enemyHp.minus(damage);
@@ -484,7 +496,14 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
   const damage = afterBlock(raw, stats.block).times(stats.damageTaken);
   run.hp = run.hp.minus(damage);
   addHit(s, 'hero', damage);
-  if (run.hp.gt(0)) return;
+  if (run.hp.lte(0) && stats.undying && !fight.saved) {
+    fight.saved = true;
+    run.hp = stats.maxHp.times(0.3);
+  }
+  if (run.hp.gt(0)) {
+    if (stats.counter) strike(s, run, stats.attack.times(stats.counter), now);
+    return;
+  }
   const phoenix = power(run.buffs, 'phoenix');
   if (phoenix && !run.revived) {
     run.revived = true;

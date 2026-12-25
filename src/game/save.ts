@@ -12,11 +12,14 @@ import { APP_VERSION, isOutdated } from './version';
 
 const KEY = 'skyspire-save';
 const VERSION = 2;
+/** Which skill tree the ranks belong to. */
+const SKILL_TREE = 2;
 
 /** Only progress is stored. The current fight restarts after loading. */
 export function serialize(s: GameState): string {
   return JSON.stringify({
     version: VERSION,
+    skillTree: SKILL_TREE,
     // The game version this was last played with; `version` above is the format of the save.
     appVersion: s.appVersion,
     name: s.name,
@@ -128,6 +131,12 @@ export function deserialize(text: string): GameState {
     s.activeBuild = s.builds[data.activeBuild] ? data.activeBuild : 0;
     s.builds[s.activeBuild] = s.skills;
   }
+  // Ranks of the old tree do not fit the new one: the points are simply free again.
+  const rebuilt = data.skillTree !== SKILL_TREE && s.level > 1;
+  if (data.skillTree !== SKILL_TREE) {
+    s.skills = {};
+    s.builds = s.builds.map(() => ({}));
+  }
   s.equipped = relics(data.equipped, RELIC_SLOTS).map(({ slot, ...relic }) => relic);
   s.inventory = placed(relics(data.inventory, INVENTORY_SIZE));
   s.autoSell = Number.isInteger(data.autoSell) ? Math.min(LEGENDARY - 1, Math.max(-1, data.autoSell)) : -1;
@@ -147,6 +156,7 @@ export function deserialize(text: string): GameState {
   const played = typeof data.appVersion === 'string' ? data.appVersion.slice(0, 20) : '';
   s.appVersion = isOutdated(played) ? played : APP_VERSION;
   s.log = ['Save loaded. Welcome back.'];
+  if (rebuilt) s.log.unshift('The skill tree was rebuilt: your skill points are free again.');
   return s;
 }
 

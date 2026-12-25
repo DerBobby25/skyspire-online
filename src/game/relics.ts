@@ -1,7 +1,7 @@
 import Decimal from 'break_infinity.js';
 import { killCoins } from './balance';
 import { PREFIXES, RELIC_KINDS, THEMES, THEME_CHANCE, type RelicKind, type Theme } from './relicNames';
-import { SKILLS, pointsSpent, skillDef, type Ranks } from './skills';
+import { SKILLS, isOpen, skillDef, type Ranks } from './skills';
 
 export const RARITIES = [
   { name: 'Common', color: '#b8c0d0', effects: 1, power: 1, skillRanks: 0, sell: 1, weight: 70, bossWeight: 40 },
@@ -54,8 +54,8 @@ export const DROP_CHANCE = 0.01;
 export const BOSS_DROP_CHANCE = 0.5;
 const LEVEL_SPREAD = 3;
 
-/** Arts have a single rank, and extra Pathfinder ranks would remove the floor itself. */
-export const RELIC_SKILLS = SKILLS.filter((s) => !s.art && s.id !== 'path').map((s) => s.id);
+/** Only nodes with many ranks, and not Pathfinder: extra ranks of it would remove the floor itself. */
+export const RELIC_SKILLS = SKILLS.filter((s) => s.max > 1 && s.id !== 'path').map((s) => s.id);
 
 export const effectValue = (relic: Relic, effect: Relic['effects'][number]): number => {
   const { scale, exponent } = RELIC_STATS[effect.stat];
@@ -127,9 +127,9 @@ export function relicTotals(equipped: Relic[]): Record<RelicStat, number> {
   return totals;
 }
 
-/** Free ranks for a skill. They count only once its branch requirement is met. */
+/** Free ranks for a skill. They count only once its node is open. */
 export function bonusRanks(equipped: Relic[], skills: Ranks, id: string): number {
   const def = skillDef(id);
-  if (!def || pointsSpent(skills, def.branch) < def.requires) return 0;
+  if (!def || !isOpen(skills, def)) return 0;
   return equipped.reduce((sum, r) => (r.skill === id ? sum + RARITIES[r.rarity]!.skillRanks : sum), 0);
 }

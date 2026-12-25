@@ -10,7 +10,7 @@ import { INVENTORY_SIZE, MYTHIC, effectValue, rollRelic, type Relic } from './re
 import { computeStats } from './stats';
 import { deserialize, serialize } from './save';
 import { playIdle } from './simulate';
-import { SKILLS, rankCost, spentOn } from './skills';
+import { BOARD, KEYSTONE_COST, SKILLS, rankCost, spentOn } from './skills';
 import { newFight, newGame, type GameState } from './state';
 import { APP_VERSION, FRESH_SAVE_VERSION, isOutdated } from './version';
 
@@ -236,7 +236,7 @@ describe('relics', () => {
     expect(s.inventory.some((r) => r.id === 99)).toBe(false);
   });
 
-  it('adds free skill ranks only once the branch is far enough', () => {
+  it('adds free skill ranks only once the node is open', () => {
     const s = newGame();
     s.equipped = [relic(4, 10)];
     expect(computeStats(s).critChance).toBeCloseTo(0.05);
@@ -281,7 +281,7 @@ describe('skills', () => {
     }
   });
 
-  it('enforces points and branch requirements', () => {
+  it('enforces points and the order of the tree', () => {
     const s = newGame();
     s.level = 4;
     expect(learn(s, 'eye')).toBe(0);
@@ -310,11 +310,13 @@ describe('skills', () => {
     expect(loaded.builds[0]).toEqual({});
   });
 
-  it('turns an older save into build 1 and keeps the other saved builds', () => {
+  it('frees the points of a save from before the skill tree', () => {
     const old = '{"version":2,"level":20,"xp":"0","coins":"0","gear":{},"skills":{"edge":3},"builds":[{"vigor":9},{"eye":1},null],"floor":1,"highestFloor":1,"exploration":0}';
     const s = deserialize(old);
     expect(s.activeBuild).toBe(0);
-    expect(s.builds).toEqual([{ edge: 3 }, { eye: 1 }, {}]);
+    // The old skill tree's ranks do not carry over: the points are free again.
+    expect(s.builds).toEqual([{}, {}, {}]);
+    expect(skillPoints(s)).toBe(19);
   });
 
   it('fires sword arts automatically and on click', () => {
@@ -522,5 +524,61 @@ describe('version', () => {
     for (const recent of [FRESH_SAVE_VERSION, '0.2.0', '1.0.0']) expect(deserialize(stored(recent)).appVersion).toBe(APP_VERSION);
     // A version above the running one would tell every new game to start over.
     expect(isOutdated(APP_VERSION)).toBe(false);
+  });
+});
+
+describe('skill tree', () => {
+  const rich = () => {
+    const s = newGame();
+    s.level = 500;
+    return s;
+  };
+  const path = (s: GameState, ...ids: string[]) => ids.forEach((id) => learn(s, id, 3));
+
+  it('has a sound shape', () => {
+    for (const def of SKILLS) {
+      for (const parent of def.parents) expect(SKILLS.some((d) => d.id === parent)).toBe(true);
+      expect(def.x).toBeGreaterThan(0);
+      expect(def.x).toBeLessThan(BOARD.width);
+      expect(def.y).toBeLessThan(BOARD.height);
+    }
+    // Every node can be reached from the core, given points for all of them.
+    const s = rich();
+    s.level = 2000;
+    for (let round = 0; round < SKILLS.length; round++) for (const def of SKILLS) learn(s, def.id, def.max === Infinity ? 1 : def.max);
+    expect(SKILLS.filter((d) => !s.skills[d.id])).toEqual([]);
+  });
+
+  it('charges more for every further keystone', () => {
+    const s = rich();
+    path(s, 'edge', 'brutal', 'heavy', 'mastery');
+    path(s, 'eye', 'aim', 'flurry');
+    const free = () => skillPoints(s);
+    let before = free();
+    expect(learn(s, 'glass')).toBe(1);
+    expect(before - free()).toBe(KEYSTONE_COST);
+    before = free();
+    expect(learn(s, 'perfect')).toBe(1);
+    expect(before - free()).toBe(2 * KEYSTONE_COST);
+  });
+
+  it('applies keystones with their drawbacks', () => {
+    const s = rich();
+    path(s, 'edge', 'brutal', 'heavy', 'mastery');
+    const before = computeStats(s);
+    learn(s, 'glass');
+    expect(computeStats(s).attack.div(before.attack).toNumber()).toBeCloseTo(1.5);
+    expect(computeStats(s).maxHp.div(before.maxHp).toNumber()).toBeCloseTo(0.7);
+  });
+
+  it('lets the Undying survive one blow per fight', () => {
+    const s = rich();
+    s.skills = { phoenix: 1 };
+    s.autoBoss = false;
+    s.highestFloor = s.floor = 60;
+    s.fight = newFight(60);
+    while (!s.fight.saved) tick(s, 0.1);
+    expect(s.respawn).toBe(0);
+    while (s.respawn === 0) tick(s, 0.1);
   });
 });

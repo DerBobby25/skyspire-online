@@ -17,7 +17,8 @@ export function playIdle(s: GameState, seconds: number): void {
     let learned = true;
     while (learned) {
       learned = false;
-      for (const { id } of SKILLS) if (learn(s, id)) learned = true;
+      // Keystones have drawbacks a player would weigh, so this simple one leaves them alone.
+      for (const { id, kind } of SKILLS) if (kind !== 'keystone' && learn(s, id)) learned = true;
     }
   }
 }

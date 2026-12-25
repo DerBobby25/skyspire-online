@@ -8,7 +8,7 @@ import {
   BOSS_DROP_CHANCE, DROP_CHANCE, INVENTORY_SIZE, MYTHIC, RARITIES, RELIC_SLOTS, relicScore, rollRelic, sellPrice, type Relic,
 } from './relics';
 import { GEAR, gearDef, type GearId } from './gear';
-import { pointsSpent, rankCost, skillDef, type ArtId } from './skills';
+import { isOpen, nextCost, pointsSpent, skillDef, type ArtId } from './skills';
 import { newFight, type GameState, type HitEvent } from './state';
 import { computeStats, type Stats } from './stats';
 
@@ -209,7 +209,7 @@ export function killReward(s: GameState, stats: Stats): { coins: Decimal; xp: De
 
 /** Deals damage and reports whether it ended the fight. */
 function hit(s: GameState, damage: Decimal, stats: Stats): boolean {
-  if (misses(s, 'heroMissMeter', missChance(enemyEvasion(s.floor), stats.accuracy))) {
+  if (!stats.sureHit && misses(s, 'heroMissMeter', missChance(enemyEvasion(s.floor), stats.accuracy))) {
     addHit(s, 'enemy', new Decimal(0), false, 'miss');
     return false;
   }
@@ -219,6 +219,7 @@ function hit(s: GameState, damage: Decimal, stats: Stats): boolean {
     s.critMeter -= 1;
     damage = damage.times(stats.critMultiplier);
   }
+  if (s.fight.isBoss) damage = damage.times(1 + stats.bossDamage);
   damage = afterBlock(damage, enemyBlock(s.floor));
   addHit(s, 'enemy', damage, crit);
   const { enemyHp, enemyMaxHp: full, isBoss } = s.fight;
@@ -226,7 +227,7 @@ function hit(s: GameState, damage: Decimal, stats: Stats): boolean {
   if (s.fight.enemyHp.gt(0)) return false;
   // Overkill: one hit on a fresh monster counts once more for every full health bar.
   const count = !isBoss && enemyHp.eq(full) && damage.gte(full)
-    ? Math.min(BALANCE.maxOverkill, Math.floor(damage.div(full).toNumber()) + 1)
+    ? Math.min(stats.overkillCap, Math.floor(damage.div(full).toNumber()) + 1)
     : 1;
   winFight(s, count);
   return true;
@@ -312,10 +313,16 @@ export function tick(s: GameState, dt: number): void {
       s.heroHp = s.heroHp.minus(damage);
       addHit(s, 'hero', damage);
     }
+    if (s.heroHp.lte(0) && stats.undying && !f.saved) {
+      f.saved = true;
+      s.heroHp = stats.maxHp.times(0.3);
+      addLog(s, 'Undying: you refuse to fall.');
+    }
     if (s.heroHp.lte(0)) {
       s.heroHp = new Decimal(0);
       return loseFight(s, f.isBoss ? 'The boss defeated you.' : 'You were knocked out.');
     }
+    if (stats.counter > 0 && hit(s, stats.attack.times(stats.counter), stats)) return;
   }
 
   if (f.isBoss) {
@@ -414,7 +421,7 @@ export function canLearn(s: GameState, id: string): boolean {
   const def = skillDef(id);
   if (!def) return false;
   const rank = s.skills[id] ?? 0;
-  return rank < def.max && pointsSpent(s.skills, def.branch) >= def.requires && skillPoints(s) >= rankCost(def, rank);
+  return rank < def.max && isOpen(s.skills, def) && skillPoints(s) >= nextCost(s.skills, def);
 }
 
 export function learn(s: GameState, id: string, times = 1): number {
