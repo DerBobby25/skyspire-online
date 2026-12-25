@@ -1,6 +1,6 @@
 <!--
-  Darkens the whole page while the hero is down. Clicks pass through, so the menus stay usable
-  during the wait.
+  The moment of death: it darkens the whole page briefly, then gets out of the way. The rest of the
+  wait is shown on the hero's panel (Fallen.svelte).
 -->
 <script lang="ts">
   let { left, total }: { left: number; total: number } = $props();
@@ -16,8 +16,10 @@
 
 <style>
   .veil, .flash, .banner { position: fixed; pointer-events: none; }
+  /* Everything leaves again after the opening moment. */
+  .veil, .banner { opacity: 0; visibility: hidden; }
   .veil {
-    inset: 0; z-index: 30; animation: appear 0.6s ease-out;
+    inset: 0; z-index: 30; animation: moment 2s ease-out;
     background: radial-gradient(ellipse at center, #19050a80 30%, #19050ae0 100%);
     box-shadow: inset 0 0 160px 40px #7a0f22;
   }
@@ -26,7 +28,7 @@
     left: 0; right: 0; top: 50%; translate: 0 -50%; z-index: 32; display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
     padding: 1.6rem 0 1.8rem; color: #f3d9de; font-size: 1.1rem; text-shadow: 0 2px 4px #000;
     background: linear-gradient(90deg, transparent, #14030af2 25%, #14030af2 75%, transparent);
-    animation: unroll 0.45s ease-out;
+    animation: unroll 0.45s ease-out, moment 2s ease-out;
   }
   /* Thin red rules above and below, fading out to the sides. */
   .banner::before, .banner::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent 8%, #d1203a 35%, #ff4d63, #d1203a 65%, transparent 92%); }
@@ -36,11 +38,13 @@
   .track { width: min(24rem, 60%); height: 8px; background: #000; border: 1px solid #5a1220; border-radius: 4px; overflow: hidden; }
   .track div { height: 100%; background: #ff4d63; transition: width 0.1s linear; }
   @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
-  @keyframes appear { from { opacity: 0; } }
-  @keyframes unroll { from { opacity: 0; transform: scaleY(0); } }
+  /* Without `forwards`: when it ends, the hidden state above takes over. */
+  @keyframes moment { 0% { opacity: 0; visibility: visible; } 25%, 70% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: visible; } }
+  @keyframes unroll { from { transform: scaleY(0); } }
   @keyframes slam { from { transform: scale(2.5); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
     .flash { display: none; }
-    .banner, strong { animation: none; }
+    .banner { animation: moment 2s ease-out; }
+    strong { animation: none; }
   }
 </style>

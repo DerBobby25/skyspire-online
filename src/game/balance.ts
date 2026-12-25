@@ -10,7 +10,7 @@ export const BALANCE = {
   /** Pause after the boss timer runs out. */
   defeatDelay: 3,
   /** Pause after the hero dies. */
-  respawnTime: 10,
+  respawnTime: 5,
   /** Evasion can never push the miss chance above this. */
   maxMissChance: 0.9,
   /** Smaller values make evasion stronger. */

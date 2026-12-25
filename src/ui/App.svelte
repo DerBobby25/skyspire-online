@@ -33,6 +33,7 @@
   import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
   import DeathOverlay from './DeathOverlay.svelte';
+  import Fallen from './Fallen.svelte';
   import EnemyStats from './EnemyStats.svelte';
   import HeroStats from './HeroStats.svelte';
   import DamageNumbers, { type Float } from './DamageNumbers.svelte';
@@ -405,6 +406,7 @@
   {/if}
 
   <section class="panel profile">
+    {#if view.respawn > 0}<Fallen left={view.respawn} total={BALANCE.respawnTime} />{/if}
     {#key levelFlash}
       {#if levelFlash}<div class="levelup" aria-hidden="true"></div>{/if}
     {/key}
@@ -600,7 +602,7 @@
   @media (prefers-reduced-motion: reduce) {
     .shake { animation: none; }
   }
-  .profile { grid-column: 1; grid-row: 2; }
+  .profile { grid-column: 1; grid-row: 2; position: relative; }
   .edit { margin-left: auto; padding: 0 0.45rem; font-size: 0.9rem; line-height: 1.5; }
   h2.who { display: flex; align-items: center; gap: 0.35rem; }
   .gear { grid-column: 1; grid-row: 3; align-self: stretch; }
