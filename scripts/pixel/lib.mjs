@@ -1,5 +1,7 @@
 // A small pixel-art painter: shapes are lit from the upper left, shaded in a few fixed colours with a touch of
 // dithering, and each part gets a dark edge of its own.
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -156,4 +158,58 @@ export function png(w, h, px) {
   const rows = Buffer.alloc((w * 4 + 1) * h);
   for (let y = 0; y < h; y++) rows.set(px.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
+
+// What the figures of several areas share.
+export const MOSS = ramp('#0c1f16', '#1d4a2c', '#2f6b37', '#549046', '#8ab85a');
+
+/** A swing from -1 to 1 over the four frames. */
+export const wave = (f, at = 0) => Math.sin((f / 4) * Math.PI * 2 + at);
+export const moss = (c, spots) => spots.forEach(([x, y, rx, ry], i) => c.ellipse(x, y, rx, ry, MOSS, { tex: 0.9, grain: 3, seed: 7 + i, edge: false }));
+/** A strand hanging down, swaying. */
+export const weed = (c, x, y, len, f, at, colors = MOSS) =>
+  c.tube([[x, y], [x + wave(f, at) * 3, y + len * 0.35], [x - wave(f, at) * 3, y + len * 0.7], [x + wave(f, at + 1) * 4, y + len]], 1.8, 0.7, colors);
+export const bubbles = (c, spots, f) => spots.forEach(([x, y], i) => {
+  const rise = ((f + i) % 4) * 4, r = 1.5 + (i % 3);
+  for (let a = 0; a < 12; a++) c.dot(x + Math.cos(a / 12 * 6.283) * r, y - rise + Math.sin(a / 12 * 6.283) * r, '#9fe4dc');
+  c.dot(x - r * 0.4, y - rise - r * 0.4, '#ffffff');
+});
+export const shadow = (c, x, y, rx) => c.ellipse(x, y, rx, 4, ramp('#04080a', '#04080a', '#060c10'), { edge: false, alpha: 110 });
+
+const FRAMES = 4;
+
+/**
+ * Draws each figure [name, painter, width, height] and writes its strip of frames to src/assets/monsters/<area>.
+ * With a file name on the command line it also writes a contact sheet there for looking at, enlarged; with a
+ * figure's name after that, the frames of that one.
+ */
+export function build(area, figures) {
+  const made = figures.map(([name, draw, w, h]) => {
+    const sheet = new Canvas(w * FRAMES, h);
+    const frames = Array.from({ length: FRAMES }, (_, f) => {
+      const c = new Canvas(w, h);
+      draw(c, f);
+      for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * FRAMES + f * w) * 4);
+      return c;
+    });
+    writeFileSync(fileURLToPath(new URL(`../../src/assets/monsters/${area}/${name}.png`, import.meta.url)), png(sheet.w, sheet.h, sheet.px));
+    return { name, w, h, frames };
+  });
+
+  const [out, only] = process.argv.slice(2);
+  if (!out) return;
+  const one = made.find((m) => m.name === only);
+  const items = one ? one.frames.map((c) => ({ c, w: one.w, h: one.h })) : made.map((m) => ({ c: m.frames[0], w: m.w, h: m.h }));
+  const ZOOM = one ? 4 : 2, cols = 4, cw = one ? one.w : 192, ch = one ? one.h : 184;
+  const W = cw * cols * ZOOM, H = ch * Math.ceil(items.length / cols) * ZOOM;
+  const big = new Uint8Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) big.set([24, 52, 56, 255], i * 4);
+  items.forEach(({ c, w, h }, i) => {
+    const ox = ((i % cols) * cw + (cw - w) / 2) * ZOOM, oy = (Math.floor(i / cols) * ch + (ch - h)) * ZOOM;
+    for (let y = 0; y < h * ZOOM; y++) for (let x = 0; x < w * ZOOM; x++) {
+      const s = (Math.floor(y / ZOOM) * w + Math.floor(x / ZOOM)) * 4, a = c.px[s + 3] / 255, d = ((oy + y) * W + ox + x) * 4;
+      for (let k = 0; k < 3; k++) big[d + k] = Math.round(c.px[s + k] * a + big[d + k] * (1 - a));
+    }
+  });
+  writeFileSync(out, png(W, H, big));
 }

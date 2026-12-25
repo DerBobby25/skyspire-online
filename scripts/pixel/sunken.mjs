@@ -1,11 +1,8 @@
 // The monsters of the Sunken Ruins (floors 41 to 50), four frames each.
 // Run with `node scripts/pixel/sunken.mjs [preview.png]`; the sheets land in src/assets/monsters/sunken.
-import { writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { Canvas, noise, png, ramp } from './lib.mjs';
+import { MOSS, bubbles, build, moss, ramp, shadow, wave, weed } from './lib.mjs';
 
 const STONE = ramp('#10181c', '#263a3c', '#3d5654', '#5d7872', '#88a095', '#b8cabb');
-const MOSS = ramp('#0c1f16', '#1d4a2c', '#2f6b37', '#549046', '#8ab85a');
 const RUST = ramp('#1c100c', '#43231a', '#6e3a22', '#9c5a2e', '#c98a48');
 const BRONZE = ramp('#14160f', '#33402a', '#4f6a47', '#7d9465', '#bfc58a');
 const EEL = ramp('#08141c', '#12333f', '#1c525a', '#2f7a72', '#5aa88c', '#a4d8a8');
@@ -23,21 +20,10 @@ const ABYSS = ramp('#060814', '#101a34', '#1a2f50', '#27496a', '#3c6c84', '#6296
 const CLOTH = ramp('#10061a', '#2a1040', '#451a62', '#642c82', '#8a48a0');
 const FLESH = ramp('#081418', '#143038', '#215052', '#36776a', '#5aa080', '#96cc9c');
 
-const wave = (f, at = 0) => Math.sin((f / 4) * Math.PI * 2 + at);
-const moss = (c, spots) => spots.forEach(([x, y, rx, ry], i) => c.ellipse(x, y, rx, ry, MOSS, { tex: 0.9, grain: 3, seed: 7 + i, edge: false }));
 const barnacle = (c, x, y, r) => {
   c.ellipse(x, y, r, r * 0.8, BONE, { tex: 0.4 });
   c.ellipse(x, y - r * 0.2, r * 0.45, r * 0.3, ramp('#2a1810', '#2a1810', '#4a2c1c'), { edge: false });
 };
-const weed = (c, x, y, len, f, at, colors = MOSS) =>
-  c.tube([[x, y], [x + wave(f, at) * 3, y + len * 0.35], [x - wave(f, at) * 3, y + len * 0.7], [x + wave(f, at + 1) * 4, y + len]], 1.8, 0.7, colors);
-const bubbles = (c, spots, f) => spots.forEach(([x, y], i) => {
-  const rise = ((f + i) % 4) * 4, r = 1.5 + (i % 3);
-  for (let a = 0; a < 12; a++) c.dot(x + Math.cos(a / 12 * 6.283) * r, y - rise + Math.sin(a / 12 * 6.283) * r, '#9fe4dc');
-  c.dot(x - r * 0.4, y - rise - r * 0.4, '#ffffff');
-});
-const shadow = (c, x, y, rx) => c.ellipse(x, y, rx, 4, ramp('#04080a', '#04080a', '#060c10'), { edge: false, alpha: 110 });
-
 /** A drowned suit of armour, overgrown, with a trident. */
 function sentry(c, f) {
   const b = Math.round(wave(f)), sway = wave(f, 1);
@@ -388,7 +374,7 @@ function regent(c, f) {
   bubbles(c, [[cx - 82, 70], [cx + 84, 96], [cx - 66, 46], [cx + 30, 24]], f);
 }
 
-const FIGURES = [
+build('sunken', [
   ['sentry', sentry, 128, 128],
   ['eel', eel, 128, 128],
   ['husk', husk, 128, 128],
@@ -396,38 +382,4 @@ const FIGURES = [
   ['turtle', turtle, 128, 128],
   ['toad', toad, 128, 128],
   ['regent', regent, 192, 184],
-];
-const FRAMES = 4;
-
-const made = FIGURES.map(([name, draw, w, h]) => {
-  const sheet = new Canvas(w * FRAMES, h);
-  const frames = [];
-  for (let f = 0; f < FRAMES; f++) {
-    const c = new Canvas(w, h);
-    draw(c, f);
-    frames.push(c);
-    for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * FRAMES + f * w) * 4);
-  }
-  writeFileSync(fileURLToPath(new URL(`../../src/assets/monsters/sunken/${name}.png`, import.meta.url)), png(sheet.w, sheet.h, sheet.px));
-  return { name, w, h, frames };
-});
-
-// A contact sheet of the first frames on a background like the game's, enlarged, for looking at.
-const out = process.argv[2];
-if (out) {
-  const only = process.argv[3];
-  const list = only ? made.filter((m) => m.name === only) : made;
-  const ZOOM = only ? 4 : 2, cols = only ? 4 : 4, cw = only ? list[0].w : 192, ch = only ? list[0].h : 184;
-  const items = only ? list[0].frames.map((c) => ({ c, w: list[0].w, h: list[0].h })) : list.map((m) => ({ c: m.frames[0], w: m.w, h: m.h }));
-  const W = cw * cols * ZOOM, H = ch * Math.ceil(items.length / cols) * ZOOM;
-  const big = new Uint8Array(W * H * 4);
-  for (let i = 0; i < W * H; i++) big.set([24, 52, 56, 255], i * 4);
-  items.forEach(({ c, w, h }, i) => {
-    const ox = ((i % cols) * cw + (cw - w) / 2) * ZOOM, oy = (Math.floor(i / cols) * ch + (ch - h)) * ZOOM;
-    for (let y = 0; y < h * ZOOM; y++) for (let x = 0; x < w * ZOOM; x++) {
-      const s = (Math.floor(y / ZOOM) * w + Math.floor(x / ZOOM)) * 4, a = c.px[s + 3] / 255, d = ((oy + y) * W + ox + x) * 4;
-      for (let k = 0; k < 3; k++) big[d + k] = Math.round(c.px[s + k] * a + big[d + k] * (1 - a));
-    }
-  });
-  writeFileSync(out, png(W, H, big));
-}
+]);
