@@ -267,7 +267,7 @@
 {/if}
 
 <style>
-  .window { position: relative; overflow: hidden; flex: none; height: clamp(12rem, 32vh, 22rem); border-radius: 6px; border: 1px solid color-mix(in srgb, var(--theme, #888) 45%, transparent); content-visibility: auto; }
+  .window { position: relative; overflow: hidden; flex: none; aspect-ratio: 3 / 1; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--theme, #888) 45%, transparent); content-visibility: auto; }
   .scene { position: absolute; inset: 0; }
   /* Stands on the floor line of the landscape behind it. Its wings reach twice as wide as its own box, so that
      box takes half the card's width. */
@@ -332,7 +332,7 @@
   h3 { font-size: 1rem; text-align: center; }
   small { color: var(--muted); }
   .souls { color: #c79bff; font-weight: 600; }
-  .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; flex: 1; min-height: 0; overflow-y: auto; gap: 0.8rem; }
+  .list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; flex: 1; min-height: 0; overflow-y: auto; gap: 0.8rem; }
   @media (max-width: 800px) { .list { grid-template-columns: 1fr; } }
   .entry { display: flex; flex-direction: column; gap: 0.4rem; border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; }
   .entry button { margin-top: auto; }
