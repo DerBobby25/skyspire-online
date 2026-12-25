@@ -28,6 +28,10 @@
     // Aethon waits behind the summit gate and is far larger than any other boss.
     9: area('astral', ['seraph', 'wraith', 'watcher', 'paragon', 'comet', 'rift'], figure('astral/aethon', 256, 224, 216, 0.55)),
   };
+
+  /** The ancient boss of each theme's dungeon, painted on top of its tower boss; the last one is Aethon. */
+  export const ANCIENTS = Array.from({ length: 10 }, (_, theme) =>
+    theme === 9 ? figure('ancient/9', 340, 244, 236, 0.52) : figure(`ancient/${theme}`, 296, 214, 200, 0.62));
 </script>
 
 <script lang="ts">
