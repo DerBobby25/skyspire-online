@@ -1,0 +1,61 @@
+/** What each version brought, newest first. A new minor version needs an entry here for players to hear of it. */
+export interface Release {
+  version: string;
+  title: string;
+  sections: { heading: string; items: string[] }[];
+}
+
+export const RELEASES: Release[] = [
+  {
+    version: '0.2.0',
+    title: 'The pixel art update',
+    sections: [
+      {
+        heading: 'A new look',
+        items: [
+          'Every monster and boss has been redrawn in pixel art, the tower bosses and their ancient forms included.',
+          'All ten areas have new, far more detailed scenery, and the dungeons and raids stand in a great hall.',
+          'Your hero is new, larger and finer: they breathe and blink, and every piece of gear shows.',
+          'Relics, their drop animations and what they do to your hero are pixel art too.',
+          'The whole game uses a pixel font, and damage numbers are calmer.',
+        ],
+      },
+      {
+        heading: 'Dungeons and raids',
+        items: [
+          'The dungeon list fills the screen, each dungeon with its own scenery and boss. A gravestone marks beaten ones.',
+          'A Raids tab has appeared. It is still sealed.',
+        ],
+      },
+      {
+        heading: 'Sound',
+        items: ['Each kind of sound has its own volume slider.', 'Critical hits sound much gentler.'],
+      },
+      {
+        heading: 'Also',
+        items: [
+          'A walkthrough lights up each part of the page. The ? button brings it back.',
+          'The fight against the Summit Lord runs far more smoothly.',
+        ],
+      },
+    ],
+  },
+];
+
+const parts = (v: string) => (/^\d+\.\d+\.\d+$/.test(v) ? v.split('.').map(Number) : [0, 0, 0]);
+/** Below zero if `a` is the older one. */
+const compare = (a: string, b: string): number => {
+  const [x, y] = [parts(a), parts(b)];
+  const i = x.findIndex((n, k) => n !== y[k]);
+  return i < 0 ? 0 : x[i]! - y[i]!;
+};
+
+/**
+ * What a player who last heard of `seen` should be told on reaching `now`: every release since, but only if
+ * at least the middle number has risen. Patches alone are not worth a dialog.
+ */
+export function newsSince(seen: string, now: string, releases: Release[] = RELEASES): Release[] {
+  const [was, is] = [parts(seen), parts(now)];
+  if (!(is[0]! > was[0]! || (is[0] === was[0] && is[1]! > was[1]!))) return [];
+  return releases.filter((r) => compare(r.version, seen) > 0 && compare(r.version, now) <= 0);
+}
