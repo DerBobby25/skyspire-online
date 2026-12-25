@@ -1,4 +1,5 @@
 <script lang="ts">
+  import dungeonHall from '../assets/scenery/dungeon-hall.png';
   import SkillIcon from './SkillIcon.svelte';
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, setDrone, unlockSound } from './sound';
@@ -366,7 +367,10 @@
 <div class={['hall', { gone: walled, covered: tab === 'tower' && summit && view.fight.isBoss }]}>
   <Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} summit={tab === 'tower' && summit} />
 </div>
-{#if walled}<div class={['plain', { ember: tab === 'raids' }]} aria-hidden="true"></div>{/if}
+{#if walled}
+  <!-- The picture is named here and not in the stylesheet, where the dev server leaves its path unresolved. -->
+  <div class={['plain', { ember: tab === 'raids' }]} style:background-image="radial-gradient(ellipse at 50% 30%, #0000 40%, #0008), linear-gradient(var(--tint, #0000), var(--tint, #0000)), url({dungeonHall})" aria-hidden="true"></div>
+{/if}
 
 {#if tab === 'tower'}
   <StarSky on={summit && view.fight.isBoss} origin={skyOrigin} />
@@ -633,7 +637,7 @@
   /* A wall of dark grey blocks, a little darker towards the edges. */
   .plain {
     position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background: radial-gradient(ellipse at 50% 30%, #0000 40%, #0008), linear-gradient(var(--tint, #0000), var(--tint, #0000)), url('../assets/scenery/dungeon-hall.png') 50% 100% / cover;
+    background-position: 50% 100%; background-size: cover;
     image-rendering: pixelated;
   }
   /* The same wall for the raids, in the glow of something hot behind it. */
