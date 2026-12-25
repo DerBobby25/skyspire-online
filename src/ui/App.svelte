@@ -80,6 +80,7 @@
       : tab === 'dungeon' && view.dungeon.run?.phase === 'fight' && currentRoom(view.dungeon.run)?.kind === 'boss',
   );
   // Behind the dungeon tab: the landscape of the run, or of the newest dungeon.
+  let lobby = $derived(tab === 'dungeon' && !view.dungeon.run);
   let scenery = $derived(
     tab !== 'dungeon' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
   );
@@ -351,7 +352,12 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
-<Backdrop theme={scenery.index} color={tab === 'raids' ? '#ff4a1f' : scenery.color} boss={bossFight || tab === 'raids'} summit={tab === 'tower' && summit} />
+<!-- The dungeon list shows many landscapes of its own, so behind it there is only plain stone. The hall is just
+     hidden, not removed: it keeps its place for when it is shown again. -->
+<div style:visibility={lobby ? 'hidden' : 'visible'}>
+  <Backdrop theme={scenery.index} color={tab === 'raids' ? '#ff4a1f' : scenery.color} boss={bossFight || tab === 'raids'} summit={tab === 'tower' && summit} />
+</div>
+{#if lobby}<div class="plain" aria-hidden="true"></div>{/if}
 
 {#if tab === 'tower'}
   <StarSky on={summit && view.fight.isBoss} origin={skyOrigin} />
@@ -601,6 +607,14 @@
   nav .raid { border-color: #ff5a1f; background: linear-gradient(135deg, #ff9f4333, #e0240f66); color: #ffc08a; font-weight: 600; box-shadow: 0 0 10px #ff3b1466; }
   nav .raid.on { background: linear-gradient(135deg, #ffa62b, #e0240f); color: #fff; box-shadow: 0 0 18px #ff3b14; text-shadow: 0 1px 2px #5a0a00; }
   .page { grid-column: 1 / -1; }
+  .plain {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 30%, #0000, #000a),
+      repeating-linear-gradient(0deg, #ffffff06 0 2px, #0000 2px 64px),
+      repeating-linear-gradient(90deg, #ffffff04 0 2px, #0000 2px 128px),
+      #12151f;
+  }
   .skills { display: flex; flex-direction: column; gap: 0.6rem; }
   .badge { display: inline-block; min-width: 1.3rem; margin-left: 0.2rem; padding: 0 0.3rem; border-radius: 0.7rem; background: var(--gold); color: #1a1200; font-size: 0.75rem; font-weight: 800; }
   .paused { color: var(--gold); }

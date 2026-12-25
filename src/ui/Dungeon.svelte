@@ -66,9 +66,7 @@
 {/snippet}
 
 {#if !run}
-  <!-- The hall behind the page takes its place from the whole lobby. -->
-  <div class="lobby" data-stage>
-  <i class="groundline" data-ground aria-hidden="true"></i>
+  <div class="lobby">
   <div class="panel">
   <div class="head">
     <h2><Icon name="gate" /> Dungeons</h2>
@@ -269,10 +267,11 @@
 {/if}
 
 <style>
-  .window { position: relative; overflow: hidden; height: clamp(12rem, 32vh, 22rem); border-radius: 6px; border: 1px solid color-mix(in srgb, var(--theme, #888) 45%, transparent); content-visibility: auto; }
+  .window { position: relative; overflow: hidden; flex: 1; min-height: clamp(12rem, 32vh, 22rem); border-radius: 6px; border: 1px solid color-mix(in srgb, var(--theme, #888) 45%, transparent); content-visibility: auto; }
   .scene { position: absolute; inset: 0; }
-  /* Stands on the floor line of the landscape behind it. */
-  .scene > svg { position: absolute; z-index: 1; left: 0; bottom: 9%; width: 100%; height: 74%; overflow: visible; }
+  /* Stands on the floor line of the landscape behind it. Its wings reach twice as wide as its own box, so that
+     box takes half the card's width. */
+  .scene > svg { position: absolute; z-index: 1; left: 25%; bottom: 9%; width: 50%; height: 74%; overflow: visible; }
   .entry:hover .scene > svg { filter: drop-shadow(0 0 10px var(--theme)); }
   /* Still pictures cost next to nothing; only the one under the mouse comes to life, with its glow. */
   .entry:not(:hover) .scene :global(*) { animation: none !important; filter: none !important; }
@@ -302,7 +301,9 @@
   }
   /* The same columns as the tower: menus on the left, the scenery and its enemy on the right. */
   .run { display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
-  .lobby { display: block; position: relative; min-height: var(--stage); }
+  /* Fills the screen below the header, however few dungeons there are. */
+  .lobby { display: flex; flex-direction: column; min-height: calc(100vh - 6.6rem); }
+  .lobby > .panel { flex: 1; }
   .hero { grid-column: 1; grid-row: 1; }
   .figure { position: relative; height: 17rem; flex-shrink: 0; }
   .jolt { height: 100%; }
@@ -331,7 +332,7 @@
   h3 { font-size: 1rem; text-align: center; }
   small { color: var(--muted); }
   .souls { color: #c79bff; font-weight: 600; }
-  .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+  .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; flex: 1; gap: 0.8rem; }
   @media (max-width: 800px) { .list { grid-template-columns: 1fr; } }
   .entry { display: flex; flex-direction: column; gap: 0.4rem; border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; }
   .entry button { margin-top: auto; }
