@@ -1,0 +1,22 @@
+/* What the animation setting takes away. The setting "full" changes nothing. */
+
+/* Reduced: the large, the many and the filtered go; idle figures and what tells of the fight stay. */
+:root[data-motion='reduced'] :is(.backdrop .view, .backdrop .sigil) { animation: none !important; }
+:root[data-motion='reduced'] .sky .field { animation: none !important; will-change: auto !important; }
+:root[data-motion='reduced'] :is(svg .burst, svg .beams path, svg .astral-ring, svg .star) { animation: none !important; }
+:root[data-motion='reduced'] :is(svg .sword, svg .meteor, svg .cinder, svg .quake) { display: none; }
+:root[data-motion='reduced'] .avatar .ghost { display: none; }
+:root[data-motion='reduced'] .avatar .mythic { animation: none !important; }
+:root[data-motion='reduced'] .slot > img { animation: none !important; }
+:root[data-motion='reduced'] .drop :is(.flash, .rays, .beam, .spark) { display: none; }
+:root[data-motion='reduced'] .raids :is(h2, .soon, .runes, .sun, .seam, .seal) { animation: none !important; }
+:root[data-motion='reduced'] .raids .embers { display: none; }
+:root[data-motion='reduced'] .node.able button { animation: none !important; }
+
+/* Minimal: nothing moves. What leaves the page when its animation ends is marked data-timer and sets its own. */
+:root[data-motion='minimal'] *:not([data-timer]),
+:root[data-motion='minimal'] *::before,
+:root[data-motion='minimal'] *::after { animation: none !important; transition: none !important; }
+/* What only shows by moving, or would be left standing over everything. */
+:root[data-motion='minimal'] :is(.arrival, .levelup, .flash, .sky .shooting, .sky .edge, .avatar .ghost, .raids .embers, .drop :is(.rays, .beam, .ring, .spark)) { display: none !important; }
+:root[data-motion='minimal'] :is(svg .sword, svg .meteor, svg .cinder, svg .quake, svg .ember) { display: none; }

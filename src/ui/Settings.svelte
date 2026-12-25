@@ -1,5 +1,6 @@
-<!-- The gear button: everything there is to set, sound and the save. -->
+<!-- The gear button: everything there is to set, animations, sound and the save. -->
 <script lang="ts">
+  import { MOTIONS, motion, setMotion } from './motion.svelte';
   import { CHANNELS, play, setSoundOn, setVolume, soundSettings, soundVolumes, type Channel, type Sound } from './sound';
 
   let { onexport, onimport, onreset }: { onexport: () => void; onimport: () => void; onreset: () => void } = $props();
@@ -40,6 +41,15 @@
   <div class="content">
     <h2 id="settings-title">Settings</h2>
     <div class="body">
+      <section>
+        <h3>Animations</h3>
+        <div class="levels" role="group" aria-label="Animations">
+          {#each MOTIONS as level (level.id)}
+            <button class={{ on: motion.level === level.id }} aria-pressed={motion.level === level.id} onclick={() => setMotion(level.id)}>{level.name}</button>
+          {/each}
+        </div>
+        <small>{MOTIONS.find((m) => m.id === motion.level)!.text}</small>
+      </section>
       <section>
         <h3>Sound</h3>
         {#each CHANNELS as channel (channel.id)}
@@ -96,5 +106,7 @@
   b, small { display: block; }
   small { color: var(--muted); }
   .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .levels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
+  .levels .on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   .danger { color: #ff6b7d; border-color: #c2455a; }
 </style>

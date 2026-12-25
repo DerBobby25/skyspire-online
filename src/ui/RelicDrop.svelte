@@ -22,6 +22,7 @@
 </script>
 
 <div
+  data-timer
   class="drop r{rarity}"
   style:--c={RARITIES[rarity]!.color}
   style:--time="{show.time}s"
@@ -110,6 +111,11 @@
   @keyframes rays { 0% { transform: rotate(0) scale(0.3); opacity: 0; } 20% { opacity: 0.55; } 75% { opacity: 0.45; } 100% { transform: rotate(120deg) scale(1.1); opacity: 0; } }
   @keyframes flash { 0% { opacity: 0; } 20% { opacity: 0.4; } 100% { opacity: 0; } }
 
+  /* Reduced leaves the rainbow standing; minimal keeps only the time the drop stays. */
+  :global(:root[data-motion='reduced']) .drop.r5 { animation: life var(--time) linear forwards; }
+  :global(:root[data-motion='reduced']) .r5 .gem { animation: spin-in var(--time) ease-out forwards; }
+  :global(:root[data-motion='reduced']) .r5 .ring { animation: ring 0.9s steps(9) forwards; }
+  :global(:root[data-motion='minimal']) .drop.r5 { animation: life var(--time) linear forwards; }
   /* Without animations: the gem and its name, standing still until it goes. */
   @media (prefers-reduced-motion: reduce) {
     .flash, .rays, .beam, .ring, .spark { display: none; }
