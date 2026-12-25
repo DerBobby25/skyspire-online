@@ -33,7 +33,7 @@
       <h3>Floors and bosses</h3>
       <ul>
         <li>Defeat 10 monsters on a floor to reach its boss. You have 30 seconds to beat it. Winning opens the next floor.</li>
-        <li><b>Auto-advance</b> challenges bosses for you. Turn it off to stay and farm, and use ▲ ▼ to move between floors.</li>
+        <li><b>Auto-advance</b> challenges bosses for you. Turn it off to stay and farm, and use ▲ ▼ to move between floors. A defeat turns it off by itself.</li>
         <li>If you die, you respawn after 10 seconds. Dying to normal monsters also sends you one floor down.</li>
         <li><b>Overkill:</b> a hit much stronger than a fresh monster counts for several of them, up to 10.</li>
       </ul>

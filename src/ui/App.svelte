@@ -502,7 +502,12 @@
       {/if}
       <div class="row">
         <label>
-          <input type="checkbox" checked={view.autoBoss} onchange={(e) => act((s) => (s.autoBoss = e.currentTarget.checked))} />
+          <input type="checkbox" checked={view.autoBoss} onchange={(e) =>
+              act((s) => {
+                s.autoBoss = e.currentTarget.checked;
+                // Switched on by hand, it goes right away.
+                if (s.autoBoss) s.bossCooldown = 0;
+              })} />
           Auto-advance
           {#if view.bossCooldown > 0 && view.autoBoss}<small>(retry in {Math.ceil(view.bossCooldown)}s)</small>{/if}
         </label>

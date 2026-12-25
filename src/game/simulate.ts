@@ -8,6 +8,8 @@ export function playIdle(s: GameState, seconds: number): void {
   for (let i = 1; i <= seconds * 10; i++) {
     tick(s, 0.1);
     if (i % 100 !== 0) continue;
+    // A defeat switches auto-advance off; this player soon turns it back on.
+    s.autoBoss = true;
     buyMaxGear(s);
     const relics = [...s.equipped, ...s.inventory].sort((a, b) => relicScore(b) - relicScore(a));
     s.equipped = relics.slice(0, RELIC_SLOTS);

@@ -69,7 +69,9 @@ describe('engine', () => {
     s.highestFloor = s.floor = 30;
     play(s, 10);
     expect(s.floor).toBeLessThan(30);
+    expect(s.autoBoss).toBe(false);
     s.gear.blade = s.gear.coat = 200;
+    s.autoBoss = true;
     play(s, BALANCE.bossRetryDelay + 5);
     expect(s.floor).toBe(s.highestFloor);
   });
@@ -82,6 +84,7 @@ describe('engine', () => {
     play(s, BALANCE.bossTimeLimit + 1);
     expect(s.highestFloor).toBe(40);
     expect(s.bossCooldown).toBeGreaterThan(0);
+    expect(s.autoBoss).toBe(false);
   });
 });
 
@@ -444,7 +447,7 @@ describe('summit floors', () => {
     expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(0.84 * BALANCE.bossDamageFactor);
   });
 
-  it('sends a beaten hero down to farm, and back up for another try', () => {
+  it('sends a beaten hero down to farm, and waits there until auto-advance is back on', () => {
     const s = at(100);
     s.autoBoss = true;
     tick(s, 0.1);
@@ -453,7 +456,12 @@ describe('summit floors', () => {
     tick(s, 0.1);
     expect(s.floor).toBe(99);
     expect(s.retreated).toBe(true);
+    expect(s.autoBoss).toBe(false);
     s.wait = 0;
+    tick(s, 0.1);
+    expect(s.floor).toBe(99);
+    // What the checkbox does.
+    s.autoBoss = true;
     s.bossCooldown = 0;
     tick(s, 0.1);
     expect(s.floor).toBe(100);

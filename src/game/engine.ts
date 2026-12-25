@@ -161,6 +161,11 @@ function winFight(s: GameState, count: number): void {
 function loseFight(s: GameState, reason: string): void {
   addLog(s, reason);
   if (s.fight.isBoss) s.bossCooldown = BALANCE.bossRetryDelay;
+  // A defeat ends auto-advance, so nothing is retried until the player says so.
+  if (s.autoBoss) {
+    s.autoBoss = false;
+    addLog(s, 'Auto-advance switched off.');
+  }
   // Defeated on a farming floor: step down so idle play never gets stuck.
   // A summit has nothing to farm at its gate, so losing there steps down as well.
   if ((!s.fight.isBoss || isSummit(s.floor)) && s.floor > 1) {
