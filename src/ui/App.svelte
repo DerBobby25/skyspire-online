@@ -364,7 +364,7 @@
 
 <!-- The dungeon list shows many landscapes of its own and the raids are not on any floor, so behind them there is
      only a stone wall. The hall is just hidden, not removed: it keeps its place for when it is shown again. -->
-<div style:visibility={walled ? 'hidden' : 'visible'}>
+<div class={['hall', { gone: walled, covered: tab === 'tower' && summit && view.fight.isBoss }]}>
   <Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} summit={tab === 'tower' && summit} />
 </div>
 {#if walled}<div class={['plain', { ember: tab === 'raids' }]} aria-hidden="true"></div>{/if}
@@ -628,6 +628,9 @@
   nav .raid { border-color: #ff5a1f; background: linear-gradient(135deg, #ff9f4333, #e0240f66); color: #ffc08a; font-weight: 600; box-shadow: 0 0 10px #ff3b1466; }
   nav .raid.on { background: linear-gradient(135deg, #ffa62b, #e0240f); color: #fff; box-shadow: 0 0 18px #ff3b14; text-shadow: 0 1px 2px #5a0a00; }
   .page { grid-column: 1 / -1; }
+  .hall.gone { visibility: hidden; }
+  /* Only once the starry sky has fully opened over it; it is back at once when the sky closes. */
+  .hall.covered { visibility: hidden; transition: visibility 0s 4s; }
   /* A wall of dark grey blocks, a little darker towards the edges. */
   .plain {
     position: fixed; inset: 0; z-index: -1; pointer-events: none;
@@ -707,6 +710,14 @@
   .monster > svg { box-sizing: border-box; padding: 3rem max(5rem, calc(50% - 12rem)) 0; }
   svg:not(.boss) { filter: drop-shadow(0 8px 12px #0008); }
   svg.boss { filter: drop-shadow(0 0 12px var(--theme)); }
+  /* The summit boss is far too big and busy for glow filters, which are worked out anew on every frame. Its glow
+     is a still picture behind it instead. */
+  .arena svg.summit, .arena svg.summit :global(*) { filter: none; }
+  .arena svg.summit :global(.halo) { display: none; }
+  .arena .monster:has(> svg.summit.boss)::before {
+    content: ''; position: absolute; inset: -5% 0; pointer-events: none;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--theme) 45%, transparent), #0000);
+  }
   svg.dead { opacity: 0.15; }
   /* Same tiles as in the skill tree. */
   .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: 17rem; flex-shrink: 0; }
@@ -729,7 +740,8 @@
   .tip { left: 50%; translate: -50% 0; }
   .tile:first-child .tip { left: 0; translate: none; }
   .tile:last-child:not(:first-child) .tip { left: auto; right: 0; translate: none; }
-  .tile:hover .tip, .tile:focus-within .tip { display: block; }
+  /* Not after a mouse click, so the tooltip does not stay in the way of what is under it. */
+  .tile:hover .tip, .tile:has(:focus-visible) .tip { display: block; }
   ul { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex: 1; min-height: 0; overflow: auto; }
   li { padding: 0.15rem 0; }
   li:first-child { color: var(--text); }

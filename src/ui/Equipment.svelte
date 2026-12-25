@@ -69,5 +69,6 @@
   .tip.end { left: auto; right: 0; }
   .tip b, .tip span { display: block; }
   .tip b { color: var(--text); font-size: 0.85rem; }
-  .tile:hover .tip, .tile:focus-within .tip { display: block; }
+  /* Not after a mouse click, so the tooltip does not stay in the way of what is under it. */
+  .tile:hover .tip, .tile:has(:focus-visible) .tip { display: block; }
 </style>

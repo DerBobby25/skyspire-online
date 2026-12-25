@@ -22,8 +22,12 @@
       return `M${s.x.toFixed(1)} ${s.y.toFixed(1)}h0`;
     }).join(''),
   }));
-  const twinkling = Array.from({ length: 450 }, (_, i) => star(i + 40_000));
-  const bright = Array.from({ length: 80 }, (_, i) => star(i + 50_000));
+  // Every third star shares a beat.
+  const twinkling = [0, 1, 2].map((beat) => ({
+    late: -beat * 1.3,
+    dots: Array.from({ length: 150 }, (_, i) => star(i + 40_000 + beat * 1000)),
+    bright: Array.from({ length: 27 }, (_, i) => star(i + 50_000 + beat * 1000)),
+  }));
 </script>
 
 <div class={['sky', { on }]} style:--x="{origin.x}px" style:--y="{origin.y}px" aria-hidden="true">
@@ -42,24 +46,26 @@
     <ellipse cx="260" cy="200" rx="460" ry="320" fill="url(#nebula-blue)" />
     <ellipse cx="1320" cy="700" rx="520" ry="340" fill="url(#nebula-rose)" />
     <ellipse cx="1220" cy="330" rx="420" ry="420" fill="url(#nebula-gold)" opacity="0.55" />
-    {#each [[300, 60, 0], [1150, 20, 2.3], [820, 140, 4.1]] as [x, y, delay]}
-      <path class="shooting" style:animation-delay="{delay}s" d="M{x} {y}l-120 -60" stroke="#fff3c4" stroke-width="2.5" stroke-linecap="round" />
-    {/each}
   </svg>
-  <!-- Two layers, so that only the few twinkling stars are ever redrawn. -->
+  <!-- Nothing inside these pictures moves: each is drawn once, then only turned and faded. -->
   <svg class="field" viewBox="0 0 2000 2000" fill="none" stroke="#e4eaff" stroke-linecap="round">
     {#each dust as layer}<path d={layer.d} stroke-width={layer.size} opacity={layer.opacity} />{/each}
   </svg>
-  <svg class="field" viewBox="0 0 2000 2000">
-    <g fill="#fff">
-      {#each twinkling as s}<circle class="twinkle" style:animation-delay="{s.late}s" cx={s.x} cy={s.y} r={s.r} />{/each}
-    </g>
-    <g fill="#fff3c4">
-      {#each bright as s}
-        <path class="twinkle" style:animation-delay="{s.late}s" d="M{s.x} {s.y - 10}Q{s.x} {s.y} {s.x + 10} {s.y}Q{s.x} {s.y} {s.x} {s.y + 10}Q{s.x} {s.y} {s.x - 10} {s.y}Q{s.x} {s.y} {s.x} {s.y - 10}Z" />
-      {/each}
-    </g>
-  </svg>
+  {#each twinkling as layer}
+    <svg class="field twinkle" style:animation-delay="0s, {layer.late}s" viewBox="0 0 2000 2000">
+      <g fill="#fff">
+        {#each layer.dots as s}<circle cx={s.x} cy={s.y} r={s.r} />{/each}
+      </g>
+      <g fill="#fff3c4">
+        {#each layer.bright as s}
+          <path d="M{s.x} {s.y - 10}Q{s.x} {s.y} {s.x + 10} {s.y}Q{s.x} {s.y} {s.x} {s.y + 10}Q{s.x} {s.y} {s.x - 10} {s.y}Q{s.x} {s.y} {s.x} {s.y - 10}Z" />
+        {/each}
+      </g>
+    </svg>
+  {/each}
+  {#each [[19, 7, 0], [72, 2, 2.3], [51, 16, 4.1]] as [left, top, delay]}
+    <i class="shooting" style:left="{left}%" style:top="{top}%" style:animation-delay="{delay}s"></i>
+  {/each}
   <i class="edge"></i>
 </div>
 
@@ -78,17 +84,18 @@
   }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .field { inset: auto; left: 50%; top: 50%; width: 145vmax; height: 145vmax; margin: -72.5vmax; animation: turn 240s linear infinite; will-change: transform; }
-  .twinkle { animation: twinkle 2s ease-in-out infinite alternate; }
-  .shooting { opacity: 0; animation: shoot 6s linear infinite; }
+  .field.twinkle { animation: turn 240s linear infinite, twinkle 2s ease-in-out infinite alternate; will-change: transform, opacity; }
+  /* A streak pointing the way it flies, brightest at its head. */
+  .shooting { position: absolute; width: 9vmax; height: 2.5px; border-radius: 2px; background: linear-gradient(90deg, #0000, #fff3c4); rotate: 26.5deg; opacity: 0; animation: shoot 6s linear infinite; }
   /* A ring of light on the rim of the opening. */
   .edge { position: absolute; left: var(--x); top: var(--y); width: 20vmax; height: 20vmax; margin: -10vmax; border-radius: 50%; border: 0.4vmax solid #fff3c4; box-shadow: 0 0 3vmax #c9a6ff, inset 0 0 3vmax #c9a6ff; opacity: 0; }
   .on .edge { animation: rim 2.6s cubic-bezier(0.5, 0, 0.3, 1) 1.3s; }
   @keyframes rim { 0% { transform: scale(0); opacity: 1; } 70% { opacity: 0.8; } 100% { transform: scale(15); opacity: 0; } }
   @keyframes turn { to { transform: rotate(360deg); } }
   @keyframes twinkle { from { opacity: 0.15; } to { opacity: 1; } }
-  @keyframes shoot { 0% { opacity: 0; transform: translate(0, 0); } 3% { opacity: 1; } 14% { opacity: 0; transform: translate(320px, 160px); } 100% { opacity: 0; transform: translate(320px, 160px); } }
+  @keyframes shoot { 0% { opacity: 0; translate: 0 0; } 3% { opacity: 1; } 14% { opacity: 0; translate: 20vmax 10vmax; } 100% { opacity: 0; translate: 20vmax 10vmax; } }
   @media (prefers-reduced-motion: reduce) {
     .sky, .sky.on { clip-path: none; transition: visibility 0s; }
-    .field, .twinkle, .shooting, .edge { animation: none; }
+    .field, .field.twinkle, .shooting, .edge { animation: none; }
   }
 </style>
