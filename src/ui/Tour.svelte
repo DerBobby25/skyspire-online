@@ -67,8 +67,8 @@
       target: '.tools',
       title: 'Currencies and tools',
       text: [
-        'Your coins and Boss Souls, then the system log, sound, and settings.',
-        'Behind the gear button, Export save and Import save move your progress to another device.',
+        'Your coins and Boss Souls, then the system log and the settings.',
+        'Behind the gear button are the volume of each sound, and Export save and Import save to move your progress to another device.',
       ],
     },
     {
