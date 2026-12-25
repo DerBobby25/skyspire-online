@@ -9,6 +9,7 @@
   import HeroPortrait from './HeroPortrait.svelte';
   import { AURA_FPS, AURA_FRAMES, AURA_PAD } from './pixel/auraArt';
   import { FINE } from './pixel/fine';
+  import { HERO_VIEW } from './pixel/heroArt';
   import { requestAura, type Strips } from './pixel/painter';
 
   let { gear, look, relics }: { gear: Record<GearId, number>; look: Look; relics: Relic[] } = $props();
@@ -40,7 +41,7 @@
 </script>
 
 {#snippet layer(href: string)}
-  <svg class="layer" viewBox="0 0 100 140" aria-hidden="true">
+  <svg class="layer" viewBox={HERO_VIEW} aria-hidden="true">
     <svg x={-AURA_PAD} y={-AURA_PAD} {width} {height} viewBox="0 0 {width * FINE} {height * FINE}" overflow="hidden">
       <image {href} width={width * FINE * AURA_FRAMES} height={height * FINE} style:--run="{-width * FINE * AURA_FRAMES}px" style:animation="frames {AURA_FRAMES / AURA_FPS}s steps({AURA_FRAMES}) infinite" />
     </svg>

@@ -160,7 +160,7 @@ export function paintFront(aura: Aura, f: number): Canvas {
     }
   }
   if (stats.has('accuracy')) {
-    const x = 57, y = 37, r = 6 + Math.round(Math.cos(turn) * 2), spin = turn / 4;
+    const x = 54, y = 14, r = 6 + Math.round(Math.cos(turn) * 2), spin = turn / 4;
     for (let a = 0; a < 360; a += 4) c.dot(x + Math.cos(a / 57.3) * r, y + Math.sin(a / 57.3) * r, '#ff5b6e');
     for (let i = 0; i < 4; i++) {
       const a = spin + (i * Math.PI) / 2;

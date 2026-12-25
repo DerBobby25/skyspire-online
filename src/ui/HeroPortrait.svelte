@@ -4,7 +4,7 @@
   import { GEAR, MILESTONE, gearName, type GearId } from '../game/gear';
   import type { Look } from '../game/look';
   import { FINE } from './pixel/fine';
-  import { HERO_FPS, HERO_FRAMES, HERO_PAD } from './pixel/heroArt';
+  import { HERO_FPS, HERO_FRAMES, HERO_PAD, HERO_VIEW } from './pixel/heroArt';
   import { requestHero, type Strips } from './pixel/painter';
 
   let { gear, look }: { gear: Record<GearId, number>; look: Look } = $props();
@@ -30,7 +30,7 @@
   const width = 100 + HERO_PAD * 2, height = 140 + HERO_PAD * 2;
 </script>
 
-<svg class="portrait" viewBox="0 0 100 140" role="img" aria-label="Your hero. {worn.join(', ')}">
+<svg class="portrait" viewBox={HERO_VIEW} role="img" aria-label="Your hero. {worn.join(', ')}">
   <title>{worn.join('\n')}</title>
   {#if shown}
     <svg x={-HERO_PAD} y={-HERO_PAD} {width} {height} viewBox="0 0 {width * FINE} {height * FINE}" overflow="hidden">

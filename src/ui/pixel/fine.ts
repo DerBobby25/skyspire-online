@@ -9,6 +9,17 @@ export class Fine {
   readonly canvas: Canvas;
   /** Moves everything drawn from here on down by so many units, for breathing. */
   dy = 0;
+  /** Makes everything wider and taller about the middle of the ground line, such as a body under a head that
+   *  is to stay as large as it is. */
+  stretch = { x: 1, y: 1, ground: 0 };
+
+  private x(x: number): number {
+    return (50 + (x - 50) * this.stretch.x) * FINE;
+  }
+  private y(y: number): number {
+    const { y: by, ground } = this.stretch;
+    return (ground + (y - ground) * by + this.dy) * FINE;
+  }
 
   constructor(pad: number) {
     this.canvas = new Canvas(100 * FINE, 140 * FINE, pad * FINE);
@@ -18,10 +29,10 @@ export class Fine {
     return { ...o, round: (o.round ?? 4) * FINE, grain: (o.grain ?? 4) * FINE };
   }
   private points(points: Points): Points {
-    return points.map(([x, y]) => [x * FINE, (y + this.dy) * FINE]);
+    return points.map(([x, y]) => [this.x(x), this.y(y)]);
   }
   ellipse(x: number, y: number, rx: number, ry: number, colors: Ramp, o?: PaintOptions) {
-    this.canvas.ellipse(x * FINE, (y + this.dy) * FINE, rx * FINE, ry * FINE, colors, this.options(o));
+    this.canvas.ellipse(this.x(x), this.y(y), rx * this.stretch.x * FINE, ry * this.stretch.y * FINE, colors, this.options(o));
   }
   poly(points: Points, colors: Ramp, o?: PaintOptions) {
     this.canvas.poly(this.points(points), colors, this.options(o));
@@ -33,18 +44,18 @@ export class Fine {
   line(x0: number, y0: number, x1: number, y1: number, color: string, alpha = 255, width = 1) {
     const flat = Math.abs(x1 - x0) >= Math.abs(y1 - y0);
     for (let k = 0; k < width; k++) {
-      this.canvas.line(x0 * FINE + (flat ? 0 : k), (y0 + this.dy) * FINE + (flat ? k : 0), x1 * FINE + (flat ? 0 : k), (y1 + this.dy) * FINE + (flat ? k : 0), color, alpha);
+      this.canvas.line(this.x(x0) + (flat ? 0 : k), this.y(y0) + (flat ? k : 0), this.x(x1) + (flat ? 0 : k), this.y(y1) + (flat ? k : 0), color, alpha);
     }
   }
   /** A single fine pixel. */
   dot(x: number, y: number, color: string) {
-    this.canvas.dot(x * FINE, (y + this.dy) * FINE, color);
+    this.canvas.dot(this.x(x), this.y(y), color);
   }
   /** A square of one unit. */
   block(x: number, y: number, rgb: number[], alpha = 255) {
-    for (let v = 0; v < FINE; v++) for (let u = 0; u < FINE; u++) this.canvas.set(Math.round(x * FINE) + u, Math.round((y + this.dy) * FINE) + v, rgb, alpha);
+    for (let v = 0; v < FINE; v++) for (let u = 0; u < FINE; u++) this.canvas.set(Math.round(this.x(x)) + u, Math.round(this.y(y)) + v, rgb, alpha);
   }
   glow(x: number, y: number, r: number, color: string, strength?: number) {
-    this.canvas.glow(x * FINE, (y + this.dy) * FINE, r * FINE, color, strength);
+    this.canvas.glow(this.x(x), this.y(y), r * this.stretch.x * FINE, color, strength);
   }
 }
