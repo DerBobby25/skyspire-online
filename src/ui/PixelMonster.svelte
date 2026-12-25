@@ -4,19 +4,29 @@
   const files = import.meta.glob<string>('../assets/monsters/*/*.png', { eager: true, query: '?url', import: 'default' });
   const sheet = (name: string) => files[`../assets/monsters/${name}.png`]!;
 
-  /** Size of one frame in pixels, the row the figure stands on, and how large a pixel is in the svg. */
-  const figure = (name: string, width = 128, height = 128, ground = 122, size = 0.8) => ({ href: sheet(name), width, height, ground, size });
+  /** The room scripts/pixel leaves around every figure. */
+  const PAD = 12;
+  /** Size a figure is drawn in, the row it stands on, and how large one of its pixels is in the svg. */
+  const figure = (name: string, width = 128, height = 128, ground = 122, size = 0.8) =>
+    ({ href: sheet(name), width: width + PAD * 2, height: height + PAD * 2, ground: ground + PAD, size });
 
-  /** Per theme: the monsters in the order of their names, and the boss. Themes not listed are still drawn in lines. */
-  export const PIXELS: Record<number, { monsters: ReturnType<typeof figure>[]; boss: ReturnType<typeof figure> }> = {
-    0: {
-      monsters: ['thornling', 'boar', 'wisp', 'toadstool', 'weaver', 'snail'].map((name) => figure(`verdant/${name}`)),
-      boss: figure('verdant/warden', 192, 184, 170, 0.66),
-    },
-    4: {
-      monsters: ['sentry', 'eel', 'husk', 'jelly', 'turtle', 'toad'].map((name) => figure(`sunken/${name}`)),
-      boss: figure('sunken/regent', 192, 184, 170, 0.66),
-    },
+  /** An area of the tower: the figures of its monsters, in the order of their names, and its boss. */
+  const area = (folder: string, names: string[], boss: ReturnType<typeof figure>) => ({ monsters: names.map((name) => figure(`${folder}/${name}`)), boss });
+  const boss = (path: string) => figure(path, 192, 184, 170, 0.66);
+
+  /** Per theme. */
+  export const PIXELS: Record<number, ReturnType<typeof area>> = {
+    0: area('verdant', ['thornling', 'boar', 'wisp', 'toadstool', 'weaver', 'snail'], boss('verdant/warden')),
+    1: area('caverns', ['skitter', 'grub', 'bat', 'spider', 'toad', 'rattler'], boss('caverns/deepmaw')),
+    2: area('frost', ['fox', 'shard', 'lurker', 'owl', 'shiver', 'hoarshell'], boss('frost/matron')),
+    3: area('ember', ['hound', 'crawler', 'imp', 'snail', 'skull', 'stinger'], boss('ember/colossus')),
+    4: area('sunken', ['sentry', 'eel', 'husk', 'jelly', 'turtle', 'toad'], boss('sunken/regent')),
+    5: area('storm', ['harpy', 'golem', 'stalker', 'eye', 'roc', 'shroom'], boss('storm/sovereign')),
+    6: area('dunes', ['mummy', 'cactus', 'scorpion', 'viper', 'warden', 'skull'], boss('dunes/pharaoh')),
+    7: area('crimson', ['shade', 'chest', 'bat', 'imp', 'guard', 'portrait'], boss('crimson/countess')),
+    8: area('gearwork', ['sentinel', 'spider', 'golem', 'beetle', 'hound', 'drone'], boss('gearwork/engine')),
+    // Aethon waits behind the summit gate and is far larger than any other boss.
+    9: area('astral', ['seraph', 'wraith', 'watcher', 'paragon', 'comet', 'rift'], figure('astral/aethon', 256, 224, 216, 0.55)),
   };
 </script>
 

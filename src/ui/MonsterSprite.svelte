@@ -30,8 +30,8 @@
   let final = $derived(astral && rank === 'boss');
   /** These hover, so their shadow is smaller and pulses with them. */
   let floating = $derived(rank !== 'boss' && ['wisp', 'bat', 'jelly', 'skull', 'eye', 'ghost', 'seraph'].includes(shape));
-  /** Areas already redrawn in pixels. The dungeon's ancient bosses are still the old figures. */
-  let pixels = $derived(ancient ? undefined : PIXELS[theme]);
+  /** The figures in pixels. Only the dungeons' ancient bosses are still the old vector ones. */
+  let pixels = $derived(given === 'ancient' ? undefined : PIXELS[theme]);
 </script>
 
 {#if !pixels}<ellipse class={['shadow', { floating }]} cx="60" cy="92" rx="34" ry="5" fill="#000" opacity="0.45" />{/if}
@@ -67,12 +67,14 @@
           <path d="M60 40L{i % 2 ? 56 : 58} {i % 2 ? -62 : -84}L{i % 2 ? 64 : 62} {i % 2 ? -62 : -84}Z" transform="rotate({angle} 60 40)" />
         {/each}
       </g>
-      <path class="titan left" d="M50 38 C30 -14 -12 -44 -68 -40 C-48 -28 -48 -18 -56 -10 C-36 -16 -32 -6 -40 8 C-22 -2 -14 8 -22 24 C-6 14 4 24 -2 40 C14 30 24 40 20 56 C32 46 44 52 52 58 Z" />
-      <path class="titan right" d="M70 38 C90 -14 132 -44 188 -40 C168 -28 168 -18 176 -10 C156 -16 152 -6 160 8 C142 -2 134 8 142 24 C126 14 116 24 122 40 C106 30 96 40 100 56 C88 46 76 52 68 58 Z" />
+      {#if !pixels}
+        <path class="titan left" d="M50 38 C30 -14 -12 -44 -68 -40 C-48 -28 -48 -18 -56 -10 C-36 -16 -32 -6 -40 8 C-22 -2 -14 8 -22 24 C-6 14 4 24 -2 40 C14 30 24 40 20 56 C32 46 44 52 52 58 Z" />
+        <path class="titan right" d="M70 38 C90 -14 132 -44 188 -40 C168 -28 168 -18 176 -10 C156 -16 152 -6 160 8 C142 -2 134 8 142 24 C126 14 116 24 122 40 C106 30 96 40 100 56 C88 46 76 52 68 58 Z" />
+      {/if}
     </g>
   {/if}
 
-  {#if ancient}
+  {#if ancient && !pixels}
     <g aria-hidden="true">
       <!-- A dark sun with a rune wheel. -->
       <circle class="abyss" cx="60" cy="40" r="66" />
@@ -599,7 +601,7 @@
   </g>
 {/if}
 
-{#if ancient}
+{#if ancient && !pixels}
   <g aria-hidden="true">
     <!-- Horns that float above the head, and a third eye between them. -->
     <g class="horns">
