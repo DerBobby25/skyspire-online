@@ -29,6 +29,8 @@
   import CurrencyPlate from './CurrencyPlate.svelte';
   import { APP_VERSION, isIncompatible, isOutdated } from '../game/version';
   import UpdateNotice from './UpdateNotice.svelte';
+  import WhatsNew from './WhatsNew.svelte';
+  import { newsSince } from '../game/news';
   import StarSky from './StarSky.svelte';
   import SummitWaves from './SummitWaves.svelte';
   import Backdrop from './Backdrop.svelte';
@@ -44,6 +46,30 @@
 
   const STEP = 0.1;
   const MAX_CATCH_UP = 3600;
+
+  // Which news the player has had. Kept apart from the save and settled before loading, which moves the save
+  // on to this version whether or not the news has been read.
+  const NEWS_SEEN = 'skyspire-news-seen';
+  function lastNews(): string {
+    const stored = localStorage.getItem(NEWS_SEEN);
+    if (stored !== null) return stored;
+    let played = APP_VERSION;
+    try {
+      const save = localStorage.getItem('skyspire-save');
+      // Saves from before versions have none; someone new has nothing to catch up on.
+      if (save) played = String(JSON.parse(save).appVersion ?? '');
+    } catch {
+      // A damaged save is dealt with by loading it.
+    }
+    localStorage.setItem(NEWS_SEEN, played);
+    return played;
+  }
+  let newsSeen = $state(lastNews());
+
+  function sawNews() {
+    newsSeen = APP_VERSION;
+    localStorage.setItem(NEWS_SEEN, APP_VERSION);
+  }
 
   let game: GameState = loadGame();
   // The engine mutates `game`; the UI reads a fresh copy after each change.
@@ -309,7 +335,10 @@
   }
 
   function reset() {
-    if (confirm('Delete all progress and start over?')) replace(newGame());
+    if (!confirm('Delete all progress and start over?')) return;
+    // Someone starting over meets everything as it is.
+    sawNews();
+    replace(newGame());
   }
 
   onMount(() => {
@@ -413,9 +442,10 @@
       <SoundSettings />
       <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
       <Intro first={!toured} ontour={() => tour?.start()} />
+      <WhatsNew seen={newsSeen} held={outdated || !toured} onseen={sawNews} />
       <HeroDialog
         name={view.name}
-        held={outdated || !toured}
+        held={outdated || !toured || newsSince(newsSeen, APP_VERSION).length > 0}
         look={view.look}
         gear={view.gear}
         bind:editing={editingHero}
