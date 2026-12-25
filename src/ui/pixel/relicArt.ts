@@ -44,7 +44,7 @@ const KINDS: Record<RelicKind, { metal: Shape[]; stones: Shape[] }> = {
   earring: { metal: [(x, y) => hoop(12, 5.5, 4, 4, 1.8)(x, y) && !(x < 12 && y > 5), line(12, 9.5, 12, 12, 2), poly([11.5, 10], [18, 17], [15.5, 22], [7.5, 22], [5, 17])], stones: [gem(11.5, 17, 3.5)] },
   brooch: { metal: [gem(11.5, 11.5, 3, 11.5), gem(11.5, 11.5, 11.5, 3), line(5, 5, 18, 18, 2.4), line(18, 5, 5, 18, 2.4), oval(11.5, 11.5, 6, 6)], stones: [oval(11.5, 11.5, 3.2, 3.2)] },
   belt: { metal: [(x, y) => (x < 4 || x > 19) && y >= 9 && y <= 15, (x, y) => x >= 4 && x <= 19 && y >= 5 && y <= 19 && !(x >= 7 && x <= 16 && y >= 8 && y <= 16), (x, y) => x >= 7 && x <= 16 && (y === 11 || y === 12)], stones: [gem(11.5, 12, 3.5)] },
-  circlet: { metal: [poly([2, 19], [2, 6], [7, 12], [11.5, 3], [16, 12], [21, 6], [21, 19]), (x, y) => x >= 2 && x <= 21 && y >= 18 && y <= 21, oval(2.5, 5, 1.8, 1.8), oval(11.5, 3, 1.8, 1.8), oval(20.5, 5, 1.8, 1.8)], stones: [gem(11.5, 14.5, 3.2)] },
+  circlet: { metal: [poly([1.5, 19], [1.5, 5.5], [7, 12], [11.5, 3], [16, 12], [21.5, 5.5], [21.5, 19]), (x, y) => x >= 2 && x <= 21 && y >= 18 && y <= 21, oval(2.5, 5, 1.8, 1.8), oval(11.5, 3, 1.8, 1.8), oval(20.5, 5, 1.8, 1.8)], stones: [gem(11.5, 14.5, 3.2)] },
   talisman: { metal: [hoop(11.5, 4, 3.5, 3.5, 1.8), poly([5, 7], [18, 7], [21, 10], [15.5, 20], [11.5, 23], [7.5, 20], [2, 10])], stones: [gem(11.5, 13.5, 4, 5)] },
 };
 
@@ -56,7 +56,12 @@ export function paintKind(kind: RelicKind, rarity: number): Canvas {
   const shades = (base: string) => [mix(base, '#140a2a', 0.42), base, mix(base, '#ffffff', 0.55)].map(rgb);
   const metal = shades(color), jewel = shades(mix(stone, rarity === 5 ? '#ff4fa3' : '#2a1850', rarity === 5 ? 0 : 0.18));
   const { metal: bands, stones } = KINDS[kind];
-  const inside = (shapes: Shape[], x: number, y: number) => x >= 0 && y >= 0 && x < ICON && y < ICON && shapes.some((s) => s(x, y));
+  // All but the earring with its hook are the same on both sides: the right half takes its shape from the left, so
+  // that no side comes out a pixel wider. The light is still worked out for each side on its own.
+  const inside = (shapes: Shape[], x: number, y: number) => {
+    const u = kind !== 'earring' && x > 11 ? ICON - 1 - x : x;
+    return u >= 0 && y >= 0 && u < ICON && y < ICON && shapes.some((s) => s(u, y));
+  };
   const any = (x: number, y: number) => inside(bands, x, y) || inside(stones, x, y);
   for (let y = 0; y < ICON; y++) for (let x = 0; x < ICON; x++) {
     const layer = inside(stones, x, y) ? stones : inside(bands, x, y) ? bands : null;
