@@ -32,7 +32,6 @@
   import SummitWaves from './SummitWaves.svelte';
   import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
-  import DeathOverlay from './DeathOverlay.svelte';
   import Fallen from './Fallen.svelte';
   import EnemyStats from './EnemyStats.svelte';
   import HeroStats from './HeroStats.svelte';
@@ -361,7 +360,7 @@
   {/key}
 {/if}
 
-<main style:--theme={info.color} class={{ shake: view.respawn > 0, away: tab === 'dungeon' }}>
+<main style:--theme={info.color} class={{ away: tab === 'dungeon' }}>
   <header>
     <h1>
       <!-- A banner hanging from the top left corner of the page: flat under the title, then slanting up. -->
@@ -405,7 +404,7 @@
     </section>
   {/if}
 
-  <section class="panel profile">
+  <section class={['panel', 'profile', { shake: view.respawn > 0 }]}>
     {#if view.respawn > 0}<Fallen left={view.respawn} total={BALANCE.respawnTime} />{/if}
     {#key levelFlash}
       {#if levelFlash}<div class="levelup" aria-hidden="true"></div>{/if}
@@ -547,9 +546,7 @@
 
 </main>
 
-{#if view.respawn > 0 && tab === 'tower'}
-  <DeathOverlay left={view.respawn} total={BALANCE.respawnTime} />
-{/if}
+
 
 <style>
   main { max-width: 2560px; margin: 0 auto; padding: 1rem 1rem 0.25rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
