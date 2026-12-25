@@ -62,7 +62,10 @@
   }
   @media (prefers-reduced-motion: reduce) { span.damage { animation-name: rise; } }
   :global(:root[data-motion='reduced']) span.damage { animation-name: rise; animation-timing-function: ease-out; }
-  /* Minimal: the number stands where it is for a moment and goes. */
-  :global(:root[data-motion='minimal']) span { animation: hold 0.7s linear forwards; }
-  @keyframes hold { from, to { transform: none; } }
+  /* Minimal: it still rises, or numbers would pile up and hide each other, but without swelling or slamming. */
+  :global(:root[data-motion='minimal']) span { animation: drift 1.1s linear forwards; }
+  @keyframes drift {
+    65% { opacity: 1; }
+    100% { transform: translateY(-64px); opacity: 0; }
+  }
 </style>
