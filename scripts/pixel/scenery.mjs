@@ -6,6 +6,7 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BIOMES, SUMMIT_GATE, noise } from '../../src/ui/biomes.ts';
+import { beside, inView, litter, wallDetails } from './details.mjs';
 import { Canvas, bolt, crystal, flame, gear, png, ramp, spike, wave } from './lib.mjs';
 
 /** One painted pixel is this many units of the gate's drawing. Backdrop.svelte counts on it. */
@@ -14,7 +15,9 @@ const UNIT = 1.5;
 const VIEW = [39, -21, 422, 392];
 const FRAME = [-35, -36, 570, 411];
 const SUMMIT_FRAME = [-65, -144, 630, 519];
-const FLOOR = { w: 1600, h: 220 };
+/** What stands beside the gate. */
+const DECOR = [-330, -36, 1160, 440];
+const FLOOR = { w: 2000, h: 460 };
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const hex = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -83,7 +86,7 @@ const block = (x, y, b, bw, bh, colors, base, seed, w, h) => {
 
 // ---------------------------------------------------------------------------------------------------- walls
 
-const WALL = 192;
+const WALL = 384;
 
 /** The wall of an area, as a tile. */
 function wall(theme) {
@@ -95,7 +98,7 @@ function wall(theme) {
 
   if (theme === 0) {
     each((x, y) => block(x, y, courses(x, y, 32, 16, W, W), 32, 16, base, 0.45, 1, W, W));
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 180; i++) {
       const x = noise(i, 1) * W, y = noise(i, 2) * W;
       for (let k = 0; k < 90; k++) {
         const u = x + (noise(k, i) - 0.5) * 26, v = y + (noise(i, k) - 0.5) * 12;
@@ -122,7 +125,7 @@ function wall(theme) {
       const s = block(x, y, courses(x, y, 48, 32, W, W), 48, 32, base, 0.45, 4, W, W);
       return value(x, y, 24, W, W, 11) + (value(x, y, 6, W, W, 12) - 0.5) * 0.3 > 0.78 ? faint(0.12 + dither(x, y) * 0.05) : s;
     });
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 160; i++) {
       const x = Math.floor(noise(i, 4) * W), y = Math.floor(noise(i, 5) * W), r = 1 + Math.floor(noise(i, 6) * 2.5);
       for (let a = 0; a < 16; a++) wrap(x + Math.round(Math.cos(a / 2.55) * r), y + Math.round(Math.sin(a / 2.55) * r), faint(0.32));
     }
@@ -132,7 +135,7 @@ function wall(theme) {
       const n = value(x, y, 48, W, W, 3) * 0.6 + value(x, y, 16, W, W, 5) * 0.3 + value(x, y, 4, W, W, 8) * 0.1;
       return rgb(pick(sky.map((s) => s), (n - 0.28) * 1.8, x, y));
     });
-    for (let i = 0; i < (theme === 9 ? 170 : 60); i++) {
+    for (let i = 0; i < (theme === 9 ? 680 : 240); i++) {
       const x = Math.floor(noise(i, 14) * W), y = Math.floor(noise(i, 15) * W), big = noise(i, 16) > 0.93;
       const colour = rgb(mix(theme === 9 ? '#fff0c0' : '#d0c8ff', '#140a2c', noise(i, 17) * 0.55));
       wrap(x, y, colour);
@@ -150,7 +153,7 @@ function wall(theme) {
       ['.###.', '#...#', '#.#.#', '#...#', '.###.'], ['..#..', '.#.#.', '#...#', '#####', '.....'], ['#####', '..#..', '.###.', '..#..', '..#..'],
       ['.##..', '#..#.', '.##..', '..#..', '.###.'], ['.....', '.###.', '#.#.#', '.###.', '#...#'], ['#.#.#', '#.#.#', '.....', '#####', '.....'],
     ];
-    for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+    for (let row = 0; row < 16; row++) for (let col = 0; col < 16; col++) {
       if (noise(row, col + 2) < 0.52) continue;
       const x = col * 24 + 8, y = row * 24 + 7, g = GLYPHS[Math.floor(noise(col, row) * GLYPHS.length)];
       g.forEach((line, j) => [...line].forEach((p, i) => { if (p === '#') { wrap(x + i * 2, y + j * 2, faint(0.28)); wrap(x + i * 2 + 1, y + j * 2, faint(0.28)); wrap(x + i * 2, y + j * 2 + 1, base[1]); } }));
@@ -166,7 +169,7 @@ function wall(theme) {
     }
   } else if (theme === 8) {
     each((x, y) => block(x, y, courses(x, y, 64, 48, W, W), 64, 48, base, 0.44, 8, W, W));
-    for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+    for (let row = 0; row < 8; row++) for (let col = 0; col < 6; col++) {
       const x0 = col * 64 + (row % 2) * 32, y0 = row * 48;
       for (const [x, y] of [[6, 6], [56, 6], [6, 40], [56, 40], [32, 6]]) {
         wrap(x0 + x, y0 + y, faint(0.6)); wrap(x0 + x + 1, y0 + y, faint(0.4)); wrap(x0 + x, y0 + y + 1, faint(0.4)); wrap(x0 + x + 1, y0 + y + 1, base[0]); wrap(x0 + x + 2, y0 + y + 1, base[0]);
@@ -181,6 +184,7 @@ function wall(theme) {
       return block(x, y, b, 32, 16, base, 0.46, 3, W, W);
     });
   }
+  wallDetails(c, theme);
   return c;
 }
 
@@ -228,6 +232,7 @@ const VIEWS = [
       const at = px - (x + py * 0.35 + wave(f, x) * 2);
       return at > 0 && at < w && dither(px, py) < 0.3 ? [rgb('#f4ffc0'), 55] : null;
     });
+    inView[0](c, f);
     // A waterfall off the middle ridge.
     fill(c, 150, 150, 160, 232, (x, y) => [rgb(pick(['#8ad0c0', '#b8f0e0', '#f0fff8'], noise(x, (y - f * 5 + 400) % 20 >> 1), x, y)), 225]);
     for (const [x, y] of [[148, 232], [155, 235], [163, 233], [152, 238]]) c.ellipse(x + wave(f, x), y, 6, 3, ramp('#8ad0c0', '#b8f0e0', '#e0fff4', '#ffffff'), { edge: false });
@@ -244,6 +249,7 @@ const VIEWS = [
     const ROCKS = ramp('#0a0604', '#1a120c', '#2c2018', '#443024', '#5e4634');
     for (let i = 0; i < 16; i++) { const x = i * 19 + noise(i, 8) * 10, h = 24 + noise(i, 9) ** 2 * 90; c.poly([[x - 13, -2], [x + 13, -2], [x + 2, h * 0.7], [x, h]], ROCKS, { round: 8, tex: 0.8, grain: 4 }); if (i % 4 === f) c.dot(x, h + 8, '#9ad0f0'); }
     const GLOWING = [ramp('#0c2030', '#1c5a80', '#30a0c0', '#8ae8f0', '#e8ffff'), ramp('#1a0a30', '#4c2a86', '#7a4ac0', '#b48aee', '#f0e0ff')];
+    inView[1](c, f);
     // A still lake.
     fill(c, 0, 222, VW, VH, (x, y) => [rgb(pick(['#06141c', '#0c2430', '#143848'], 0.5 + Math.sin(x * 0.12 + y * 0.9 + f * 1.57) * 0.3 - (y - 222) / 90, x, y))]);
     for (const [x, y] of [[60, 232], [190, 240], [120, 250]]) c.line(x + wave(f, x) * 4, y, x + 22 + wave(f, x) * 4, y, '#4c90a0', 170);
@@ -266,6 +272,7 @@ const VIEWS = [
     disc(c, 60, 52, 12, '#f4faff'); disc(c, 65, 49, 11, '#14305a', 120);
     range(c, [[0, 170], [55, 90], [95, 150], [150, 66], [215, 160], [250, 120], [281, 155]], ['#2c4a78', '#46689a', '#7c9cc4'], { rough: 6, seed: 5, rim: '#e8f6ff' });
     fill(c, 0, 60, VW, 130, (x, y) => (c.px[(y * VW + x) * 4] < 130 && c.px[(y * VW + x) * 4 + 1] > 60 && y < 104 + noise(x >> 2, 9) * 24 && (Math.abs(x - 150) < (y - 62) * 0.6 || Math.abs(x - 55) < (y - 86) * 0.6) ? [rgb(pick(['#a8c8e8', '#d8ecfc', '#ffffff'], x < 150 && x > 120 || x < 55 ? 0.9 : 0.2, x, y))] : null));
+    inView[2](c, f);
     range(c, [[0, 190], [60, 165], [120, 205], [190, 150], [240, 200], [281, 175]], ['#1c3a68', '#2c5080', '#4c74a4'], { rough: 7, seed: 6, rim: '#b8dcf4' });
     for (let i = 0; i < 14; i++) pine(c, 4 + i * 21 + noise(i, 4) * 9, 226 + noise(i, 5) * 8, 30 + noise(i, 6) * 26, ramp('#08142c', '#10243c', '#1c3854', '#386080'));
     range(c, [[0, 222], [70, 236], [150, 226], [210, 242], [281, 224]], ['#7cacd0', '#b4d4ec', '#f0faff'], { rough: 4, seed: 8, rim: '#ffffff' });
@@ -286,6 +293,7 @@ const VIEWS = [
       const n = noise((x + f * 3) >> 3, y >> 2) * 0.5 + Math.sin(x * 0.07 + y * 0.35 + f * 1.57) * 0.25 + 0.3;
       return [rgb(pick(['#7a1a02', '#c83804', '#ff6a0c', '#ffa020', '#ffe060'], n, x, y))];
     });
+    inView[3](c, f);
     for (let i = 0; i < 12; i++) { const x = i * 25 + noise(i, 12) * 14, h = 8 + noise(i, 13) * 34; c.poly([[x - 15, 262], [x - 6, 232 - h * 0.4], [x + 2, 240 - h], [x + 16, 262]], ramp('#08030a', '#140808', '#240e0c', '#3c1810', '#8a3010'), { round: 6, tex: 0.7, grain: 3 }); }
     for (let i = 0; i < 30; i++) { const x = noise(i, 14) * VW + wave(f, i) * 3, y = 210 - ((noise(i, 15) * 190 + f * 9) % 190); c.dot(x, y, i % 3 ? '#ffb040' : '#fff0a0'); }
   },
@@ -296,6 +304,7 @@ const VIEWS = [
       return at > 0 && at < w && dither(px, py) < 0.55 * (1 - py / 230) ? [rgb('#c0fff0'), 80] : null;
     });
     range(c, [[0, 165], [50, 140], [110, 180], [170, 130], [230, 175], [281, 150]], ['#0a3c44', '#0e4a50', '#145c60'], { rough: 8, seed: 11 });
+    inView[4](c, f);
     const STONE = ramp('#04181c', '#103438', '#1c5050', '#2c6c66', '#4c9486');
     const column = (x, top, w) => {
       c.poly([[x - w, 240], [x - w, top + 6], [x - w * 0.3, top], [x, top + 9], [x + w * 0.6, top + 2], [x + w, top + 8], [x + w, 240]], STONE, { round: w, tex: 0.6, grain: 4 });
@@ -341,6 +350,7 @@ const VIEWS = [
       c.poly([[x - 4, y], [x - 3, y - h], [x, y - h - 9], [x + 3, y - h], [x + 4, y]], ramp('#14102c', '#2c2260', '#4a3c8a', '#7a68b8', '#c0b0f0'), { round: 3 });
       c.glow(x, y - h - 9, 5, '#d8ceff', 0.8);
     }
+    inView[5](c, f);
     fill(c, 132, d, 137, d + 40, (x, y) => (dither(x, y + f * 3) < 0.7 - (y - d) / 70 ? [rgb('#c0e8ff')] : null));
     for (const [x, y, s, seed] of [[10, 234, 1.4, 4], [80, 248, 1.3, 5], [160, 240, 1.5, 6], [240, 246, 1.4, 7], [120, 262, 1.6, 8], [281, 232, 1, 9]]) cloud(x + wave(f, seed) * 2, y, s, seed % 2 ? FAR : ramp('#3c3078', '#5a4c98', '#7a6cb8', '#a498d8', '#d0c8f4'), seed);
   },
@@ -358,6 +368,7 @@ const VIEWS = [
     };
     pyramid(226, 190, 60, 52); pyramid(160, 204, 104, 88);
     range(c, [[0, 196], [50, 182], [130, 212], [200, 194], [281, 216]], ['#a86c28', '#c88c34', '#e0aa48'], { rough: 2, seed: 15, rim: '#fcd880' });
+    inView[6](c, f);
     // Palms by the water.
     fill(c, 176, 222, 250, 236, (x, y) => (((x - 213) / 37) ** 2 + ((y - 229) / 6) ** 2 < 1 ? [rgb(pick(['#1c5c8c', '#2c84ac', '#6cc4d8'], 0.4 + Math.sin(x * 0.3 + y + f * 1.57) * 0.3, x, y))] : null));
     for (const [x, h, lean] of [[190, 52, -8], [240, 66, 10], [252, 40, 4]]) {
@@ -392,6 +403,7 @@ const VIEWS = [
     for (let x = 86; x < 204; x += 10) c.poly([[x, 178], [x + 6, 178], [x + 6, 186], [x, 186]], KEEP, { edge: false });
     fill(c, 132, 204, 150, 236, (x, y) => (Math.hypot(x - 141, Math.min(0, y - 214)) < 9 ? [rgb(pick(['#ff9a2a', '#c85010', '#481408'], (y - 204) / 34, x, y))] : null));
     range(c, [[0, 230], [70, 236], [141, 226], [200, 240], [281, 228]], ['#0c0308', '#14050e', '#200914'], { rough: 4, seed: 18 });
+    inView[7](c, f);
     // Rose bushes and a bare tree.
     for (const [x, dir] of [[14, 1], [268, -1]]) {
       c.tube([[x, 262], [x + dir * 8, 220], [x - dir * 6, 190], [x + dir * 4, 150]], 7, 2, KEEP, { tex: 0.5 });
@@ -423,6 +435,7 @@ const VIEWS = [
     }
     for (const [y, r] of [[60, 5], [196, 7]]) { c.tube([[0, y], [90, y], [180, y], [281, y]], r, r, COPPER, { tex: 0.4 }); for (let x = 24; x < 281; x += 56) c.tube([[x, y - r - 2], [x, y], [x, y], [x, y + r + 2]], 3, 3, BRASS); }
     c.tube([[232, 60], [232, 110], [232, 150], [232, 236]], 6, 6, COPPER, { tex: 0.4 });
+    inView[8](c, f);
     // Vats of molten metal.
     for (const x of [58, 206]) {
       c.poly([[x - 26, 214], [x + 26, 214], [x + 20, 250], [x - 20, 250]], IRON, { round: 8, tex: 0.4 });
@@ -453,6 +466,7 @@ const VIEWS = [
       c.ellipse(x, y, r, r, around(color, 0.8), { tex: 0.5, grain: 5 });
       for (let a = 0; a < 6.3; a += 0.05) { const px = x + Math.cos(a) * r * 1.9, py = y + Math.sin(a) * r * 0.45 - Math.cos(a) * r * 0.25; if (Math.sin(a) > 0 || Math.hypot(px - x, py - y) > r) c.dot(px, py, '#e8c56a'); }
     }
+    inView[9](c, f);
     // The throne itself, far away, on a broken rock.
     const DARK = ramp('#04020a', '#0a0618', '#120a28', '#1c1040', '#3c2870');
     c.poly([[84, 232], [198, 232], [176, 248], [150, 260], [122, 250]], DARK, { round: 8, tex: 0.9, grain: 4 });
@@ -643,6 +657,13 @@ function gatePicture(theme) {
   return c;
 }
 
+/** What stands and hangs beside the gate, in front of wall and floor. */
+function decorPicture(theme) {
+  const c = new Canvas(Math.round(DECOR[2] / UNIT), Math.round(DECOR[3] / UNIT));
+  beside(c, theme, mapping(DECOR));
+  return c;
+}
+
 // ---------------------------------------------------------------------------------------------------- floors
 
 const MARK = ['#4f9a52', '#8a7059', '#8cc4e0', '#ff8a2a', '#3fd0c0', '#8a7cc0', '#c8a060', '#c92a4a', '#8c9cb4', '#c8b070'];
@@ -698,6 +719,7 @@ function floorPicture(theme) {
       else { for (let i = -s; i <= s; i++) c.dot(x + i, y, color); for (let i = -s / 2; i <= s / 2; i++) c.dot(x, y + i, color); c.glow(x, y, s, '#ffe9b0', 0.35); }
     }
   });
+  litter(c, theme, w, h);
   fill(c, 0, 0, w, 2, () => [rgb(B.trim)]);
   return c;
 }
@@ -888,12 +910,12 @@ for (const [name, c] of Object.entries(shared)) save(name, c);
 
 for (let theme = 0; theme < BIOMES.length; theme++) {
   if (process.argv[3] !== undefined && Number(process.argv[3]) !== theme) continue;
-  const pictures = { wall: wall(theme), view: view(theme), gate: gatePicture(theme), floor: floorPicture(theme), ceiling: ceiling(theme), danger: dangerPicture(BIOMES[theme].gate, FRAME) };
+  const pictures = { wall: wall(theme), view: view(theme), gate: gatePicture(theme), floor: floorPicture(theme), decor: decorPicture(theme), ceiling: ceiling(theme), danger: dangerPicture(BIOMES[theme].gate, FRAME) };
   for (const [name, c] of Object.entries(pictures)) if (name !== 'ceiling' || theme !== 5 && theme !== 9) save(`${name}-${theme}`, c.sheet ?? c);
   if (!preview) continue;
   // The area put together, as the page shows it.
-  const S = new Canvas(520, 420);
-  const origin = [-140, -100];
+  const S = new Canvas(720, 460);
+  const origin = [-290, -100];
   const lay = (src, x, y, clip) => {
     for (let v = 0; v < src.h; v++) for (let u = 0; u < src.w; u++) {
       const s = (v * src.w + u) * 4, a = src.px[s + 3];
@@ -909,6 +931,7 @@ for (let theme = 0; theme < BIOMES.length; theme++) {
   lay(pictures.gate, ...at(FRAME));
   const floorY = at([0, 370])[1];
   lay(pictures.floor, at([250, 0])[0] - FLOOR.w / 2, floorY);
+  lay(pictures.decor, ...at(DECOR));
   for (let x = 0; x < S.w; x += CEIL.w) lay(pictures.ceiling, x, 0);
   writeFileSync(`${preview}/scene-${theme}.png`, png(S.w, S.h, S.px));
 }

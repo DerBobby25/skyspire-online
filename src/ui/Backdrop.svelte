@@ -11,9 +11,10 @@
   const FRAME: Rect = [-35, -36, 570, 411];
   const SUMMIT_FRAME: Rect = [-65, -144, 630, 519];
   const SIGIL: Rect = [-86, -156, 672, 672];
-  const WALL = 192 * UNIT;
+  const DECOR: Rect = [-330, -36, 1160, 440];
+  const WALL = 384 * UNIT;
   const CEILING = { width: 384 * UNIT, height: 96 * UNIT };
-  const FLOOR = { width: 1600 * UNIT, height: 220 * UNIT };
+  const FLOOR = { width: 2000 * UNIT, height: 460 * UNIT };
 </script>
 
 <script lang="ts">
@@ -113,8 +114,13 @@
   {/if}
 
   <div class="floor" style:top="{floor}px" style:background={biome.gap}>
-    <img src={picture(`floor-${theme}`)} style:left="{cx - (FLOOR.width / 2) * scale}px" style:width="{FLOOR.width * scale}px" style:height="{FLOOR.height * scale}px" alt="" />
+    <img src={picture(`floor-${theme}`)} style:left="{cx - (FLOOR.width / 2) * scale}px" style:width="{FLOOR.width * scale}px" style:height="{FLOOR.height * scale}px" style:min-height="100%" alt="" />
   </div>
+
+  <!-- A summit's gate stands alone. -->
+  {#if !summit}
+    <img src={picture(`decor-${theme}`)} style={place(DECOR)} alt="" />
+  {/if}
 
   <!-- Nothing hangs from the open sky. -->
   {#if theme !== 5 && theme !== 9}
