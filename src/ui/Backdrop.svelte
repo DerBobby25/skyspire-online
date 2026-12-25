@@ -4,7 +4,20 @@
   import { BIOMES, SUMMIT_GATE, along, noise, pathOf } from './biomes';
   import Weather from './Weather.svelte';
 
-  let { theme, color, boss = false, summit = false }: { theme: number; color: string; boss?: boolean; summit?: boolean } = $props();
+  let { theme, color, boss = false, summit = false, preview = false }: {
+    theme: number;
+    color: string;
+    boss?: boolean;
+    summit?: boolean;
+    /** A small still picture filling its parent, instead of the hall behind the page. */
+    preview?: boolean;
+  } = $props();
+
+  // Several can be on the page at once, so what they define needs names of their own.
+  const uid = $props.id();
+  const ids = { stones: `${uid}-stones`, sky: `${uid}-sky`, foot: `${uid}-foot`, blood: `${uid}-blood`, arch: `${uid}-arch` };
+  let boxWidth = $state(0);
+  let boxHeight = $state(0);
 
   let biome = $derived(BIOMES[theme]!);
   let gate = $derived(summit ? SUMMIT_GATE : biome.gate);
@@ -110,7 +123,18 @@
     }).join('');
   });
 
+  // A preview has no stage to follow: the gate simply stands in its middle.
+  $effect(() => {
+    if (!preview || !boxWidth) return;
+    width = boxWidth;
+    height = boxHeight;
+    cx = boxWidth / 2;
+    floor = boxHeight * 0.85;
+    scale = Math.min(floor / 385, boxWidth / 465);
+  });
+
   onMount(() => {
+    if (preview) return;
     let frame = 0;
     const follow = () => {
       frame = requestAnimationFrame(follow);
@@ -132,10 +156,10 @@
   });
 </script>
 
-<div class={['backdrop', { boss }]} bind:this={box} style:--theme={color} aria-hidden="true">
+<div class={['backdrop', { boss, preview }]} bind:this={box} bind:clientWidth={boxWidth} bind:clientHeight={boxHeight} style:--theme={color} aria-hidden="true">
   <svg>
     <defs>
-      <pattern id="stones" width={[50, 120, 64, 90, 84, 60, 96, 72, 100, 120][theme]} height={[26, 90, 40, 80, 60, 60, 48, 96, 100, 120][theme]} patternUnits="userSpaceOnUse" patternTransform="translate({tx} {ty}) scale({scale})">
+      <pattern id={ids.stones} width={[50, 120, 64, 90, 84, 60, 96, 72, 100, 120][theme]} height={[26, 90, 40, 80, 60, 60, 48, 96, 100, 120][theme]} patternUnits="userSpaceOnUse" patternTransform="translate({tx} {ty}) scale({scale})">
         <g fill="none" stroke={biome.joint} stroke-opacity="0.16">
           {#if theme === 0}
             <path d="M0 0H50 M0 13H50 M12 0V13 M37 13V26" />
@@ -177,23 +201,23 @@
           {/if}
         </g>
       </pattern>
-      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={ids.sky} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color={biome.sky[0]} />
         <stop offset="1" stop-color={biome.sky[1]} />
       </linearGradient>
-      <linearGradient id="foot" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={ids.foot} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#000" stop-opacity="0.6" />
         <stop offset="1" stop-color="#000" stop-opacity="0" />
       </linearGradient>
-      <radialGradient id="blood" cx="0.5" cy="0.75" r="0.75">
+      <radialGradient id={ids.blood} cx="0.5" cy="0.75" r="0.75">
         <stop offset="0" stop-color="#ff2a2a" stop-opacity="0.5" />
         <stop offset="1" stop-color="#2a0008" stop-opacity="0.65" />
       </radialGradient>
-      <clipPath id="arch"><path d={hole} /></clipPath>
+      <clipPath id={ids.arch}><path d={hole} /></clipPath>
     </defs>
 
     <rect {width} {height} fill={biome.wall} />
-    <rect {width} {height} fill="url(#stones)" />
+    <rect {width} {height} fill="url(#{ids.stones})" />
     {#if theme === 5}
       <g fill={biome.joint} opacity="0.12">
         {#each { length: 14 }, i}
@@ -216,8 +240,8 @@
         {/each}
       </g>
     {/if}
-    <g clip-path="url(#arch)">
-      <rect x="40" y="20" width="420" height="350" fill="url(#sky)" />
+    <g clip-path="url(#{ids.arch})">
+      <rect x="40" y="20" width="420" height="350" fill="url(#{ids.sky})" />
       <circle cx="340" cy="120" r="26" fill="var(--theme)" opacity="0.45" />
       <g fill="var(--theme)">
         {#if theme === 0}
@@ -298,7 +322,7 @@
 
       {#if summit}
         <!-- Two great doors that part when the boss is called. -->
-        <g clip-path="url(#arch)">
+        <g clip-path="url(#{ids.arch})">
           {#each [['left', 'M30 -30H250V370H30Z'], ['right', 'M250 -30H470V370H250Z']] as [side, d]}
             <g class={['door', side, { open: boss }]}>
               <path {d} fill="#1b1030" stroke="#e8c56a" stroke-width="4" />
@@ -434,7 +458,7 @@
       {#if boss}
         <!-- A boss is waiting: the sky burns, the arch grows teeth and fires light up. -->
         <g class="danger">
-          <path d={hole} fill="url(#blood)" />
+          <path d={hole} fill="url(#{ids.blood})" />
           <path class="pulse" d={rim} fill="none" stroke="#ff3b3b" stroke-width="34" stroke-opacity="0.25" />
           <path d={rim} fill="none" stroke="#8d2630" stroke-width="13" />
           <path d={rim} fill="none" stroke="#2a0a10" stroke-width="13" stroke-dasharray="2 26" />
@@ -474,7 +498,7 @@
     <path d="M{cx - 74 * scale} {floor}H{cx + 74 * scale}L{cx + 74 * scale * ((height - floor) / (150 * scale) + 1)} {height}H{cx - 74 * scale * ((height - floor) / (150 * scale) + 1)}Z"
       fill="var(--theme)" fill-opacity="0.14" stroke="var(--theme)" stroke-opacity="0.4" stroke-width="3" />
     <!-- Shade where wall and floor meet. -->
-    <rect y={floor} {width} height={14 * scale} fill="url(#foot)" />
+    <rect y={floor} {width} height={14 * scale} fill="url(#{ids.foot})" />
     <path d="M0 {floor}H{width}" stroke={biome.trim} stroke-width="3" />
 
     {#if theme === 0}
@@ -490,7 +514,7 @@
     {/if}
   </svg>
 </div>
-<Weather {theme} />
+{#if !preview}<Weather {theme} />{/if}
 
 <style>
   .backdrop {
@@ -498,6 +522,7 @@
   }
   svg { width: 100%; height: 100%; }
   .boss { opacity: 0.95; }
+  .preview { position: absolute; z-index: 0; opacity: 1; }
   .danger { animation: appear 0.5s ease-out; }
   .pulse { animation: pulse 1.4s ease-in-out infinite alternate; }
   .eyes { animation: pulse 0.7s ease-in-out infinite alternate; }

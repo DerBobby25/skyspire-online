@@ -10,6 +10,7 @@
   import { floorInfo } from '../game/floors';
   import { format, formatHp } from '../game/format';
   import type { GameState } from '../game/state';
+  import Backdrop from './Backdrop.svelte';
   import Bar from './Bar.svelte';
   import DamageNumbers, { type Float } from './DamageNumbers.svelte';
   import DungeonMap from './DungeonMap.svelte';
@@ -40,8 +41,6 @@
   );
   let enraged = $derived((run?.fight?.elapsed ?? 0) - enrageAfter(room?.kind, run?.tier ?? 0));
   let tiers = $derived(unlockedTiers(view.highestFloor).reverse());
-  // The lobby shows off the boss of the newest dungeon, or of the first one while it is still locked.
-  let preview = $derived(tiers[0] ?? nextTier(view.highestFloor));
 
   const clock = (ms: number) => {
     const seconds = Math.ceil(ms / 1000);
@@ -55,8 +54,21 @@
   }
 </script>
 
+{#snippet scene(tier: number)}
+  {const info = $derived(floorInfo(tier))}
+  <!-- The dungeon's own landscape with its boss in front; it only moves under the mouse. -->
+  <span class="scene" style:--theme={info.color}>
+    <Backdrop theme={info.index} color={info.color} preview />
+    <svg viewBox="-4 -20 128 116" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <MonsterSprite theme={info.index} index={0} rank="ancient" />
+    </svg>
+  </span>
+{/snippet}
+
 {#if !run}
-  <div class="lobby">
+  <!-- The hall behind the page takes its place from the whole lobby. -->
+  <div class="lobby" data-stage>
+  <i class="groundline" data-ground aria-hidden="true"></i>
   <div class="panel">
   <div class="head">
     <h2><Icon name="gate" /> Dungeons</h2>
@@ -67,15 +79,19 @@
   </small>
   <div class="list">
     <div class="entry locked">
-      <span class="art-gate"><Icon name="lock" size="3rem" /></span>
+      <div class="window">
+        {@render scene(nextTier(view.highestFloor))}
+        <span class="seal"><Icon name="lock" size="3.5rem" /></span>
+      </div>
       <b>Floor {nextTier(view.highestFloor)} dungeon</b>
       <small>Unlocks when you reach floor {nextTier(view.highestFloor)}.</small>
     </div>
     {#each tiers as tier (tier)}
       {const left = $derived(cooldownLeft(view, tier, now))}
       <div class="entry" style:--theme={floorInfo(tier).color}>
-        <span class="art-gate"><Icon name="gate" size="3.5rem" /></span>
+        <div class="window">{@render scene(tier)}</div>
         <b>Floor {tier} dungeon · {floorInfo(tier).theme}</b>
+        <small>Boss: Ancient {floorInfo(tier).boss}</small>
         <small>Recommended strength: floor {difficultyFloor(tier) + DUNGEON.recommendedExtra}</small>
         <small>{view.dungeon.cleared.includes(tier) ? '✔ Cleared' : 'First clear: Boss Soul and a bigger reward'}</small>
         <button disabled={!canEnter(view, tier, now)} onclick={() => act((s) => enterDungeon(s, tier, Date.now()))}>
@@ -84,16 +100,6 @@
       </div>
     {/each}
   </div>
-  </div>
-  <div class="stage" data-stage>
-    <i class="groundline" data-ground aria-hidden="true"></i>
-    <div class={['monster', { sealed: !tiers.length }]} style:--theme={floorInfo(preview).color}>
-      <svg viewBox="-4 -20 128 116" preserveAspectRatio="xMidYMax meet" class="big ancient" aria-hidden="true">
-        <MonsterSprite theme={floorInfo(preview).index} index={0} rank="ancient" />
-      </svg>
-    </div>
-    <h2>Ancient {floorInfo(preview).boss}</h2>
-    <small>{tiers.length ? `Waits at the end of the floor ${preview} dungeon.` : `Sealed until you reach floor ${preview}.`}</small>
   </div>
   </div>
 {:else}
@@ -263,7 +269,17 @@
 {/if}
 
 <style>
-  .art-gate { display: flex; justify-content: center; padding: 0.6rem; border-radius: 6px; color: var(--theme, var(--muted)); background: color-mix(in srgb, var(--theme, #888) 16%, transparent); }
+  .window { position: relative; overflow: hidden; height: clamp(12rem, 32vh, 22rem); border-radius: 6px; border: 1px solid color-mix(in srgb, var(--theme, #888) 45%, transparent); content-visibility: auto; }
+  .scene { position: absolute; inset: 0; }
+  /* Stands on the floor line of the landscape behind it. */
+  .scene > svg { position: absolute; z-index: 1; left: 0; bottom: 9%; width: 100%; height: 74%; overflow: visible; }
+  .entry:hover .scene > svg { filter: drop-shadow(0 0 10px var(--theme)); }
+  /* Still pictures cost next to nothing; only the one under the mouse comes to life, with its glow. */
+  .entry:not(:hover) .scene :global(*) { animation: none !important; filter: none !important; }
+  /* What is still locked shows as a shadow. */
+  .locked .scene { filter: grayscale(1) brightness(0.55); }
+  .entry.locked .scene > svg { filter: brightness(0) !important; }
+  .seal { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; color: #e8e2d6; filter: drop-shadow(0 2px 6px #000); }
   .emblem { display: flex; justify-content: center; color: var(--muted); }
   .emblem.gold { color: var(--gold); }
   .emblem.shop { color: #6ee7a0; }
@@ -285,8 +301,8 @@
     display: flex; flex-direction: column; gap: 0.6rem;
   }
   /* The same columns as the tower: menus on the left, the scenery and its enemy on the right. */
-  .lobby, .run { display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
-  .lobby > .panel { grid-column: 1 / 3; }
+  .run { display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
+  .lobby { display: block; position: relative; min-height: var(--stage); }
   .hero { grid-column: 1; grid-row: 1; }
   .figure { position: relative; height: 17rem; flex-shrink: 0; }
   .jolt { height: 100%; }
@@ -302,13 +318,12 @@
   .stage h3 { font-size: 1.3rem; height: 2rem; line-height: 2rem; }
   .stage > :global(.bar) { width: min(100%, 34rem); }
   @media (min-width: 1700px) {
-    .lobby, .run { grid-template-columns: minmax(18rem, 21rem) minmax(20rem, 25rem) minmax(24rem, 1fr); }
+    .run { grid-template-columns: minmax(18rem, 21rem) minmax(20rem, 25rem) minmax(24rem, 1fr); }
   }
   /* Too narrow for side by side: the stage goes on top. */
   @media (max-width: 1150px) {
-    .lobby, .run { grid-template-columns: 1fr 1fr; }
+    .run { grid-template-columns: 1fr 1fr; }
     .stage { grid-column: 1 / -1; grid-row: 1; position: relative; top: 0; }
-    .lobby > .panel { grid-column: 1 / -1; grid-row: 2; }
     .hero, .buffs { grid-row: 2; }
   }
   .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
@@ -316,20 +331,19 @@
   h3 { font-size: 1rem; text-align: center; }
   small { color: var(--muted); }
   .souls { color: #c79bff; font-weight: 600; }
-  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.8rem; }
+  .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+  @media (max-width: 800px) { .list { grid-template-columns: 1fr; } }
   .entry { display: flex; flex-direction: column; gap: 0.4rem; border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; }
   .entry button { margin-top: auto; }
-  .locked { opacity: 0.55; border-style: dashed; }
+  .locked { border-style: dashed; }
+  .locked > b, .locked > small { opacity: 0.55; }
   /* Ends just below the floor line: under the two headings in a fight, at the top of the stage in the lobby. */
   .monster { position: relative; flex: none; height: calc(var(--ground) - 4.9rem); width: 100%; }
-  .lobby .monster { height: calc(var(--ground) + 1.2rem); }
   .monster svg { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
   .monster svg { filter: drop-shadow(0 8px 12px #0008); }
   .monster svg.big { filter: drop-shadow(0 0 12px var(--gold)); }
   /* The ancient boss reaches beyond its box with wings and horns. */
   .monster svg.ancient { overflow: visible; padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
-  .monster.sealed { opacity: 0.35; }
-  .lobby h2, .lobby .monster ~ small { position: relative; z-index: 1; text-shadow: 0 0 6px #000, 0 2px 3px #000; }
   /* Numbers to match the size of the enemy. */
   .monster :global(.layer span) { font-size: 2.6rem; }
   .monster :global(.layer span.crit) { font-size: 4rem; }
