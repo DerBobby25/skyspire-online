@@ -40,6 +40,7 @@ export const RELEASES: Release[] = [
         items: [
           'A new setting for animations, full, reduced or minimal, helps slower computers.',
           'Fights take much less work to draw, and look the same.',
+          'The settings can show the frame rate.',
         ],
       },
       {

@@ -4,6 +4,8 @@
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, setDrone, unlockSound } from './sound';
   import Settings from './Settings.svelte';
+  import FpsCounter from './FpsCounter.svelte';
+  import { fps } from './fps.svelte';
   import { motion } from './motion.svelte';
   import Intro from './Intro.svelte';
   import Tour from './Tour.svelte';
@@ -642,6 +644,7 @@
 </main>
 
 <Tour bind:this={tour} bind:tab ondone={finishTour} />
+{#if fps.shown}<FpsCounter />{/if}
 
 
 

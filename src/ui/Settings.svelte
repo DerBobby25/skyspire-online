@@ -1,5 +1,6 @@
-<!-- The gear button: everything there is to set, animations, sound and the save. -->
+<!-- The gear button: everything there is to set, animations, the frame rate, sound and the save. -->
 <script lang="ts">
+  import { fps, setFpsShown } from './fps.svelte';
   import { MOTIONS, motion, setMotion } from './motion.svelte';
   import { CHANNELS, play, setSoundOn, setVolume, soundSettings, soundVolumes, type Channel, type Sound } from './sound';
 
@@ -49,6 +50,10 @@
           {/each}
         </div>
         <small>{MOTIONS.find((m) => m.id === motion.level)!.text}</small>
+        <label>
+          <input type="checkbox" checked={fps.shown} onchange={(e) => setFpsShown(e.currentTarget.checked)} />
+          <span><b>Show FPS</b><small>Frames per second, in the bottom left corner.</small></span>
+        </label>
       </section>
       <section>
         <h3>Sound</h3>
