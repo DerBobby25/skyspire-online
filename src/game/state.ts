@@ -1,6 +1,6 @@
 import Decimal from 'break_infinity.js';
 import { defaultLook, type Look } from './look';
-import { enemyMaxHp } from './balance';
+import { monsterMaxHp } from './balance';
 import { newDungeonProgress, type DungeonProgress } from './dungeon';
 import { noGear, type GearId } from './gear';
 import type { Relic } from './relics';
@@ -88,7 +88,7 @@ export interface GameState {
 }
 
 export function newFight(floor: number, enemyIndex = 0): Fight {
-  const hp = enemyMaxHp(floor);
+  const hp = monsterMaxHp(floor);
   return { isBoss: false, enemyIndex, enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, timeLeft: 0 };
 }
 

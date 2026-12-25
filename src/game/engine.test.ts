@@ -132,8 +132,8 @@ describe('overkill', () => {
   });
 
   it('counts extra monsters for a single big hit, up to the boss room', () => {
-    // Floor 1 monsters have 34 HP and a level 1 hero hits for 5 * 1.08^n.
-    expect(strike(25).exploration).toBe(3); // 68 damage, 2 health bars
+    // Floor 1 monsters have 36.7 HP and a level 1 hero hits for 5 * 1.08^n.
+    expect(strike(25).exploration).toBe(2); // 68 damage, 1.9 health bars
     expect(strike(200).exploration).toBe(BALANCE.killsPerFloor);
     expect(strike(200).highestFloor).toBe(1);
   });
@@ -442,7 +442,7 @@ describe('summit floors', () => {
     expect(s.heroHp.gte(hp)).toBe(true);
     expect(canChallengeBoss(s)).toBe(true);
     challengeBoss(s);
-    expect(s.fight.enemyMaxHp.div(bossMaxHp(99)).toNumber()).toBeCloseTo(5.5 * 1.19);
+    expect(s.fight.enemyMaxHp.div(bossMaxHp(99)).toNumber()).toBeCloseTo(BALANCE.summitHpFactor * 1.19);
     expect(s.fight.timeLeft).toBe(150);
     expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(0.84 * BALANCE.bossDamageFactor);
   });
