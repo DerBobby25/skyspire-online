@@ -374,11 +374,11 @@
     </h1>
     <nav>
       <button class={{ on: tab === 'tower' }} aria-pressed={tab === 'tower'} onclick={() => (tab = 'tower')}><Icon name="tower" /> Tower</button>
-      <button class={{ on: tab === 'dungeon' }} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
       <button class={{ on: tab === 'skills' }} aria-pressed={tab === 'skills'} onclick={() => (tab = 'skills')}>
         <Icon name="hero" /> Skills
         {#if skillPoints(view) > 0}<span class="badge" title="Free skill points">{format(skillPoints(view))}</span>{/if}
       </button>
+      <button class={['challenge', { on: tab === 'dungeon' }]} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
     </nav>
     <div class="tools">
       <CurrencyPlate kind="coins" amount={format(view.coins)} />
@@ -581,6 +581,9 @@
   .on { border-color: var(--accent); }
   nav { display: flex; gap: 0.3rem; }
   nav .on { background: var(--accent); color: var(--bg); font-weight: 600; }
+  /* Orange and set a little apart: a challenge, not one of the everyday views. */
+  nav .challenge { margin-left: 0.7rem; border-color: #ff9f43; color: #ffb366; }
+  nav .challenge.on { background: #ff9f43; color: #241200; }
   .page { grid-column: 1 / -1; }
   .skills { display: flex; flex-direction: column; gap: 0.6rem; }
   .badge { display: inline-block; min-width: 1.3rem; margin-left: 0.2rem; padding: 0 0.3rem; border-radius: 0.7rem; background: var(--gold); color: #1a1200; font-size: 0.75rem; font-weight: 800; }
