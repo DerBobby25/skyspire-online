@@ -1,5 +1,7 @@
 <script lang="ts">
-  let { id }: { id: string } = $props();
+  import { pixelate } from './pixel/marks';
+
+  let { id, pixel = false }: { id: string; pixel?: boolean } = $props();
 
   const infinity = 'M12 12c-2-3-3.500-4-5.500-4a4 4 0 0 0 0 8c2 0 3.500-1 5.500-4s3.500-4 5.500-4a4 4 0 0 1 0 8c-2 0-3.500-1-5.500-4z';
   const paths: Record<string, string> = {
@@ -95,8 +97,8 @@
   });
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true">
-  <path d={paths[id]} />
+<svg viewBox={pixel ? '0 0 11 11' : '0 0 24 24'} aria-hidden="true">
+  <path d={pixel ? pixelate(paths[id]!) : paths[id]} />
 </svg>
 
 <style>
