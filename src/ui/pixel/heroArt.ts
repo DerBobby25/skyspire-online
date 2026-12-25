@@ -35,7 +35,7 @@ const box = (c: Fine, x0: number, y0: number, x1: number, y1: number, colors: Ra
 // top of the skull.
 
 /** The middle of the face and the top of the skull, in drawing units. */
-const CX = 50, TOP = 15;
+const CX = 50, TOP = 3;
 type Put = (x: number, y: number, color: string, alpha?: number) => void;
 
 const putter = (c: Fine): Put => (x, y, color, alpha = 255) => {
@@ -321,6 +321,8 @@ const HAIR: { back?: Lock[]; scalp: [hairline: number, sides: number]; front: Lo
  *  `f` is the frame of the idle loop. */
 export function paintHero(gear: Record<GearId, number>, t: Record<GearId, number>, look: Look, f = 0): Canvas {
   const c = new Fine(HERO_PAD);
+  // The body is drawn larger than its coordinates say, which sets the head in proportion.
+  c.stretch = { x: 1.14, y: 1.15, ground: 133 };
   const turn = (f / HERO_FRAMES) * Math.PI * 2;
   // The chest rises and falls, the head a moment later; cloak and hair drift.
   const chest = Math.sin(turn * 2) > 0.3 ? 0.5 : 0, head = Math.sin(turn * 2 - 0.9) > 0.3 ? 0.5 : 0;
@@ -494,7 +496,7 @@ export function paintHero(gear: Record<GearId, number>, t: Record<GearId, number
   lay(put, over, locks);
   if (hair.tie) for (let y = 3; y <= 10; y++) for (let x = 15; x <= 21; x++) put(x, y, x === 15 || y === 3 ? '#e8606c' : x === 21 || y === 10 ? '#6a1420' : '#c23b4a');
 
-  c.dy = chest - 7;
+  c.dy = chest - 8;
   if (gear.charm > 0) {
     const m = t.charm, stone = tone(METAL[m]!);
     for (let k = 0; k <= 5; k++) for (const d of [-1, 1]) c.ellipse(50 + d * 6 * (1 - k / 5.5), 53 + k * 1.3, 0.8, 0.8, stone, { edge: false, bias: k % 2 ? 0.3 : -0.1 });
