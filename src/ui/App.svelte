@@ -38,6 +38,7 @@
   import Equipment from './Equipment.svelte';
   import Relics from './Relics.svelte';
   import SkillTree from './SkillTree.svelte';
+  import Raids from './Raids.svelte';
 
   const STEP = 0.1;
   const MAX_CATCH_UP = 3600;
@@ -71,7 +72,7 @@
   let dungeonFigure = $state<HTMLDivElement>();
   let dungeonSprite = $state<SVGSVGElement>();
   // A run in progress is where the player left off.
-  let tab = $state<'tower' | 'dungeon' | 'skills'>(inDungeon(game) ? 'dungeon' : 'tower');
+  let tab = $state<'tower' | 'dungeon' | 'skills' | 'raids'>(inDungeon(game) ? 'dungeon' : 'tower');
   // The gate turns menacing while a boss is being fought.
   let bossFight = $derived(
     tab === 'tower'
@@ -350,7 +351,7 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
-<Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} summit={tab === 'tower' && summit} />
+<Backdrop theme={scenery.index} color={tab === 'raids' ? '#ff4a1f' : scenery.color} boss={bossFight || tab === 'raids'} summit={tab === 'tower' && summit} />
 
 {#if tab === 'tower'}
   <StarSky on={summit && view.fight.isBoss} origin={skyOrigin} />
@@ -384,6 +385,7 @@
         {#if skillPoints(view) > 0}<span class="badge" title="Free skill points">{format(skillPoints(view))}</span>{/if}
       </button>
       <button class={['challenge', { on: tab === 'dungeon' }]} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
+      <button class={['raid', { on: tab === 'raids' }]} aria-pressed={tab === 'raids'} onclick={() => (tab = 'raids')}><Icon name="raid" /> Raids</button>
     </nav>
     <div class="tools">
       <CurrencyPlate kind="coins" amount={format(view.coins)} />
@@ -411,6 +413,12 @@
   {#if tab === 'skills'}
     <section class="page skills">
       <SkillTree {view} {act} />
+    </section>
+  {/if}
+
+  {#if tab === 'raids'}
+    <section class="page">
+      <Raids highestFloor={view.highestFloor} />
     </section>
   {/if}
 
@@ -589,6 +597,9 @@
   /* Orange and set a little apart: a challenge, not one of the everyday views. */
   nav .challenge { margin-left: 0.7rem; border-color: #ff9f43; color: #ffb366; }
   nav .challenge.on { background: #ff9f43; color: #241200; }
+  /* Beyond the dungeon: glowing from orange into red. */
+  nav .raid { border-color: #ff5a1f; background: linear-gradient(135deg, #ff9f4333, #e0240f66); color: #ffc08a; font-weight: 600; box-shadow: 0 0 10px #ff3b1466; }
+  nav .raid.on { background: linear-gradient(135deg, #ffa62b, #e0240f); color: #fff; box-shadow: 0 0 18px #ff3b14; text-shadow: 0 1px 2px #5a0a00; }
   .page { grid-column: 1 / -1; }
   .skills { display: flex; flex-direction: column; gap: 0.6rem; }
   .badge { display: inline-block; min-width: 1.3rem; margin-left: 0.2rem; padding: 0 0.3rem; border-radius: 0.7rem; background: var(--gold); color: #1a1200; font-size: 0.75rem; font-weight: 800; }
@@ -690,6 +701,19 @@
   li:first-child { color: var(--text); }
   @media (min-width: 1700px) {
     main { grid-template-columns: minmax(18rem, 21rem) minmax(23rem, 28rem) minmax(24rem, 1fr) 6rem; }
+  }
+  /* Four tabs leave no room for equal side columns: each part takes what it needs, and draws in. */
+  @media (max-width: 1500px) {
+    header { grid-template-columns: auto auto auto; justify-content: space-between; }
+    h1 { font-size: 1.15rem; letter-spacing: 0.15em; white-space: nowrap; }
+    .tools { gap: 0.4rem; }
+    nav button { padding-inline: 0.6rem; }
+    nav .challenge { margin-left: 0.3rem; }
+  }
+  /* Narrower still: the tabs get a row of their own. */
+  @media (max-width: 1250px) {
+    header { grid-template-columns: auto auto; }
+    nav { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
   }
   /* Too narrow for side by side: the enemy goes on top. */
   @media (max-width: 1150px) {

@@ -72,6 +72,9 @@
         <li>Beating the boss gives coins and XP, more the first time, plus a Boss Soul on the first clear. Afterwards that dungeon rests for 20 minutes.</li>
       </ul>
 
+      <h3>Raids</h3>
+      <p>Something far harsher than any dungeon waits behind the <b>Raids</b> tab. It is still sealed.</p>
+
       <h3>Saving</h3>
       <p>Your progress is saved in this browser. The game only runs while it is open: there is no offline progress. Use <b>Export save</b> and <b>Import save</b> behind the gear button at the top to move to another device.</p>
     </div>
