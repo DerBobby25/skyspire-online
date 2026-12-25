@@ -12,7 +12,7 @@
     text: string[];
   }
 
-  let { tab = $bindable() }: { tab: Tab } = $props();
+  let { tab = $bindable(), ondone }: { tab: Tab; ondone: () => void } = $props();
 
   const STEPS: Step[] = [
     {
@@ -152,6 +152,7 @@
     box = null;
     tab = before;
     scrollTo(0, 0);
+    ondone();
   }
 
   // Parts move when the window is resized or the page scrolls, so the light follows them frame by frame.

@@ -1,30 +1,35 @@
 <script lang="ts">
-  /** Held back until the hero has a name, so two dialogs never stack. */
-  let { waiting, ontour }: { waiting: boolean; ontour: () => void } = $props();
+  /** For a player who has not had the walkthrough yet, this opens by itself and leads into it. */
+  let { first, ontour }: { first: boolean; ontour: () => void } = $props();
 
-  const KEY = 'skyspire-intro-seen';
   let dialog: HTMLDialogElement;
   let body: HTMLDivElement;
-
-  function tour() {
-    dialog.close();
-    ontour();
-  }
+  let wanted = false;
 
   function open() {
     dialog.showModal();
     body.scrollTop = 0;
   }
 
+  function tour() {
+    wanted = true;
+    dialog.close();
+  }
+
+  // Closing it in any way (button, Esc, backdrop) leads on to the tour the first time.
+  function closed() {
+    if (first || wanted) ontour();
+    wanted = false;
+  }
+
   $effect(() => {
-    if (!waiting && !localStorage.getItem(KEY) && !dialog.open) open();
+    if (first && !dialog.open) open();
   });
 </script>
 
 <button class="help" aria-label="How to play" title="How to play" onclick={open}>?</button>
 
-<!-- Closing it in any way (button, Esc, backdrop) counts as seen. -->
-<dialog bind:this={dialog} aria-labelledby="intro-title" onclose={() => localStorage.setItem(KEY, '1')} onclick={(e) => e.target === dialog && dialog.close()}>
+<dialog bind:this={dialog} aria-labelledby="intro-title" onclose={closed} onclick={(e) => e.target === dialog && dialog.close()}>
   <div class="content">
     <h2 id="intro-title">Welcome to Skyspire Online</h2>
     <div class="body" bind:this={body}>
@@ -39,7 +44,7 @@
       <p>Your progress is saved in this browser. The game only runs while it is open: there is no offline progress. Use <b>Export save</b> and <b>Import save</b> behind the gear button at the top to move to another device.</p>
     </div>
     <div class="buttons">
-      <button onclick={() => dialog.close()}>Start climbing</button>
+      {#if !first}<button onclick={() => dialog.close()}>Close</button>{/if}
       <button class="primary" onclick={tour}>Show me around</button>
     </div>
   </div>
