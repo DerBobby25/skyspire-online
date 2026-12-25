@@ -284,14 +284,16 @@ const SOUNDS = {
     tone('triangle', 220, 90, 0.08, 0.35);
   },
   // Heard over and over with fast attacks, so it is deep and round rather than sharp. A heavier blow than a plain
-  // hit with a soft bell after it tells the two apart.
+  // hit with two soft bells after it, the second higher, tells the two apart and sounds pleased about it.
   crit: () => {
     // A little higher or lower each time, so that a run of them does not drone on one note.
     const pitch = 0.94 + Math.random() * 0.12;
     noise('bandpass', 900, 0.09, 0.45);
     tone('triangle', 190 * pitch, 60, 0.16, 0.5);
-    tone('sine', 660 * pitch, 640 * pitch, 0.18, 0.11, 0.015);
-    tone('sine', 990 * pitch, 970 * pitch, 0.12, 0.05, 0.015);
+    // Up a major third, from E to G sharp: the small step that sounds cheerful.
+    tone('sine', 659 * pitch, 659 * pitch, 0.1, 0.1, 0.015);
+    tone('sine', 831 * pitch, 831 * pitch, 0.2, 0.12, 0.07);
+    tone('sine', 1662 * pitch, 1662 * pitch, 0.12, 0.025, 0.07);
   },
   miss: () => noise('highpass', 5000, 0.12, 0.2),
   hurt: () => tone('sawtooth', 150, 60, 0.12, 0.25),
