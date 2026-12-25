@@ -31,15 +31,15 @@ export class Canvas {
   set(x, y, rgb, alpha = 255) {
     x = Math.round(x) + this.pad; y = Math.round(y) + this.pad;
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    const i = (y * this.w + x) * 4;
-    if (alpha >= 255 || !this.px[i + 3]) {
-      this.px.set([rgb[0], rgb[1], rgb[2], alpha], i);
+    const px = this.px, i = (y * this.w + x) * 4;
+    if (alpha >= 255 || !px[i + 3]) {
+      px[i] = rgb[0]; px[i + 1] = rgb[1]; px[i + 2] = rgb[2]; px[i + 3] = alpha;
       return;
     }
     // Laid over what is there, so that two thin layers make a thicker one.
-    const a = alpha / 255, under = (this.px[i + 3] / 255) * (1 - a), sum = a + under;
-    for (let c = 0; c < 3; c++) this.px[i + c] = Math.round((rgb[c] * a + this.px[i + c] * under) / sum);
-    this.px[i + 3] = Math.round(sum * 255);
+    const a = alpha / 255, under = (px[i + 3] / 255) * (1 - a), sum = a + under;
+    for (let c = 0; c < 3; c++) px[i + c] = Math.round((rgb[c] * a + px[i + c] * under) / sum);
+    px[i + 3] = Math.round(sum * 255);
   }
 
   dot(x, y, color) { this.set(x, y, hex(color)); }
@@ -47,18 +47,21 @@ export class Canvas {
   /** Paints the pixels `hit` accepts; it returns the surface normal there. */
   shape(box, hit, colors, { edge = true, tex = 0, grain = 5, seed = 1, bias = 0, flat, alpha = 255 } = {}) {
     const [x0, y0, x1, y1] = [Math.floor(box[0]) - 1, Math.floor(box[1]) - 1, Math.ceil(box[2]) + 1, Math.ceil(box[3]) + 1];
-    const inside = new Map();
+    // One cell of room around the box, so that every neighbour of a hit pixel has a cell to look at.
+    const wide = x1 - x0 + 3, inside = new Uint8Array(wide * (y1 - y0 + 3)), hits = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const n = hit(x, y);
-      if (n) inside.set(y * 4096 + x, [x, y, n]);
+      if (n) { inside[(y - y0 + 1) * wide + x - x0 + 1] = 1; hits.push([x, y, n]); }
     }
-    if (edge) for (const [x, y] of inside.values()) {
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (!inside.has((y + dy) * 4096 + x + dx)) this.set(x + dx, y + dy, colors[0], alpha);
-      }
+    if (edge) for (const [x, y] of hits) {
+      const i = (y - y0 + 1) * wide + x - x0 + 1;
+      if (!inside[i + 1]) this.set(x + 1, y, colors[0], alpha);
+      if (!inside[i - 1]) this.set(x - 1, y, colors[0], alpha);
+      if (!inside[i + wide]) this.set(x, y + 1, colors[0], alpha);
+      if (!inside[i - wide]) this.set(x, y - 1, colors[0], alpha);
     }
     const top = colors.length - 1;
-    for (const [x, y, [nx, ny, nz]] of inside.values()) {
+    for (const [x, y, [nx, ny, nz]] of hits) {
       const lit = flat ?? Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
       let v = 0.14 + lit * 0.86 + bias;
       if (tex) v += (blotch(x, y, grain, seed) - 0.5) * tex + (noise(x, y, seed) - 0.5) * tex * 0.35;
@@ -84,13 +87,25 @@ export class Canvas {
       return [at(0), at(1), r0 + (r1 - r0) * t];
     });
     const xs = points.flatMap(([x, , r]) => [x - r, x + r]), ys = points.flatMap(([, y, r]) => [y - r, y + r]);
-    this.shape([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], (x, y) => {
-      let best = null, depth = 1;
-      for (const [px, py, r] of points) {
-        const d = Math.hypot(x - px, y - py) / Math.max(r, 0.6);
-        if (d < depth) { depth = d; best = [(x - px) / Math.max(r, 0.6), (y - py) / Math.max(r, 0.6)]; }
+    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    // Each point of the curve marks the pixels it is nearest to, which is far cheaper than asking every pixel of
+    // the box about every point.
+    const left = Math.floor(box[0]) - 1, up = Math.floor(box[1]) - 1, wide = Math.ceil(box[2]) + 2 - left, high = Math.ceil(box[3]) + 2 - up;
+    const depth = new Float64Array(wide * high).fill(1), nearest = new Int16Array(wide * high);
+    points.forEach(([px, py, r], i) => {
+      const reach = Math.max(r, 0.6);
+      for (let y = Math.max(up, Math.ceil(py - reach)); y <= Math.min(up + high - 1, Math.floor(py + reach)); y++) {
+        for (let x = Math.max(left, Math.ceil(px - reach)); x <= Math.min(left + wide - 1, Math.floor(px + reach)); x++) {
+          const d = Math.hypot(x - px, y - py) / reach, at = (y - up) * wide + x - left;
+          if (d < depth[at]) { depth[at] = d; nearest[at] = i; }
+        }
       }
-      return best && [best[0], best[1], Math.sqrt(Math.max(0, 1 - depth * depth))];
+    });
+    this.shape(box, (x, y) => {
+      const at = (y - up) * wide + x - left, d = depth[at];
+      if (d >= 1) return null;
+      const [px, py, r] = points[nearest[at]];
+      return [(x - px) / Math.max(r, 0.6), (y - py) / Math.max(r, 0.6), Math.sqrt(Math.max(0, 1 - d * d))];
     }, colors, opts);
   }
 
@@ -98,18 +113,29 @@ export class Canvas {
   poly(points, colors, opts = {}) {
     const round = opts.round ?? 4;
     const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+    // What each side needs for every pixel, worked out once.
+    const sides = points.map(([bx, by], i) => {
+      const [ax, ay] = points.at(i - 1);
+      // The side runs from this point back to the one before it.
+      return { ax: bx, ay: by, by: ay, ex: ax - bx, ey: ay - by, long: (ax - bx) ** 2 + (ay - by) ** 2 || 1 };
+    });
     this.shape([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], (x, y) => {
-      let inside = false, near = Infinity, out = [0, 0];
-      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-        const [ax, ay] = points[i], [bx, by] = points[j];
-        if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
-        const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
-        const dx = ax + (bx - ax) * t - x, dy = ay + (by - ay) * t - y, d = Math.hypot(dx, dy);
-        if (d < near) { near = d; out = [dx / (d || 1), dy / (d || 1)]; }
-      }
+      let inside = false;
+      for (const s of sides) if ((s.ay > y) !== (s.by > y) && x < (s.ex * (y - s.ay)) / s.ey + s.ax) inside = !inside;
       if (!inside) return null;
+      // How far the nearest side is, and which way; only needed for the pixels within.
+      let near = Infinity, limit = Infinity, ox = 0, oy = 0;
+      for (const s of sides) {
+        let t = ((x - s.ax) * s.ex + (y - s.ay) * s.ey) / s.long;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const dx = s.ax + s.ex * t - x, dy = s.ay + s.ey * t - y;
+        // The exact distance is costly, so only for sides that may be the nearest.
+        if (dx * dx + dy * dy > limit) continue;
+        const d = Math.hypot(dx, dy);
+        if (d < near) { near = d; limit = d * d * 1.000001; ox = dx / (d || 1); oy = dy / (d || 1); }
+      }
       const lean = Math.max(0, 1 - near / round) * 0.85;
-      return [out[0] * lean, out[1] * lean, Math.sqrt(1 - lean * lean)];
+      return [ox * lean, oy * lean, Math.sqrt(1 - lean * lean)];
     }, colors, opts);
   }
 

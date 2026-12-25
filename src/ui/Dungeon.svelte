@@ -320,7 +320,7 @@
   .lobby > .panel { flex: 1; min-height: 0; background: #070b1780; }
   .lobby .entry { background: #070b17a6; }
   .hero { grid-column: 1; grid-row: 1; }
-  .figure { position: relative; height: 17rem; flex-shrink: 0; }
+  .figure { position: relative; height: calc(17rem + var(--grow)); flex-shrink: 0; }
   .jolt { height: 100%; }
   .figure :global(.layer span.hero) { bottom: 42%; font-size: 2.2rem; }
   .buffs { grid-column: 2; grid-row: 1; }
@@ -334,7 +334,7 @@
   .stage h3 { font-size: 1.3rem; height: 2rem; line-height: 2rem; }
   .stage > :global(.bar) { width: min(100%, 34rem); }
   @media (min-width: 1700px) {
-    .run { grid-template-columns: minmax(18rem, 21rem) minmax(20rem, 25rem) minmax(24rem, 1fr); }
+    .run { grid-template-columns: minmax(18rem, calc(21rem + var(--grow) * 0.55)) minmax(20rem, 25rem) minmax(24rem, 1fr); }
   }
   /* Too narrow for side by side: the stage goes on top. */
   @media (max-width: 1150px) {

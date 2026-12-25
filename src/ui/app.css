@@ -31,6 +31,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   --stage: clamp(34rem, calc(100vh - 8.6rem), 52rem);
   --ground: calc(var(--stage) * 0.68);
 }
+/* Tall screens have room to spare below the panels: the hero and what stands beside it grow into it. */
+:root { --grow: clamp(0rem, calc(100vh - 62rem), 9rem); }
 .groundline { position: absolute; top: var(--ground); left: 0; height: 0; }
 @media (max-width: 1150px) {
   :root { --stage: 34rem; }

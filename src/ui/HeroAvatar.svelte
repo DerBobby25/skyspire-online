@@ -4,13 +4,12 @@
 -->
 <script lang="ts">
   import { GEAR, MILESTONE, type GearId } from '../game/gear';
-  import { RARITIES, type Relic, type RelicStat } from '../game/relics';
+  import type { Relic, RelicStat } from '../game/relics';
   import type { Look } from '../game/look';
   import HeroPortrait from './HeroPortrait.svelte';
-  import { AURA_FPS, AURA_FRAMES, AURA_PAD, paintBehind, paintFront, type Aura } from './pixel/auraArt';
-  import { toUrl } from './pixel/canvasUrl';
-  import { paintHero } from './pixel/heroArt';
-  import type { Canvas } from './pixel/paint.mjs';
+  import { AURA_FPS, AURA_FRAMES, AURA_PAD } from './pixel/auraArt';
+  import { FINE } from './pixel/fine';
+  import { requestAura, type Strips } from './pixel/painter';
 
   let { gear, look, relics }: { gear: Record<GearId, number>; look: Look; relics: Relic[] } = $props();
 
@@ -31,23 +30,10 @@
       : '',
   );
 
-  const read = (text: string): Aura => {
-    const [rarity, kinds, skill] = JSON.parse(text);
-    return { best: rarity, color: RARITIES[rarity]?.color ?? '#ffffff', stats: new Set(kinds), runes: skill };
-  };
-  const loop = (paint: (f: number) => Canvas) => toUrl(Array.from({ length: AURA_FRAMES }, (_, f) => paint(f)));
-
-  let behind = $derived.by(() => {
-    const aura = read(magic);
-    if (aura.best < 1) return '';
-    const [has, t, hair] = dress ? JSON.parse(dress) : [];
-    const figure = dress ? paintHero(has, t, { skin: 0, face: 0, hair, hairColor: 0 }) : undefined;
-    return loop((f) => paintBehind(aura, figure!, f));
-  });
-  let front = $derived.by(() => {
-    const aura = read(magic);
-    return aura.runes || aura.stats.size ? loop((f) => paintFront(aura, f)) : '';
-  });
+  let shown = $state.raw<Strips>();
+  $effect(() => requestAura(magic, dress, (strips) => (shown = strips)));
+  let behind = $derived(shown?.urls[0]);
+  let front = $derived(shown?.urls[1]);
   let speed = $derived(stats.includes('speed'));
 
   const width = 100 + AURA_PAD * 2, height = 140 + AURA_PAD * 2;
@@ -55,8 +41,8 @@
 
 {#snippet layer(href: string)}
   <svg class="layer" viewBox="0 0 100 140" aria-hidden="true">
-    <svg x={-AURA_PAD} y={-AURA_PAD} {width} {height} viewBox="0 0 {width} {height}" overflow="hidden">
-      <image {href} width={width * AURA_FRAMES} {height} style:--run="{-width * AURA_FRAMES}px" style:animation="frames {AURA_FRAMES / AURA_FPS}s steps({AURA_FRAMES}) infinite" />
+    <svg x={-AURA_PAD} y={-AURA_PAD} {width} {height} viewBox="0 0 {width * FINE} {height * FINE}" overflow="hidden">
+      <image {href} width={width * FINE * AURA_FRAMES} height={height * FINE} style:--run="{-width * FINE * AURA_FRAMES}px" style:animation="frames {AURA_FRAMES / AURA_FPS}s steps({AURA_FRAMES}) infinite" />
     </svg>
   </svg>
 {/snippet}

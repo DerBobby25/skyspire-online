@@ -682,7 +682,7 @@
   /* The log slides over the right edge, so opening it moves nothing. */
   .log { position: fixed; z-index: 25; top: 4.5rem; right: 1rem; bottom: 1rem; width: 20rem; background: var(--panel); box-shadow: 0 10px 40px #000a; }
   /* Fixed, so three sword arts never resize the row. */
-  .profile { height: 31rem; }
+  .profile { height: calc(31rem + var(--grow)); }
   .monster { flex: 1; min-height: 0; }
   /* No box: the enemy stands right in the scenery, and stays in view while the menus scroll. */
   .arena {
@@ -724,8 +724,8 @@
   }
   svg.dead { opacity: 0.15; }
   /* Same tiles as in the skill tree. */
-  .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: 17rem; flex-shrink: 0; }
-  .portrait-box, .jolt { position: relative; height: 17rem; }
+  .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: calc(17rem + var(--grow)); flex-shrink: 0; }
+  .portrait-box, .jolt { position: relative; height: calc(17rem + var(--grow)); }
   .portrait-box :global(.layer span.hero) { bottom: 42%; font-size: 2.2rem; }
   .arts { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
   .tile { position: relative; }
@@ -750,7 +750,7 @@
   li { padding: 0.15rem 0; }
   li:first-child { color: var(--text); }
   @media (min-width: 1700px) {
-    main { grid-template-columns: minmax(18rem, 21rem) minmax(23rem, 28rem) minmax(24rem, 1fr) 6rem; }
+    main { grid-template-columns: minmax(18rem, calc(21rem + var(--grow) * 0.55)) minmax(23rem, calc(28rem + var(--grow) * 0.65)) minmax(24rem, 1fr) 6rem; }
   }
   /* Four tabs leave no room for equal side columns: each part takes what it needs, and draws in. */
   @media (max-width: 1500px) {

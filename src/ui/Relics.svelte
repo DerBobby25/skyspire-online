@@ -164,5 +164,5 @@
   /* The inventory goes below the equipped relics, five wide, so both have slots of the same size. */
   .inventory { grid-template-columns: repeat(5, 1fr); }
   /* Capped, so the whole column fits the height of the panels beside it. */
-  .grid { width: 100%; max-width: 26rem; align-self: center; }
+  .grid { width: 100%; max-width: calc(26rem + var(--grow) * 0.65); align-self: center; }
 </style>

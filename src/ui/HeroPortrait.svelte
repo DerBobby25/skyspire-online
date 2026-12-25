@@ -3,8 +3,9 @@
 <script lang="ts">
   import { GEAR, MILESTONE, gearName, type GearId } from '../game/gear';
   import type { Look } from '../game/look';
-  import { toUrl } from './pixel/canvasUrl';
-  import { HERO_PAD, paintHero } from './pixel/heroArt';
+  import { FINE } from './pixel/fine';
+  import { HERO_FPS, HERO_FRAMES, HERO_PAD } from './pixel/heroArt';
+  import { requestHero, type Strips } from './pixel/painter';
 
   let { gear, look }: { gear: Record<GearId, number>; look: Look } = $props();
 
@@ -22,18 +23,25 @@
       [look.skin, look.face, look.hair, look.hairColor],
     ]),
   );
-  let href = $derived.by(() => {
-    const [has, t, [skin, face, hair, hairColor]] = JSON.parse(dress);
-    return toUrl([paintHero(has, t, { skin, face, hair, hairColor })]);
-  });
+  /** The picture on show stays until the next one is ready. */
+  let shown = $state.raw<Strips>();
+  $effect(() => requestHero(dress, (strips) => (shown = strips)));
+
+  const width = 100 + HERO_PAD * 2, height = 140 + HERO_PAD * 2;
 </script>
 
 <svg class="portrait" viewBox="0 0 100 140" role="img" aria-label="Your hero. {worn.join(', ')}">
   <title>{worn.join('\n')}</title>
-  <image {href} x={-HERO_PAD} y={-HERO_PAD} width={100 + HERO_PAD * 2} height={140 + HERO_PAD * 2} />
+  {#if shown}
+    <svg x={-HERO_PAD} y={-HERO_PAD} {width} {height} viewBox="0 0 {width * FINE} {height * FINE}" overflow="hidden">
+      <image href={shown.urls[0]} width={width * FINE * shown.frames} height={height * FINE} style:--run="{-width * FINE * shown.frames}px" style:animation={shown.frames > 1 ? `hero-idle ${HERO_FRAMES / HERO_FPS}s steps(${HERO_FRAMES}) infinite` : 'none'} />
+    </svg>
+  {/if}
 </svg>
 
 <style>
   .portrait { display: block; width: 100%; height: 100%; overflow: visible; }
   image { image-rendering: pixelated; }
+  @keyframes -global-hero-idle { to { transform: translateX(var(--run)); } }
+  @media (prefers-reduced-motion: reduce) { image { animation: none !important; } }
 </style>
