@@ -583,6 +583,13 @@
   main { max-width: 2560px; margin: 0 auto; padding: 1rem 1rem 0.25rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(21rem, 27rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
   /* Equal side columns keep the tabs in the middle, however wide the title and the tools are. */
   header { grid-column: 1 / -1; margin-bottom: 0.6rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; }
+  /* A light shade over the hall, from the top of the page down to the banner's lower line, so that what is up
+     there stands out. The shadow carries it to both edges of the window without making the page wider. */
+  header { position: relative; }
+  header::before {
+    content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: -2rem; height: calc(50% + 3.65rem); pointer-events: none;
+    background: var(--shade); box-shadow: 0 0 0 100vmax var(--shade); clip-path: inset(0 -100vmax); --shade: #04060c8c;
+  }
   header > h1 { justify-self: start; }
   header > .tools { justify-self: end; }
   h1 { position: relative; top: -0.3rem; isolation: isolate; margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; text-shadow: 0 2px 4px #000; }
@@ -728,6 +735,8 @@
   @media (max-width: 1250px) {
     header { grid-template-columns: auto auto; }
     nav { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+    /* With the tabs on a row of their own, the shade covers both rows. */
+    header::before { height: auto; bottom: -0.5rem; }
   }
   /* Too narrow for side by side: the enemy goes on top. */
   @media (max-width: 1150px) {
