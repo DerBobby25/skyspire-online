@@ -8,6 +8,7 @@ import { SKILLS, pointsSpent, type Ranks } from './skills';
 import { NAME_LENGTH, newFight, newGame, type GameState } from './state';
 import { cleanLook } from './look';
 import { computeStats } from './stats';
+import { APP_VERSION } from './version';
 
 const KEY = 'skyspire-save';
 const VERSION = 2;
@@ -16,6 +17,8 @@ const VERSION = 2;
 export function serialize(s: GameState): string {
   return JSON.stringify({
     version: VERSION,
+    // The game version this was last played with; `version` above is the format of the save.
+    appVersion: APP_VERSION,
     name: s.name,
     look: s.look,
     level: s.level,

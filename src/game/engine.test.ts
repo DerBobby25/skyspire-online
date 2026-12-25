@@ -12,6 +12,7 @@ import { deserialize, serialize } from './save';
 import { playIdle } from './simulate';
 import { SKILLS, rankCost, spentOn } from './skills';
 import { newFight, newGame, type GameState } from './state';
+import { APP_VERSION } from './version';
 
 function play(s: GameState, seconds: number) {
   for (let i = 0; i < seconds * 10; i++) tick(s, 0.1);
@@ -494,5 +495,12 @@ describe('summit floors', () => {
     expect(s.floor).toBe(100);
     const normal = killCoins(100).times(computeStats(s).coinMultiplier);
     expect(s.coins.minus(before).div(normal).toNumber()).toBeCloseTo(BALANCE.summitRepeatReward);
+  });
+});
+
+describe('version', () => {
+  it('is written into every save', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(JSON.parse(serialize(newGame())).appVersion).toBe(APP_VERSION);
   });
 });

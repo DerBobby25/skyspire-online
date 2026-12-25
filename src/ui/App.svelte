@@ -26,6 +26,7 @@
   import MonsterSprite from './MonsterSprite.svelte';
   import RelicDrop from './RelicDrop.svelte';
   import CurrencyPlate from './CurrencyPlate.svelte';
+  import { APP_VERSION } from '../game/version';
   import StarSky from './StarSky.svelte';
   import SummitWaves from './SummitWaves.svelte';
   import Backdrop from './Backdrop.svelte';
@@ -349,6 +350,7 @@
         <path class="rim" d="M400 0L350 60H0" />
       </svg>
       <Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span>
+      <small class="version" title="Game version">v{APP_VERSION}</small>
     </h1>
     <nav>
       <button class={{ on: tab === 'tower' }} aria-pressed={tab === 'tower'} onclick={() => (tab = 'tower')}><Icon name="tower" /> Tower</button>
@@ -685,4 +687,5 @@
   @keyframes flash { 0% { background: #0000; } 8% { background: #fff6d8cc; } 30% { background: #05020fb0; } 80% { background: #05020f80; } 100% { background: #0000; } }
   @keyframes herald { 0% { opacity: 0; transform: scale(1.6); } 15%, 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .arrival { display: none; } }
+  h1 .version { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); align-self: flex-end; }
 </style>
