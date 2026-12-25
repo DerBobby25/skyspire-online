@@ -10,7 +10,7 @@ import { INVENTORY_SIZE, MYTHIC, effectValue, rollRelic, type Relic } from './re
 import { computeStats } from './stats';
 import { deserialize, serialize } from './save';
 import { playIdle } from './simulate';
-import { BOARD, KEYSTONE_COST, SKILLS, rankCost, spentOn } from './skills';
+import { BOARD, KEYSTONE_COSTS, SKILLS, rankCost, spentOn } from './skills';
 import { newFight, newGame, type GameState } from './state';
 import { APP_VERSION, FRESH_SAVE_VERSION, isOutdated } from './version';
 
@@ -242,7 +242,7 @@ describe('relics', () => {
     expect(computeStats(s).critChance).toBeCloseTo(0.05);
     s.level = 10;
     learn(s, 'edge', 5);
-    expect(computeStats(s).critChance).toBeCloseTo(0.11);
+    expect(computeStats(s).critChance).toBeCloseTo(0.095);
   });
 
   it('survives saving and loading', () => {
@@ -544,30 +544,66 @@ describe('skill tree', () => {
     }
     // Every node can be reached from the core, given points for all of them.
     const s = rich();
-    s.level = 2000;
+    s.level = 20000;
     for (let round = 0; round < SKILLS.length; round++) for (const def of SKILLS) learn(s, def.id, def.max === Infinity ? 1 : def.max);
     expect(SKILLS.filter((d) => !s.skills[d.id])).toEqual([]);
   });
 
+  it('leaves room between the nodes', () => {
+    const tight = SKILLS.flatMap((a, i) => SKILLS.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 90).map((b) => `${a.id} ${b.id}`));
+    expect(tight).toEqual([]);
+  });
+
+  it('draws no connection across another one or through a node', () => {
+    type P = { x: number; y: number };
+    const links = SKILLS.flatMap((d) =>
+      (d.parents.length ? d.parents : ['core']).map((p) => ({ from: p, to: d.id, a: (SKILLS.find((s) => s.id === p) ?? BOARD.core) as P, b: d as P })),
+    );
+    const side = (a: P, b: P, c: P) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+    const crossed = links.flatMap((l, i) =>
+      links.slice(i + 1)
+        .filter((m) => ![m.from, m.to].includes(l.from) && ![m.from, m.to].includes(l.to))
+        .filter((m) => side(l.a, l.b, m.a) * side(l.a, l.b, m.b) < 0 && side(m.a, m.b, l.a) * side(m.a, m.b, l.b) < 0)
+        .map((m) => `${l.from}-${l.to} x ${m.from}-${m.to}`),
+    );
+    const near = links.flatMap((l) =>
+      SKILLS.filter((n) => n.id !== l.from && n.id !== l.to).filter((n) => {
+        const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y;
+        const u = Math.max(0, Math.min(1, ((n.x - l.a.x) * dx + (n.y - l.a.y) * dy) / (dx * dx + dy * dy)));
+        return Math.hypot(n.x - l.a.x - u * dx, n.y - l.a.y - u * dy) < 45;
+      }).map((n) => `${l.from}-${l.to} through ${n.id}`),
+    );
+    expect([...crossed, ...near]).toEqual([]);
+  });
+
   it('charges more for every further keystone', () => {
     const s = rich();
-    path(s, 'edge', 'brutal', 'heavy', 'mastery');
-    path(s, 'eye', 'aim', 'flurry');
+    path(s, 'edge', 'brutal', 'fury', 'heavy', 'cruelty');
+    path(s, 'eye', 'aim', 'flurry', 'rhythm');
     const free = () => skillPoints(s);
     let before = free();
     expect(learn(s, 'glass')).toBe(1);
-    expect(before - free()).toBe(KEYSTONE_COST);
+    expect(before - free()).toBe(KEYSTONE_COSTS[0]);
     before = free();
     expect(learn(s, 'perfect')).toBe(1);
-    expect(before - free()).toBe(2 * KEYSTONE_COST);
+    expect(before - free()).toBe(2 * KEYSTONE_COSTS[0]!);
+  });
+
+  it('opens a stronger keystone only behind the first one', () => {
+    const s = rich();
+    path(s, 'edge', 'brutal', 'fury', 'heavy', 'cruelty');
+    expect(learn(s, 'shatter')).toBe(0);
+    learn(s, 'glass');
+    path(s, 'rage', 'warlord');
+    expect(learn(s, 'shatter')).toBe(1);
   });
 
   it('applies keystones with their drawbacks', () => {
     const s = rich();
-    path(s, 'edge', 'brutal', 'heavy', 'mastery');
+    path(s, 'edge', 'brutal', 'fury', 'heavy', 'cruelty');
     const before = computeStats(s);
     learn(s, 'glass');
-    expect(computeStats(s).attack.div(before.attack).toNumber()).toBeCloseTo(1.5);
+    expect(computeStats(s).attack.div(before.attack).toNumber()).toBeCloseTo(1.4);
     expect(computeStats(s).maxHp.div(before.maxHp).toNumber()).toBeCloseTo(0.7);
   });
 

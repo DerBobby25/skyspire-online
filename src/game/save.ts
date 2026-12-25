@@ -13,7 +13,7 @@ import { APP_VERSION, isOutdated } from './version';
 const KEY = 'skyspire-save';
 const VERSION = 2;
 /** Which skill tree the ranks belong to. */
-const SKILL_TREE = 2;
+const SKILL_TREE = 3;
 
 /** Only progress is stored. The current fight restarts after loading. */
 export function serialize(s: GameState): string {

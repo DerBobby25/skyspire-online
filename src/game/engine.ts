@@ -47,7 +47,7 @@ export function challengeBoss(s: GameState): void {
   if (!atGate(s)) s.floor = s.highestFloor;
   s.retreated = false;
   const hp = bossMaxHp(s.floor);
-  s.fight = { ...newFight(s.floor), isBoss: true, enemyHp: hp, enemyMaxHp: hp, timeLeft: bossTimeLimit(s.floor) };
+  s.fight = { ...newFight(s.floor), isBoss: true, enemyHp: hp, enemyMaxHp: hp, timeLeft: bossTimeLimit(s.floor) + computeStats(s).bossTime };
   s.heroHp = computeStats(s).maxHp;
   s.wait = 0;
   addLog(s, `Boss fight: ${floorInfo(s.floor).boss}!`);
@@ -109,8 +109,8 @@ export function collectRelic(s: GameState, relic: Relic): void {
 }
 
 /** Every monster counted gets its own chance to drop. */
-function dropRelics(s: GameState, boss: boolean, count: number): void {
-  const chance = boss ? BOSS_DROP_CHANCE : DROP_CHANCE;
+function dropRelics(s: GameState, boss: boolean, count: number, factor: number): void {
+  const chance = (boss ? BOSS_DROP_CHANCE : DROP_CHANCE) * factor;
   for (let i = 0; i < count; i++) {
     if (Math.random() >= chance) continue;
     const relic = rollRelic(s.nextRelicId++, s.floor, boss);
@@ -137,7 +137,7 @@ function winFight(s: GameState, count: number): void {
   if (count > 1) addHit(s, 'enemy', new Decimal(count), false, 'overkill');
   if (boss && isSummit(s.floor)) {
     if (!repeat) dropMythic(s);
-  } else dropRelics(s, boss, count);
+  } else dropRelics(s, boss, count, stats.dropFactor);
 
   if (repeat) {
     addLog(s, `${floorInfo(s.floor).boss} fell again. There was little left to take.`);
@@ -219,7 +219,13 @@ function hit(s: GameState, damage: Decimal, stats: Stats): boolean {
     s.critMeter -= 1;
     damage = damage.times(stats.critMultiplier);
   }
+  s.fight.landed = (s.fight.landed ?? 0) + 1;
   if (s.fight.isBoss) damage = damage.times(1 + stats.bossDamage);
+  if (stats.execute && s.fight.enemyHp.lt(s.fight.enemyMaxHp.times(0.35))) damage = damage.times(1 + stats.execute);
+  if (stats.opener && s.fight.enemyHp.eq(s.fight.enemyMaxHp)) damage = damage.times(1 + stats.opener);
+  if (stats.lastStand && s.heroHp.lt(stats.maxHp.times(0.5))) damage = damage.times(1 + stats.lastStand);
+  if (stats.rhythm && s.fight.landed % 5 === 0) damage = damage.times(1 + stats.rhythm);
+  if (stats.leech) s.heroHp = Decimal.min(stats.maxHp, s.heroHp.plus(stats.maxHp.times(stats.leech)));
   damage = afterBlock(damage, enemyBlock(s.floor));
   addHit(s, 'enemy', damage, crit);
   const { enemyHp, enemyMaxHp: full, isBoss } = s.fight;
@@ -245,10 +251,10 @@ export function useArt(s: GameState, id: ArtId, clicked: boolean): void {
   if (!artReady(s, id)) return;
   const stats = computeStats(s);
   const bonus = clicked ? BALANCE.artClickBonus : 1;
-  s.arts[id] = { cooldown: ARTS[id].cooldown, ready: 0 };
+  s.arts[id] = { cooldown: ARTS[id].cooldown * stats.cooldownFactor, ready: 0 };
   if (id === 'cleave') hit(s, stats.attack.times(stats.cleaveMultiplier * bonus), stats);
   if (id === 'wind') {
-    const healed = Decimal.min(stats.maxHp.minus(s.heroHp), stats.maxHp.times(0.35 * bonus));
+    const healed = Decimal.min(stats.maxHp.minus(s.heroHp), stats.maxHp.times((0.35 + stats.artHeal) * bonus));
     s.heroHp = s.heroHp.plus(healed);
     if (healed.gt(0)) addHit(s, 'hero', healed, false, 'heal');
   }
@@ -313,9 +319,9 @@ export function tick(s: GameState, dt: number): void {
       s.heroHp = s.heroHp.minus(damage);
       addHit(s, 'hero', damage);
     }
-    if (s.heroHp.lte(0) && stats.undying && !f.saved) {
+    if (s.heroHp.lte(0) && stats.revive > 0 && !f.saved) {
       f.saved = true;
-      s.heroHp = stats.maxHp.times(0.3);
+      s.heroHp = stats.maxHp.times(stats.revive);
       addLog(s, 'Undying: you refuse to fall.');
     }
     if (s.heroHp.lte(0)) {

@@ -35,12 +35,12 @@ export interface Theme {
 }
 
 export const THEMES: Theme[] = [
-  { name: 'Speed', stats: ['speed', 'evasion', 'accuracy'], skills: ['footwork'] },
-  { name: 'Might', stats: ['attack', 'critDamage', 'hp'], skills: ['edge', 'brutal', 'endlessEdge'] },
-  { name: 'Precision', stats: ['accuracy', 'critChance', 'critDamage'], skills: ['aim', 'eye'] },
-  { name: 'the Bulwark', stats: ['block', 'hp', 'evasion'], skills: ['bulwark', 'parry', 'endlessGuard'] },
-  { name: 'Vitality', stats: ['hp', 'block', 'evasion'], skills: ['vigor', 'recovery'] },
-  { name: 'Fortune', stats: ['coins', 'xp', 'critChance'], skills: ['scavenger', 'haggle', 'endlessGreed'] },
-  { name: 'Insight', stats: ['xp', 'accuracy', 'coins'], skills: ['student', 'aim'] },
-  { name: 'Shadows', stats: ['evasion', 'critChance', 'speed'], skills: ['footwork', 'eye'] },
+  { name: 'Speed', stats: ['speed', 'evasion', 'accuracy'], skills: ['footwork', 'tempo'] },
+  { name: 'Might', stats: ['attack', 'critDamage', 'hp'], skills: ['edge', 'fury', 'rage', 'endlessEdge'] },
+  { name: 'Precision', stats: ['accuracy', 'critChance', 'critDamage'], skills: ['aim', 'eye', 'butcher', 'endlessCrit'] },
+  { name: 'the Bulwark', stats: ['block', 'hp', 'evasion'], skills: ['bulwark', 'parry', 'rampart', 'endlessGuard'] },
+  { name: 'Vitality', stats: ['hp', 'block', 'evasion'], skills: ['vigor', 'recovery', 'stalwart', 'colossus'] },
+  { name: 'Fortune', stats: ['coins', 'xp', 'critChance'], skills: ['scavenger', 'haggle', 'hoard', 'endlessGreed'] },
+  { name: 'Insight', stats: ['xp', 'accuracy', 'coins'], skills: ['student', 'scholar', 'endlessLore'] },
+  { name: 'Shadows', stats: ['evasion', 'critChance', 'speed'], skills: ['footwork', 'eye', 'drifter', 'endlessWind'] },
 ];

@@ -62,11 +62,18 @@ export interface Hero {
   coinMultiplier: Decimal;
   xpMultiplier: number;
   arts: ArtId[];
-  /** Skill keystones and bridges. Runs started before the skill tree have none. */
+  /** Skill effects. Runs started before the skill tree have none. */
   sureHit?: boolean;
   bossDamage?: number;
   counter?: number;
-  undying?: boolean;
+  execute?: number;
+  opener?: number;
+  lastStand?: number;
+  rhythm?: number;
+  leech?: number;
+  revive?: number;
+  artHeal?: number;
+  cooldownFactor?: number;
 }
 
 export interface DungeonFight {
@@ -172,7 +179,14 @@ function snapshot(s: GameState): Hero {
     sureHit: stats.sureHit,
     bossDamage: stats.bossDamage,
     counter: stats.counter,
-    undying: stats.undying,
+    execute: stats.execute,
+    opener: stats.opener,
+    lastStand: stats.lastStand,
+    rhythm: stats.rhythm,
+    leech: stats.leech,
+    revive: stats.revive,
+    artHeal: stats.artHeal,
+    cooldownFactor: stats.cooldownFactor,
     coinMultiplier: stats.coinMultiplier,
     xpMultiplier: stats.xpMultiplier,
     arts: (Object.keys(ARTS) as ArtId[]).filter((id) => (s.skills[id] ?? 0) > 0),
@@ -338,6 +352,11 @@ function strike(s: GameState, run: Run, damage: Decimal, now: number): boolean {
   if (opener && fight.landed === 1) damage = damage.times(4 * opener);
   if (fight.enemyHp.lt(fight.enemyMaxHp.times(0.35))) damage = damage.times(1 + power(run.buffs, 'executioner'));
   if (currentRoom(run)!.kind === 'boss') damage = damage.times(1 + (stats.bossDamage ?? 0));
+  if (fight.enemyHp.lt(fight.enemyMaxHp.times(0.35))) damage = damage.times(1 + (stats.execute ?? 0));
+  if (fight.enemyHp.eq(fight.enemyMaxHp)) damage = damage.times(1 + (stats.opener ?? 0));
+  if (run.hp.lt(stats.maxHp.times(0.5))) damage = damage.times(1 + (stats.lastStand ?? 0));
+  if (fight.landed % 5 === 0) damage = damage.times(1 + (stats.rhythm ?? 0));
+  if (stats.leech) heal(s, run, stats.maxHp.times(stats.leech), false);
   damage = afterBlock(damage, enemyBlock(floor));
   addHit(s, 'enemy', damage, crit);
   fight.enemyHp = fight.enemyHp.minus(damage);
@@ -445,8 +464,8 @@ export function useDungeonArt(s: GameState, id: ArtId, clicked: boolean, now: nu
   const fight = run.fight!;
   const stats = runStats(run);
   const bonus = clicked ? BALANCE.artClickBonus : 1;
-  fight.arts[id] = { cooldown: ARTS[id].cooldown, ready: 0 };
-  if (id === 'wind') heal(s, run, stats.maxHp.times(0.35 * bonus), true);
+  fight.arts[id] = { cooldown: ARTS[id].cooldown * (stats.cooldownFactor ?? 1), ready: 0 };
+  if (id === 'wind') heal(s, run, stats.maxHp.times((0.35 + (stats.artHeal ?? 0)) * bonus), true);
   if (id === 'rush') fight.haste = 6 * bonus;
   if (id === 'cleave') strike(s, run, stats.attack.times(stats.cleaveMultiplier * bonus), now);
 }
@@ -496,9 +515,9 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
   const damage = afterBlock(raw, stats.block).times(stats.damageTaken);
   run.hp = run.hp.minus(damage);
   addHit(s, 'hero', damage);
-  if (run.hp.lte(0) && stats.undying && !fight.saved) {
+  if (run.hp.lte(0) && stats.revive && !fight.saved) {
     fight.saved = true;
-    run.hp = stats.maxHp.times(0.3);
+    run.hp = stats.maxHp.times(stats.revive);
   }
   if (run.hp.gt(0)) {
     if (stats.counter) strike(s, run, stats.attack.times(stats.counter), now);

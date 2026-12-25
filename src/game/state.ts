@@ -17,6 +17,8 @@ export interface Fight {
   timeLeft: number;
   /** The Undying keystone already saved the hero in this fight. */
   saved?: boolean;
+  /** Hits that landed, for skills that count them. */
+  landed?: number;
 }
 
 /** Something to show as a floating number. Not saved. */
