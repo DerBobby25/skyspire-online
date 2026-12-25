@@ -362,7 +362,7 @@
   .monster svg.ancient { overflow: visible; padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
   /* Numbers to match the size of the enemy. */
   .monster :global(.layer span) { font-size: 3.12rem; }
-  .monster :global(.layer span.crit) { font-size: 4.8rem; }
+  .monster :global(.layer span.crit) { font-size: 3.7rem; }
   .monster :global(.layer span.miss) { font-size: 2.16rem; }
   .rage { color: #ff6b6b; font-weight: 600; }
   .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }

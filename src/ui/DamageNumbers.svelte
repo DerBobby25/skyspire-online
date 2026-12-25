@@ -13,7 +13,7 @@
 <div class="layer" aria-hidden="true">
   {#each floats as f (f.key)}
     <span class={[f.target, f.kind, { crit: f.crit }]} style:left="{f.x}%" onanimationend={(e) => e.target === e.currentTarget && done(f.key)}>
-      {#if f.kind === 'miss'}MISS{:else if f.kind === 'overkill'}OVERKILL ×{f.amount.toNumber()}{:else if f.crit && f.target === 'enemy'}{const text = $derived(formatRate(f.amount))}{text}<b>{text}</b>{:else}{f.kind === 'heal' ? '+' : f.target === 'hero' ? '−' : ''}{formatRate(f.amount)}{/if}
+      {#if f.kind === 'miss'}MISS{:else if f.kind === 'overkill'}OVERKILL ×{f.amount.toNumber()}{:else}{f.kind === 'heal' ? '+' : f.target === 'hero' ? '−' : ''}{formatRate(f.amount)}{/if}
     </span>
   {/each}
 </div>
@@ -32,23 +32,8 @@
     animation: rise 1.1s ease-out forwards;
   }
   .enemy { font-size: 1.45rem; color: #fff; z-index: 1; }
-  .enemy.crit { font-size: 2.4rem; color: #0a0612; z-index: 2; animation-name: burst; animation-duration: 1.3s; animation-timing-function: linear; }
-  /* A critical hit runs through bands of colour. They lie on top of the outlined copy, because text filled with a
-     background cannot carry an outline of its own. */
-  .enemy.crit b {
-    position: absolute; inset: 0 -0.2em; padding: 0 0.2em; font-weight: inherit; text-shadow: none;
-    background: linear-gradient(100deg, #fff3a0 0 12%, #ffd21f 12% 27%, #ff7a1a 27% 42%, #ff2d6f 42% 58%, #ff7a1a 58% 73%, #ffd21f 73% 88%, #fff3a0 88%) 0 0 / 200% 100%;
-    background-clip: text; color: transparent; animation: shimmer 0.6s steps(12) infinite;
-  }
-  /* A yellow shine behind the number that swells and dies away with it. */
-  .enemy.crit::before {
-    content: ''; position: absolute; z-index: -1; inset: -28% -12%; border-radius: 50%; pointer-events: none;
-    background: radial-gradient(closest-side, #fff6a870, #ffd21f48 35%, #ff9d0020 65%, transparent);
-    animation: shine 1.3s ease-out forwards;
-  }
-  @keyframes shine { 0% { transform: scale(0.3); opacity: 0; } 12% { transform: scale(1.25); opacity: 1; } 40% { transform: scale(1); opacity: 0.85; } 100% { transform: scale(0.8); opacity: 0; } }
-  @keyframes shimmer { to { background-position: -200% 0; } }
-  @media (prefers-reduced-motion: reduce) { .enemy.crit b, .enemy.crit::before { animation: none; } }
+  /* A critical hit stands out by colour and size alone: with fast attacks many are on screen at once. */
+  .enemy.crit { font-size: 1.8rem; color: #ffc933; z-index: 2; }
   .hero { font-size: 1.2rem; bottom: 0; color: #ff4054; }
   .hero.heal { color: #52f08f; }
   span.miss { color: #c4d0ee; font-size: 1.15rem; }
@@ -75,16 +60,5 @@
     65% { opacity: 1; }
     100% { transform: translateY(-58px); opacity: 0; }
   }
-  @keyframes burst {
-    0% { transform: scale(3); filter: brightness(6); }
-    4% { transform: scale(0.85) translate(-11px, 6px) rotate(-7deg); filter: brightness(6); }
-    7% { transform: scale(1.4) translate(10px, -5px) rotate(5deg); filter: brightness(1); }
-    10% { transform: scale(1.2) translate(-8px, 3px) rotate(-3deg); }
-    13% { transform: scale(1.25) translate(5px, -2px) rotate(2deg); }
-    17% { transform: scale(1.2); }
-    40% { transform: translateY(-16px) scale(1); }
-    70% { opacity: 1; }
-    100% { transform: translateY(-70px); opacity: 0; }
-  }
-  @media (prefers-reduced-motion: reduce) { span.damage, .enemy.crit { animation-name: rise; } }
+  @media (prefers-reduced-motion: reduce) { span.damage { animation-name: rise; } }
 </style>

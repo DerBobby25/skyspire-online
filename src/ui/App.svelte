@@ -699,7 +699,7 @@
   .arena h2 { font-size: 1.6rem; }
   /* Numbers to match the size of the enemy. */
   .arena :global(.layer span) { font-size: 3.12rem; }
-  .arena :global(.layer span.crit) { font-size: 4.8rem; }
+  .arena :global(.layer span.crit) { font-size: 3.7rem; }
   .arena :global(.layer span.miss), .arena :global(.layer span.overkill) { font-size: 2.16rem; }
   /* A legendary drop lights up the whole page, over the panels beside the arena. */
   .arena:has(:global(.drop.r4)), .arena:has(:global(.drop.r5)) { z-index: 20; }
