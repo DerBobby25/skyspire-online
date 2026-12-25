@@ -633,7 +633,7 @@
   /* A wall of dark grey blocks, a little darker towards the edges. */
   .plain {
     position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background: radial-gradient(ellipse at 50% 30%, #0000 40%, #0008), linear-gradient(var(--tint, #0000), var(--tint, #0000)), url('../assets/scenery/wall-dungeon.png') 0 0 / 960px;
+    background: radial-gradient(ellipse at 50% 30%, #0000 40%, #0008), linear-gradient(var(--tint, #0000), var(--tint, #0000)), url('../assets/scenery/dungeon-hall.png') 50% 100% / cover;
     image-rendering: pixelated;
   }
   /* The same wall for the raids, in the glow of something hot behind it. */

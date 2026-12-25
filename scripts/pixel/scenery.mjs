@@ -1,12 +1,12 @@
 // The scenery of the tower: for every area a wall tile, the view through the gate (four frames), the gate with its
 // pillars, the floor, what hangs from the ceiling and the gate's look while a boss waits; the gate of the summits;
-// and the plain wall behind the dungeon lobby.
+// and the hall behind the dungeon lobby.
 // Run with `node scripts/pixel/scenery.mjs`; the pictures land in src/assets/scenery. Give a folder as argument to
 // also get each area put together there, for looking at.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BIOMES, SUMMIT_GATE, noise } from '../../src/ui/biomes.ts';
-import { beside, inView, litter, wallDetails } from './details.mjs';
+import { beside, dungeonHall, inView, litter, wallDetails } from './details.mjs';
 import { Canvas, bolt, crystal, flame, gear, png, ramp, spike, wave } from './lib.mjs';
 
 /** One painted pixel is this many units of the gate's drawing. Backdrop.svelte counts on it. */
@@ -90,8 +90,8 @@ const WALL = 384;
 
 /** The wall of an area, as a tile. */
 function wall(theme) {
-  const c = new Canvas(WALL, WALL), B = BIOMES[theme] ?? null, W = WALL;
-  const base = B ? around(B.wall, 0.55) : around('#20242e', 0.6);
+  const c = new Canvas(WALL, WALL), B = BIOMES[theme], W = WALL;
+  const base = around(B.wall, 0.55);
   const faint = (t) => rgb(mix(B.wall, B.joint, t));
   const each = (f) => fill(c, 0, 0, W, W, (x, y) => [f(x, y)]);
   const wrap = (x, y, colour) => c.set(((x % W) + W) % W, ((y % W) + W) % W, colour);
@@ -176,13 +176,6 @@ function wall(theme) {
       }
     }
     for (const [x, y, r, teeth] of [[48, 70, 20, 10], [150, 30, 14, 8], [130, 140, 24, 12]]) gear(c, x, y, r, teeth, 4, around(mix(B.wall, B.joint, 0.12), 0.5));
-  } else {
-    // The plain grey wall of the dungeons.
-    each((x, y) => {
-      const b = courses(x, y, 32, 16, W, W);
-      if (noise(b.id, 9) > 0.93 && b.u > 4 && Math.abs(b.u - 12 - b.v * 0.7 - noise(x, y) * 2) < 1) return base[0];
-      return block(x, y, b, 32, 16, base, 0.46, 3, W, W);
-    });
   }
   wallDetails(c, theme);
   return c;
@@ -904,8 +897,14 @@ function sigil() {
 
 // ---------------------------------------------------------------------------------------------------- everything
 
+function hall() {
+  const c = new Canvas(1280, 720);
+  dungeonHall(c);
+  return c;
+}
+
 const preview = process.argv[2];
-const shared = { flame: brazierFlame(), 'summit-gate': summitGate(), 'summit-danger': dangerPicture(SUMMIT_GATE, SUMMIT_FRAME), 'summit-door': door(), 'summit-sigil': sigil(), 'wall-dungeon': wall(-1) };
+const shared = { flame: brazierFlame(), 'summit-gate': summitGate(), 'summit-danger': dangerPicture(SUMMIT_GATE, SUMMIT_FRAME), 'summit-door': door(), 'summit-sigil': sigil(), 'dungeon-hall': hall() };
 for (const [name, c] of Object.entries(shared)) save(name, c);
 
 for (let theme = 0; theme < BIOMES.length; theme++) {
