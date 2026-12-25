@@ -3,8 +3,7 @@
   import SkillIcon from './SkillIcon.svelte';
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, setDrone, unlockSound } from './sound';
-  import SoundSettings from './SoundSettings.svelte';
-  import SaveSettings from './SaveSettings.svelte';
+  import Settings from './Settings.svelte';
   import Intro from './Intro.svelte';
   import Tour from './Tour.svelte';
   import HeroDialog from './HeroDialog.svelte';
@@ -439,8 +438,7 @@
       <CurrencyPlate kind="coins" amount={format(view.coins)} />
       <CurrencyPlate kind="souls" amount={String(view.dungeon.souls)} />
       <button aria-label="System log" title="System log" aria-pressed={showLog} class={["icon-button", { on: showLog }]} onclick={() => (showLog = !showLog)}><Icon name="page" size="1.45em" /></button>
-      <SoundSettings />
-      <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
+      <Settings onexport={exportSave} onimport={importSave} onreset={reset} />
       <Intro first={!toured} ontour={() => tour?.start()} />
       <WhatsNew seen={newsSeen} held={outdated || !toured} onseen={sawNews} />
       <HeroDialog

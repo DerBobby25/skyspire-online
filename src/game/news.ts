@@ -29,7 +29,11 @@ export const RELEASES: Release[] = [
       },
       {
         heading: 'Sound',
-        items: ['Each kind of sound has its own volume slider.', 'Critical hits sound much gentler.'],
+        items: [
+          'Each kind of sound has its own volume slider.',
+          'Critical hits sound much gentler.',
+          'Sound and save now share one settings window behind the gear button.',
+        ],
       },
       {
         heading: 'Also',
