@@ -26,7 +26,8 @@
   import MonsterSprite from './MonsterSprite.svelte';
   import RelicDrop from './RelicDrop.svelte';
   import CurrencyPlate from './CurrencyPlate.svelte';
-  import { APP_VERSION } from '../game/version';
+  import { APP_VERSION, isOutdated } from '../game/version';
+  import UpdateNotice from './UpdateNotice.svelte';
   import StarSky from './StarSky.svelte';
   import SummitWaves from './SummitWaves.svelte';
   import Backdrop from './Backdrop.svelte';
@@ -51,6 +52,8 @@
   };
   let view = $state.raw(copy());
 
+  /** An old save waits for the player's decision before anything else is asked. */
+  let outdated = $derived(isOutdated(view.appVersion));
   let info = $derived(floorInfo(view.floor));
   let stats = $derived(computeStats(view));
   /** A hundredth floor, and whether the hero still stands before its closed gate. */
@@ -297,6 +300,11 @@
     let pending = 0;
     const loop = setInterval(() => {
       const now = performance.now();
+      // Nothing happens while the player reads or fills in a dialog.
+      if (document.querySelector('dialog[open]')) {
+        last = now;
+        return;
+      }
       // Background tabs run timers rarely, so catch up in small steps.
       pending = Math.min(MAX_CATCH_UP, pending + (now - last) / 1000);
       last = now;
@@ -322,6 +330,17 @@
     };
   });
 </script>
+
+<UpdateNotice
+  open={outdated}
+  onexport={exportSave}
+  onreset={reset}
+  onkeep={() =>
+    act((s) => {
+      s.appVersion = APP_VERSION;
+      saveGame(s);
+    })}
+/>
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
@@ -362,9 +381,10 @@
       <button aria-label="System log" title="System log" aria-pressed={showLog} class={["icon-button", { on: showLog }]} onclick={() => (showLog = !showLog)}><Icon name="page" size="1.45em" /></button>
       <SoundSettings />
       <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
-      <Intro waiting={!view.name} />
+      <Intro waiting={!view.name || outdated} />
       <HeroDialog
         name={view.name}
+        held={outdated}
         look={view.look}
         gear={view.gear}
         bind:editing={editingHero}

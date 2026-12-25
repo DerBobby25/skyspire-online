@@ -12,7 +12,7 @@ import { deserialize, serialize } from './save';
 import { playIdle } from './simulate';
 import { SKILLS, rankCost, spentOn } from './skills';
 import { newFight, newGame, type GameState } from './state';
-import { APP_VERSION } from './version';
+import { APP_VERSION, FRESH_SAVE_VERSION, isOutdated } from './version';
 
 function play(s: GameState, seconds: number) {
   for (let i = 0; i < seconds * 10; i++) tick(s, 0.1);
@@ -502,5 +502,17 @@ describe('version', () => {
   it('is written into every save', () => {
     expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     expect(JSON.parse(serialize(newGame())).appVersion).toBe(APP_VERSION);
+  });
+
+  it('keeps an old save marked as old until the player has decided', () => {
+    const stored = (appVersion?: string) => JSON.stringify({ ...JSON.parse(serialize(newGame())), appVersion });
+    for (const old of [undefined, '0.1.0']) {
+      const s = deserialize(stored(old));
+      expect(isOutdated(s.appVersion)).toBe(true);
+      expect(isOutdated(deserialize(serialize(s)).appVersion)).toBe(true);
+    }
+    for (const recent of [FRESH_SAVE_VERSION, '0.2.0', '1.0.0']) expect(deserialize(stored(recent)).appVersion).toBe(APP_VERSION);
+    // A version above the running one would tell every new game to start over.
+    expect(isOutdated(APP_VERSION)).toBe(false);
   });
 });

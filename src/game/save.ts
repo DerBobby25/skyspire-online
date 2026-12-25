@@ -8,7 +8,7 @@ import { SKILLS, pointsSpent, type Ranks } from './skills';
 import { NAME_LENGTH, newFight, newGame, type GameState } from './state';
 import { cleanLook } from './look';
 import { computeStats } from './stats';
-import { APP_VERSION } from './version';
+import { APP_VERSION, isOutdated } from './version';
 
 const KEY = 'skyspire-save';
 const VERSION = 2;
@@ -18,7 +18,7 @@ export function serialize(s: GameState): string {
   return JSON.stringify({
     version: VERSION,
     // The game version this was last played with; `version` above is the format of the save.
-    appVersion: APP_VERSION,
+    appVersion: s.appVersion,
     name: s.name,
     look: s.look,
     level: s.level,
@@ -144,6 +144,8 @@ export function deserialize(text: string): GameState {
   s.heroHp = s.respawn > 0 ? new Decimal(0) : computeStats(s).maxHp;
   s.fight = newFight(s.floor);
   s.dungeon = reviveDungeon(data.dungeon);
+  const played = typeof data.appVersion === 'string' ? data.appVersion.slice(0, 20) : '';
+  s.appVersion = isOutdated(played) ? played : APP_VERSION;
   s.log = ['Save loaded. Welcome back.'];
   return s;
 }

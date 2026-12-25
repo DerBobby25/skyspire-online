@@ -8,8 +8,10 @@
   import { NAME_LENGTH } from '../game/state';
   import HeroPortrait from './HeroPortrait.svelte';
 
-  let { name, look, gear, editing = $bindable(), onsave }: {
+  let { name, held, look, gear, editing = $bindable(), onsave }: {
     name: string;
+    /** Another dialog comes first, so this one does not open by itself yet. */
+    held: boolean;
     look: Look;
     gear: Record<GearId, number>;
     editing: boolean;
@@ -21,7 +23,7 @@
   let draft = $state<Look>({ skin: 0, face: 0, hair: 0, hairColor: 0 });
 
   /** A hero without a name has to be made before the game goes on. */
-  let required = $derived(!name);
+  let required = $derived(!name && !held);
   let wanted = $derived(required || editing);
 
   $effect(() => {

@@ -5,6 +5,7 @@ import { newDungeonProgress, type DungeonProgress } from './dungeon';
 import { noGear, type GearId } from './gear';
 import type { Relic } from './relics';
 import type { ArtId, Ranks } from './skills';
+import { APP_VERSION } from './version';
 
 export interface Fight {
   isBoss: boolean;
@@ -35,6 +36,8 @@ export const BUILD_SLOTS = 3;
 export const NAME_LENGTH = 16;
 
 export interface GameState {
+  /** The version last played with. It stays old until the player has seen the notice about it. */
+  appVersion: string;
   /** The hero's name; empty until the player has chosen one. */
   name: string;
   look: Look;
@@ -93,6 +96,7 @@ const idleArt = (): ArtState => ({ cooldown: 0, ready: 0 });
 
 export function newGame(): GameState {
   return {
+    appVersion: APP_VERSION,
     name: '',
     look: defaultLook(),
     level: 1,
