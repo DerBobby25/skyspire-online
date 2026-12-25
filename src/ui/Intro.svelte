@@ -1,10 +1,15 @@
 <script lang="ts">
   /** Held back until the hero has a name, so two dialogs never stack. */
-  let { waiting }: { waiting: boolean } = $props();
+  let { waiting, ontour }: { waiting: boolean; ontour: () => void } = $props();
 
   const KEY = 'skyspire-intro-seen';
   let dialog: HTMLDialogElement;
   let body: HTMLDivElement;
+
+  function tour() {
+    dialog.close();
+    ontour();
+  }
 
   function open() {
     dialog.showModal();
@@ -30,55 +35,13 @@
       <h3>The goal</h3>
       <p>Climb a tower that never ends. Your hero fights on their own; you decide how they grow. You earn XP and coins for every monster.</p>
 
-      <h3>Floors and bosses</h3>
-      <ul>
-        <li>Defeat 10 monsters on a floor to reach its boss. You have 30 seconds to beat it. Winning opens the next floor.</li>
-        <li><b>Auto-advance</b> challenges bosses for you. Turn it off to stay and farm, and use ▲ ▼ to move between floors. A defeat turns it off by itself.</li>
-        <li>If you die, you respawn after 10 seconds. Dying to normal monsters also sends you one floor down.</li>
-        <li><b>Overkill:</b> a hit much stronger than a fresh monster counts for several of them, up to 10.</li>
-      </ul>
-
-      <h3>Stats</h3>
-      <p>Hover over an icon to see what it means. Block reduces damage, evasion makes attacks miss and accuracy counters evasion. Enemies have these too.</p>
-
-      <h3>Equipment</h3>
-      <p>Spend coins to upgrade your gear. Shift-click buys 10 levels, <b>Buy max</b> spends what you can. New slots appear as you climb, and weapon and armor double in power every 25 levels.</p>
-
-      <h3>Skills and builds</h3>
-      <ul>
-        <li>Every level-up gives a skill point. Spend them in the <b>Skills</b> tab: the tree has a Blade, a Guard and a Fortune branch, and each forks into two long paths. Scroll to zoom and drag to move around.</li>
-        <li>A skill opens once the one before it has enough ranks. Shift-click learns 10 ranks. Bridges join neighbouring branches.</li>
-        <li><b>Keystones</b> change how you fight, most with a drawback. Further along each path waits a stronger one. Every further keystone of a kind costs more.</li>
-        <li><b>Build 1, 2 and 3</b> each have their own allocation of all your points. The selected one is active. Switching and resetting are free.</li>
-      </ul>
-
-      <h3>Sword arts</h3>
-      <p>Special moves you learn in the skill trees. They fire on their own when ready; clicking one first makes it 25% stronger.</p>
-
-      <h3>Relics</h3>
-      <ul>
-        <li>Monsters sometimes drop relics, bosses much more often. Equip up to 5. Rarer ones have more and stronger effects, and can give bonus skill ranks.</li>
-        <li>Drag them around, Shift-click to equip or take off, Ctrl-click to sell, or drag them onto the shop.</li>
-        <li>You can sell weaker rarities automatically. When the inventory is full, the weakest relic is sold.</li>
-      </ul>
-
-      <h3>Dungeons</h3>
-      <ul>
-        <li>The <b>Dungeon</b> tab unlocks at floor 10, with a new dungeon every 10 floors (every 50 after floor 100). Each asks for more strength than the floor that opened it.</li>
-        <li>Your gear, skills and relics are frozen on entry, and the tower pauses while you are inside.</li>
-        <li>Pick your way up a map of monsters, elites, shops, events and campfires to the boss. Fights run on their own; enemies enrage if a fight drags on.</li>
-        <li>HP carries over and only regenerates during fights. Dying ends the run.</li>
-        <li>Winning fights gives buffs and Glint for the shops. Buffs, debuffs and Glint last for one run. Campfires heal you or upgrade a buff.</li>
-        <li>Beating the boss gives coins and XP, more the first time, plus a Boss Soul on the first clear. Afterwards that dungeon rests for 20 minutes.</li>
-      </ul>
-
-      <h3>Raids</h3>
-      <p>Something far harsher than any dungeon waits behind the <b>Raids</b> tab. It is still sealed.</p>
-
       <h3>Saving</h3>
       <p>Your progress is saved in this browser. The game only runs while it is open: there is no offline progress. Use <b>Export save</b> and <b>Import save</b> behind the gear button at the top to move to another device.</p>
     </div>
-    <button onclick={() => dialog.close()}>Start climbing</button>
+    <div class="buttons">
+      <button onclick={() => dialog.close()}>Start climbing</button>
+      <button class="primary" onclick={tour}>Show me around</button>
+    </div>
   </div>
 </dialog>
 
@@ -90,7 +53,8 @@
   .body { overflow: auto; padding-right: 0.5rem; line-height: 1.45; }
   h2 { margin: 0; }
   h3 { margin: 1rem 0 0.3rem; color: var(--accent); font-size: 1rem; }
-  p, ul { margin: 0.3rem 0; }
-  ul { padding-left: 1.2rem; }
+  p { margin: 0.3rem 0; }
+  .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
+  .primary { background: var(--accent); color: var(--bg); font-weight: 600; }
   .note { border: 1px solid var(--gold); border-radius: 6px; padding: 0.6rem 0.8rem; }
 </style>

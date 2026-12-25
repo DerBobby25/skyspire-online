@@ -5,6 +5,7 @@
   import SoundSettings from './SoundSettings.svelte';
   import SaveSettings from './SaveSettings.svelte';
   import Intro from './Intro.svelte';
+  import Tour from './Tour.svelte';
   import HeroDialog from './HeroDialog.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
   import { onMount } from 'svelte';
@@ -84,6 +85,7 @@
   let scenery = $derived(
     tab !== 'dungeon' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
   );
+  let tour = $state<ReturnType<typeof Tour>>();
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function shakeEnemy(crit: boolean) {
@@ -399,7 +401,7 @@
       <button aria-label="System log" title="System log" aria-pressed={showLog} class={["icon-button", { on: showLog }]} onclick={() => (showLog = !showLog)}><Icon name="page" size="1.45em" /></button>
       <SoundSettings />
       <SaveSettings onexport={exportSave} onimport={importSave} onreset={reset} />
-      <Intro waiting={!view.name || outdated} />
+      <Intro waiting={!view.name || outdated} ontour={() => tour?.start()} />
       <HeroDialog
         name={view.name}
         held={outdated}
@@ -576,6 +578,8 @@
   {/if}
 
 </main>
+
+<Tour bind:this={tour} bind:tab />
 
 
 
