@@ -5,6 +5,7 @@
   import { play, setDrone, unlockSound } from './sound';
   import Settings from './Settings.svelte';
   import FpsCounter from './FpsCounter.svelte';
+  import { preloadFloor } from './preload';
   import { fps } from './fps.svelte';
   import { motion } from './motion.svelte';
   import Intro from './Intro.svelte';
@@ -18,7 +19,7 @@
     goToFloor, hasArt, tick, useArt, skillPoints } from '../game/engine';
   import { currentRoom, dungeonTick, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
   import Dungeon from './Dungeon.svelte';
-  import { floorInfo, isSummit } from '../game/floors';
+  import { floorInfo, isSummit, SUMMIT_EVERY } from '../game/floors';
   import { format, formatHp } from '../game/format';
   import { loadGame, saveGame, serialize, deserialize } from '../game/save';
   import { newGame, type GameState } from '../game/state';
@@ -89,6 +90,12 @@
   let stats = $derived(computeStats(view));
   /** A hundredth floor, and whether the hero still stands before its closed gate. */
   let summit = $derived(isSummit(view.floor));
+
+  // The floors one step away, and the summit last reached, which is a jump away at any time.
+  let floorsNear = $derived(
+    [view.floor - 1, view.floor, view.floor + 1, view.highestFloor - (view.highestFloor % SUMMIT_EVERY)].filter((f) => f >= 1).join(),
+  );
+  $effect(() => floorsNear.split(',').forEach((f) => preloadFloor(Number(f))));
   let sealed = $derived(summit && !view.fight.isBoss);
   let enemyName = $derived(summit || view.fight.isBoss ? info.boss : info.enemy(view.fight.enemyIndex));
 

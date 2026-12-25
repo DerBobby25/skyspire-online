@@ -15,6 +15,20 @@
   const WALL = 384 * UNIT;
   const CEILING = { width: 384 * UNIT, height: 96 * UNIT };
   const FLOOR = { width: 2000 * UNIT, height: 460 * UNIT };
+
+  /** Every picture the hall of an area can show, for fetching it ahead of time. */
+  export function picturesOf(theme: number, summit: boolean): string[] {
+    const names = [`wall-${theme}`, `view-${theme}`, `floor-${theme}`, 'flame'];
+    if (summit) names.push('summit-sigil', 'summit-door', 'summit-gate', 'summit-danger');
+    else {
+      names.push(`gate-${theme}`, `danger-${theme}`, `decor-${theme}`);
+      if (hasCeiling(theme)) names.push(`ceiling-${theme}`);
+    }
+    return names.map(picture);
+  }
+
+  /** Nothing hangs from the open sky. */
+  const hasCeiling = (theme: number) => theme !== 5 && theme !== 9;
 </script>
 
 <script lang="ts">
@@ -144,8 +158,7 @@
     <img src={picture(`decor-${theme}`)} style={place(DECOR)} alt="" />
   {/if}
 
-  <!-- Nothing hangs from the open sky. -->
-  {#if theme !== 5 && theme !== 9}
+  {#if hasCeiling(theme)}
     <div class="ceiling" style:background-image="url({picture(`ceiling-${theme}`)})" style:background-size="{CEILING.width * scale}px {CEILING.height * scale}px" style:height="{CEILING.height * scale}px"></div>
   {/if}
 </div>
