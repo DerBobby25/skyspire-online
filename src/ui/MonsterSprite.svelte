@@ -1,5 +1,7 @@
 <!-- The figure of a monster, drawn inside a 120×100 svg owned by the parent. -->
 <script lang="ts">
+  import PixelMonster, { PIXELS } from './PixelMonster.svelte';
+
   let { theme, index, rank: given = 'monster' }: { theme: number; index: number; rank?: 'monster' | 'elite' | 'boss' | 'ancient' | 'summit' } = $props();
 
   /** The ancient boss of a dungeon: a tower boss with everything turned up once more. */
@@ -28,9 +30,11 @@
   let final = $derived(astral && rank === 'boss');
   /** These hover, so their shadow is smaller and pulses with them. */
   let floating = $derived(rank !== 'boss' && ['wisp', 'bat', 'jelly', 'skull', 'eye', 'ghost', 'seraph'].includes(shape));
+  /** Areas already redrawn in pixels. The dungeon's ancient bosses are still the old figures. */
+  let pixels = $derived(ancient ? undefined : PIXELS[theme]);
 </script>
 
-<ellipse class={['shadow', { floating }]} cx="60" cy="92" rx="34" ry="5" fill="#000" opacity="0.45" />
+{#if !pixels}<ellipse class={['shadow', { floating }]} cx="60" cy="92" rx="34" ry="5" fill="#000" opacity="0.45" />{/if}
 
 {#if astral}
   <g aria-hidden="true">
@@ -82,6 +86,9 @@
     </g>
   {/if}
 
+{#if pixels}
+  <PixelMonster figure={rank === 'boss' ? pixels.boss : pixels.monsters[index % pixels.monsters.length]!} />
+{:else}
   {#if rank === 'boss'}
     <g aria-hidden="true">
       <ellipse class="halo" cx="60" cy="52" rx="54" ry="46" />
@@ -571,6 +578,7 @@
       <circle class="spark" style:animation-delay="{delay}s" cx={x} cy={y} r="1.7" />
     {/each}
   </g>
+{/if}
 {/if}
 
 {#if summit}
