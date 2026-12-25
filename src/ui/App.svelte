@@ -698,9 +698,9 @@
   .arena > .paused { position: absolute; top: 4rem; z-index: 3; }
   .arena h2 { font-size: 1.6rem; }
   /* Numbers to match the size of the enemy. */
-  .arena :global(.layer span) { font-size: 2.6rem; }
-  .arena :global(.layer span.crit) { font-size: 4rem; }
-  .arena :global(.layer span.miss), .arena :global(.layer span.overkill) { font-size: 1.8rem; }
+  .arena :global(.layer span) { font-size: 3.12rem; }
+  .arena :global(.layer span.crit) { font-size: 4.8rem; }
+  .arena :global(.layer span.miss), .arena :global(.layer span.overkill) { font-size: 2.16rem; }
   /* A legendary drop lights up the whole page, over the panels beside the arena. */
   .arena:has(:global(.drop.r4)), .arena:has(:global(.drop.r5)) { z-index: 20; }
   .arena h3 { font-size: 1.3rem; }
@@ -726,7 +726,7 @@
   /* Same tiles as in the skill tree. */
   .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: calc(17rem + var(--grow)); flex-shrink: 0; }
   .portrait-box, .jolt { position: relative; height: calc(17rem + var(--grow)); }
-  .portrait-box :global(.layer span.hero) { bottom: 42%; font-size: 2.2rem; }
+  .portrait-box :global(.layer span.hero) { bottom: 42%; font-size: 2.64rem; }
   .arts { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
   .tile { position: relative; }
   .auto-arts { display: flex; justify-content: center; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); cursor: pointer; }

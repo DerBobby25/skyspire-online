@@ -322,7 +322,7 @@
   .hero { grid-column: 1; grid-row: 1; }
   .figure { position: relative; height: calc(17rem + var(--grow)); flex-shrink: 0; }
   .jolt { height: 100%; }
-  .figure :global(.layer span.hero) { bottom: 42%; font-size: 2.2rem; }
+  .figure :global(.layer span.hero) { bottom: 42%; font-size: 2.64rem; }
   .buffs { grid-column: 2; grid-row: 1; }
   .stage {
     grid-column: 3; grid-row: 1; position: sticky; top: 0.5rem; min-height: var(--stage);
@@ -361,9 +361,9 @@
   /* The ancient boss reaches beyond its box with wings and horns. */
   .monster svg.ancient { overflow: visible; padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
   /* Numbers to match the size of the enemy. */
-  .monster :global(.layer span) { font-size: 2.6rem; }
-  .monster :global(.layer span.crit) { font-size: 4rem; }
-  .monster :global(.layer span.miss) { font-size: 1.8rem; }
+  .monster :global(.layer span) { font-size: 3.12rem; }
+  .monster :global(.layer span.crit) { font-size: 4.8rem; }
+  .monster :global(.layer span.miss) { font-size: 2.16rem; }
   .rage { color: #ff6b6b; font-weight: 600; }
   .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
   .card { display: flex; flex-direction: column; gap: 0.4rem; width: 12rem; min-height: 6rem; justify-content: center; align-items: center; align-self: center; }
