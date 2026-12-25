@@ -26,8 +26,13 @@ export function png(w, h, px) {
 // What the figures of several areas share.
 export const MOSS = ramp('#0c1f16', '#1d4a2c', '#2f6b37', '#549046', '#8ab85a');
 
-/** A swing from -1 to 1 over the four frames. */
+// A figure's time `f` runs from 0 to 4 once through its strip: whole numbers in a strip of four frames, halves as
+// well in one of eight. What switches rather than moves goes by Math.floor(f).
+
+/** A swing from -1 to 1 over one strip. */
 export const wave = (f, at = 0) => Math.sin((f / 4) * Math.PI * 2 + at);
+/** A movement given as four poses, gliding from each to the next. */
+export const pose = (poses, f) => poses[Math.floor(f) % 4] + (poses[(Math.floor(f) + 1) % 4] - poses[Math.floor(f) % 4]) * (f % 1);
 export const moss = (c, spots) => spots.forEach(([x, y, rx, ry], i) => c.ellipse(x, y, rx, ry, MOSS, { tex: 0.9, grain: 3, seed: 7 + i, edge: false }));
 /** A strand hanging down, swaying. */
 export const weed = (c, x, y, len, f, at, colors = MOSS) =>
@@ -39,23 +44,22 @@ export const bubbles = (c, spots, f) => spots.forEach(([x, y], i) => {
 });
 export const shadow = (c, x, y, rx) => c.ellipse(x, y, rx, 4, ramp('#04080a', '#04080a', '#060c10'), { edge: false, alpha: 110 });
 
-const FRAMES = 4;
 /** The room around every figure; PixelMonster.svelte counts on it too. */
 const PAD = 12;
 
 /**
- * Draws each figure [name, painter, width, height] and writes its strip of frames to src/assets/monsters/<area>.
+ * Draws each figure [name, painter, width, height, frames = 4] and writes its strip of frames to src/assets/monsters/<area>.
  * With a file name on the command line it also writes a contact sheet there for looking at, enlarged; with a
  * figure's name after that, the frames of that one.
  */
 export function build(area, figures) {
-  const made = figures.map(([name, draw, width, height]) => {
+  const made = figures.map(([name, draw, width, height, count = 4]) => {
     const w = width + PAD * 2, h = height + PAD * 2;
-    const sheet = new Canvas(w * FRAMES, h);
-    const frames = Array.from({ length: FRAMES }, (_, f) => {
+    const sheet = new Canvas(w * count, h);
+    const frames = Array.from({ length: count }, (_, f) => {
       const c = new Canvas(width, height, PAD);
-      draw(c, f);
-      for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * FRAMES + f * w) * 4);
+      draw(c, (f * 4) / count);
+      for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * count + f * w) * 4);
       return c;
     });
     writeFileSync(fileURLToPath(new URL(`../../src/assets/monsters/${area}/${name}.png`, import.meta.url)), png(sheet.w, sheet.h, sheet.px));

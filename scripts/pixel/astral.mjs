@@ -208,7 +208,7 @@ function aethon(c, f) {
   c.poly([[cx - 30, 118 + b], [cx + 30, 118 + b], [cx + 46, 170], [cx + 62, 208 + s * 4], [cx + 36, 196], [cx + 22, 216], [cx + 8, 198], [cx, 220 - s * 3], [cx - 8, 198], [cx - 22, 216], [cx - 36, 196], [cx - 62, 208 - s * 4], [cx - 46, 170]], VOID, { round: 22, tex: 0.8, grain: 8 });
   for (let i = 0; i < 40; i++) {
     const x = cx - 34 + ((i * 41) % 68), y = 140 + ((i * 23) % 56);
-    if ((i + f) % 4) c.dot(x, y, i % 4 ? '#d0f8ff' : '#ffe880');
+    if ((i + Math.floor(f)) % 4) c.dot(x, y, i % 4 ? '#d0f8ff' : '#ffe880');
   }
   c.poly([[cx - 14, 118 + b], [cx + 14, 118 + b], [cx + 18, 170], [cx, 190], [cx - 18, 170]], LIGHT, { round: 9 });
   for (const y of [138, 154, 170]) c.poly([[cx, y - 6], [cx + 7, y], [cx, y + 6], [cx - 7, y]], GOLD, { round: 3 });
@@ -258,7 +258,7 @@ function aethon(c, f) {
     c.line(cx + dir * 9, 65 + b, cx + dir * 7, 76 + b, '#b88410');
   }
   c.glow(cx, 47 + b, 9, '#ff80d0', 0.9);
-  c.ellipse(cx, 47 + b, 2.6, f === 3 ? 1.2 : 5, ROSE, { bias: 0.3 });
+  c.ellipse(cx, 47 + b, 2.6, Math.floor(f) === 3 ? 1.2 : 5, ROSE, { bias: 0.3 });
   c.line(cx, 62 + b, cx, 70 + b, '#8884a8');
   c.line(cx - 4, 76 + b, cx + 4, 76 + b, '#2c2840');
   for (const [a, l] of [[222, 20], [246, 28], [270, 38], [294, 28], [318, 20]]) spike(c, cx + Math.cos((a * Math.PI) / 180) * 16, 46 + b + Math.sin((a * Math.PI) / 180) * 9, a, l, 5, GOLD);
@@ -271,7 +271,8 @@ function aethon(c, f) {
     crystal(c, x, y + 10, 270, 24, 4.5, STAR);
     c.poly([[x - 7, y + 9], [x + 7, y + 9], [x + 6, y + 12], [x - 6, y + 12]], GOLD, { round: 2 });
   }
-  if (f % 2) { bolt(c, cx - 66, 38 + b, cx - 34, 16 + b, f, '#80d8ff'); } else { bolt(c, cx + 34, 16 + b, cx + 72, 34 + b, f, '#80d8ff'); }
+  const strike = Math.floor(f);
+  if (strike % 2) { bolt(c, cx - 66, 38 + b, cx - 34, 16 + b, strike, '#80d8ff'); } else { bolt(c, cx + 34, 16 + b, cx + 72, 34 + b, strike, '#80d8ff'); }
   stars(c, [[20, 24], [236, 30], [40, 60], [214, 56], [14, 150], [244, 146], [60, 212], [198, 214], [92, 10], [166, 12]], f);
 }
 
@@ -282,5 +283,5 @@ build('astral', [
   ['paragon', paragon, 128, 128],
   ['comet', comet, 128, 128],
   ['rift', rift, 128, 128],
-  ['aethon', aethon, 256, 224],
+  ['aethon', aethon, 256, 224, 8],
 ]);

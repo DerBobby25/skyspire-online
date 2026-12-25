@@ -127,13 +127,15 @@ function circle(c, x, y, rx, look, f, front) {
 
 const made = BOSSES.map((path, theme) => {
   const look = LOOKS[theme], skin = ramp(...look.skin);
-  const source = read(path), fw = source.w / 4, fh = source.h;
   // The room around the boss for wings, wheel and eye; Aethon is larger to begin with.
   const aethon = theme === 9;
+  // Aethon's strip has eight frames, of which every other one is used here.
+  const count = aethon ? 8 : 4;
+  const source = read(path), fw = source.w / count, fh = source.h;
   const width = aethon ? 340 : 296, height = aethon ? 244 : 214, ox = (width - (fw - PAD * 2)) / 2 - PAD, oy = height - (fh - PAD * 2) - PAD;
   const w = width + PAD * 2, h = height + PAD * 2;
   const sheet = new Canvas(w * 4, h);
-  const solid = (x, y, f) => x >= 0 && y >= 0 && x < fw && y < fh && source.px[(y * source.w + f * fw + x) * 4 + 3] > 200;
+  const solid = (x, y, f) => x >= 0 && y >= 0 && x < fw && y < fh && source.px[(y * source.w + f * (count / 4) * fw + x) * 4 + 3] > 200;
   // Where the figure's head is: the highest row that is wide near the middle.
   let top = 0;
   for (; top < fh; top++) { let n = 0; for (let x = fw / 2 - 26; x < fw / 2 + 26; x++) if (solid(x, top, 0)) n++; if (n > 5) break; }
@@ -154,7 +156,7 @@ const made = BOSSES.map((path, theme) => {
     }
     // The figure itself, older and darker: shadows turn to blood, only what glows stays bright.
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
-      const i = (y * source.w + f * fw + x) * 4, a = source.px[i + 3];
+      const i = (y * source.w + f * (count / 4) * fw + x) * 4, a = source.px[i + 3];
       if (!a) continue;
       let [r, g, b] = source.px.subarray(i, i + 3);
       const light = (r * 0.3 + g * 0.55 + b * 0.15) / 255;

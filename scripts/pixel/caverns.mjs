@@ -1,5 +1,5 @@
 // The monsters of the Hollow Caverns (floors 11 to 20). Run with `node scripts/pixel/caverns.mjs [preview.png]`.
-import { bolt, build, crystal, dome, motes, ramp, shadow, spike, wave, wing } from './lib.mjs';
+import { bolt, build, crystal, dome, motes, pose, ramp, shadow, spike, wave, wing } from './lib.mjs';
 
 const ROCK = ramp('#120e0c', '#2e2622', '#4a3e36', '#6c5c4e', '#94806a', '#bea88a');
 const CHITIN = ramp('#140c08', '#3a2416', '#5e3c22', '#885a32', '#b88048', '#e0ac6c');
@@ -64,7 +64,7 @@ function grub(c, f) {
 
 /** A bat that lives where no light reaches. */
 function bat(c, f) {
-  const flap = [14, 2, -12, 2][f], y = 66 - flap * 0.35;
+  const flap = pose([14, 2, -12, 2], f), y = 66 - flap * 0.35;
   shadow(c, 64, 122, 26);
   for (const dir of [-1, 1]) wing(c, 64 + dir * 10, y - 2, dir, 52, flap, SKIN, HIDE);
   c.ellipse(64, y + 8, 17, 21, HIDE, { tex: 0.8, grain: 2 });
@@ -223,7 +223,7 @@ function deepmaw(c, f) {
 build('caverns', [
   ['skitter', skitter, 128, 128],
   ['grub', grub, 128, 128],
-  ['bat', bat, 128, 128],
+  ['bat', bat, 128, 128, 8],
   ['spider', spider, 128, 128],
   ['toad', toad, 128, 128],
   ['rattler', rattler, 128, 128],
