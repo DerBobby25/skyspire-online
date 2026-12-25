@@ -625,7 +625,7 @@
 
 
 <style>
-  main { max-width: 2560px; margin: 0 auto; padding: 1rem 1rem 0.25rem; display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(21rem, 27rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
+  main { max-width: 2560px; margin: 0 auto; padding: 1rem 1rem 0.25rem; display: grid; grid-template-columns: minmax(19rem, 21rem) minmax(21rem, 27rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
   /* Equal side columns keep the tabs in the middle, however wide the title and the tools are. */
   header { grid-column: 1 / -1; margin-bottom: 0.6rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; }
   /* A light shade over the hall, from the top of the page down to the banner's lower line, so that what is up
@@ -712,7 +712,7 @@
   /* The log slides over the right edge, so opening it moves nothing. */
   .log { position: fixed; z-index: 25; top: 4.5rem; right: 1rem; bottom: 1rem; width: 20rem; background: var(--panel); box-shadow: 0 10px 40px #000a; }
   /* Fixed, so three sword arts never resize the row. */
-  .profile { height: calc(31rem + var(--grow)); }
+  .profile { height: calc(31rem + var(--room) + var(--grow)); }
   .monster { flex: 1; min-height: 0; }
   /* No box: the enemy stands right in the scenery, and stays in view while the menus scroll. */
   .arena {
@@ -754,8 +754,8 @@
   }
   svg.dead { opacity: 0.15; }
   /* Same tiles as in the skill tree. */
-  .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: calc(17rem + var(--grow)); flex-shrink: 0; }
-  .portrait-box, .jolt { position: relative; height: calc(17rem + var(--grow)); }
+  .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: calc(17rem + var(--room) + var(--grow)); flex-shrink: 0; }
+  .portrait-box, .jolt { position: relative; height: calc(17rem + var(--room) + var(--grow)); }
   .portrait-box :global(.layer span.hero) { bottom: 42%; font-size: 2.64rem; }
   .arts { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
   .tile { position: relative; }
@@ -780,7 +780,7 @@
   li { padding: 0.15rem 0; }
   li:first-child { color: var(--text); }
   @media (min-width: 1700px) {
-    main { grid-template-columns: minmax(18rem, calc(21rem + var(--grow) * 0.55)) minmax(23rem, calc(28rem + var(--grow) * 0.65)) minmax(24rem, 1fr) 6rem; }
+    main { grid-template-columns: minmax(20rem, calc(23.5rem + var(--grow) * 0.65)) minmax(23rem, calc(28rem + var(--grow) * 0.65)) minmax(24rem, 1fr) 6rem; }
   }
   /* Four tabs leave no room for equal side columns: each part takes what it needs, and draws in. */
   @media (max-width: 1500px) {

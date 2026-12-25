@@ -7,6 +7,8 @@ import { ramp, type Canvas, type Ramp } from './paint.mjs';
 
 /** Room around the drawing for blade, cloak and glow. */
 export const HERO_PAD = 10;
+/** The part of the canvas that is given room on screen: blade and hair reach beyond the 100 by 140 of the drawing. */
+export const HERO_VIEW = '-10 -9 120 150';
 
 type Points = [number, number][];
 

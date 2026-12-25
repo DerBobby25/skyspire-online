@@ -313,14 +313,14 @@
     display: flex; flex-direction: column; gap: 0.6rem;
   }
   /* The same columns as the tower: menus on the left, the scenery and its enemy on the right. */
-  .run { display: grid; grid-template-columns: minmax(17rem, 19rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
+  .run { display: grid; grid-template-columns: minmax(19rem, 21rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
   /* Exactly fills the screen below the header; many dungeons scroll inside the box. */
   .lobby { display: flex; flex-direction: column; height: calc(100vh - 6.6rem); }
   /* See-through like the skill tree, so the wall shows. */
   .lobby > .panel { flex: 1; min-height: 0; background: #070b1780; }
   .lobby .entry { background: #070b17a6; }
   .hero { grid-column: 1; grid-row: 1; }
-  .figure { position: relative; height: calc(17rem + var(--grow)); flex-shrink: 0; }
+  .figure { position: relative; height: calc(17rem + var(--room) + var(--grow)); flex-shrink: 0; }
   .jolt { height: 100%; }
   .figure :global(.layer span.hero) { bottom: 42%; font-size: 2.64rem; }
   .buffs { grid-column: 2; grid-row: 1; }
@@ -334,7 +334,7 @@
   .stage h3 { font-size: 1.3rem; height: 2rem; line-height: 2rem; }
   .stage > :global(.bar) { width: min(100%, 34rem); }
   @media (min-width: 1700px) {
-    .run { grid-template-columns: minmax(18rem, calc(21rem + var(--grow) * 0.55)) minmax(20rem, 25rem) minmax(24rem, 1fr); }
+    .run { grid-template-columns: minmax(20rem, calc(23.5rem + var(--grow) * 0.65)) minmax(20rem, 25rem) minmax(24rem, 1fr); }
   }
   /* Too narrow for side by side: the stage goes on top. */
   @media (max-width: 1150px) {
