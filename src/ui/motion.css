@@ -1,7 +1,6 @@
 /* What the animation setting takes away. The setting "full" changes nothing. */
 
 /* Reduced: the large, the many and the filtered go; idle figures and what tells of the fight stay. */
-:root[data-motion='reduced'] .slot > img { animation: none !important; }
 :root[data-motion='reduced'] .drop :is(.flash, .rays, .beam, .spark) { display: none; }
 :root[data-motion='reduced'] .node.able button { animation: none !important; }
 
