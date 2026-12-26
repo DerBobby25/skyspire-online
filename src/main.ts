@@ -1,4 +1,5 @@
 import { mount } from 'svelte';
+import { loadGame } from './game/save';
 import App from './ui/App.svelte';
 import { loadAll } from './ui/preload';
 import './ui/app.css';
@@ -8,7 +9,7 @@ import './ui/motion.css';
 const screen = document.getElementById('loading')!;
 const bar = screen.querySelector<HTMLElement>('[role="progressbar"]')!;
 
-void loadAll((share) => {
+void loadAll(loadGame(), (share) => {
   bar.style.setProperty('--share', String(share));
   bar.setAttribute('aria-valuenow', String(Math.round(share * 100)));
 }).then(() => {

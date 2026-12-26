@@ -2,8 +2,10 @@
 // ones have arrived. All of them are fetched while the loading screen is up. Unpacking them all would take far more
 // memory than their download, so that happens only for what is likely to be shown next.
 import { floorInfo, isSummit } from '../game/floors';
+import type { GameState } from '../game/state';
 import dungeonHall from '../assets/scenery/dungeon-hall.png';
 import { picturesOf } from './Backdrop.svelte';
+import { paintAhead } from './pixel/painter';
 import { ANCIENTS, sheetsOf } from './PixelMonster.svelte';
 
 const files = import.meta.glob<string>('../assets/*/**/*.png', { eager: true, query: '?url', import: 'default' });
@@ -35,8 +37,11 @@ function unpack(url: string): Promise<void> {
   });
 }
 
-/** Fetches every picture and the font, telling how much of it has arrived. One that fails does not hold up the game. */
-export function loadAll(onProgress: (share: number) => void): Promise<void> {
+/**
+ * Fetches every picture and the font, and paints the hero of `save`, telling how much of it is done. A picture that
+ * fails does not hold up the game.
+ */
+export function loadAll(save: GameState, onProgress: (share: number) => void): Promise<void> {
   const waits = Object.values(files).map((url) => {
     const image = fetched(url);
     return new Promise<void>((done) => {
@@ -49,6 +54,7 @@ export function loadAll(onProgress: (share: number) => void): Promise<void> {
     });
   });
   waits.push(document.fonts.load("1em 'Jersey 10'").then(() => {}, () => {}));
+  waits.push(...paintAhead(save.gear, save.look, save.equipped));
   let arrived = 0;
   for (const wait of waits) void wait.then(() => onProgress(++arrived / waits.length));
   return Promise.race([Promise.all(waits).then(() => {}), new Promise<void>((done) => setTimeout(done, PATIENCE))]);

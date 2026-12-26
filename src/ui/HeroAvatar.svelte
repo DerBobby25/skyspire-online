@@ -3,40 +3,30 @@
   bonus among the relics adds its own effect. The effects are painted in pixels by pixel/auraArt.ts.
 -->
 <script lang="ts">
-  import { GEAR, MILESTONE, type GearId } from '../game/gear';
-  import type { Relic, RelicStat } from '../game/relics';
+  import type { GearId } from '../game/gear';
+  import type { Relic } from '../game/relics';
   import type { Look } from '../game/look';
   import { flipbook } from './flipbook';
   import HeroPortrait from './HeroPortrait.svelte';
   import { AURA_FPS, AURA_FRAMES, AURA_PAD } from './pixel/auraArt';
   import { FINE } from './pixel/fine';
   import { HERO_VIEW } from './pixel/heroArt';
-  import { requestAura, type Strips } from './pixel/painter';
+  import { auraParts, requestAura, type Strips } from './pixel/painter';
 
   let { gear, look, relics }: { gear: Record<GearId, number>; look: Look; relics: Relic[] } = $props();
 
   let best = $derived(relics.reduce((top, r) => Math.max(top, r.rarity), -1));
-  let stats = $derived([...new Set<RelicStat>(relics.flatMap((r) => r.effects.map((e) => e.stat)))].sort());
-  let runes = $derived(relics.some((r) => r.skill));
+  let speed = $derived(relics.some((r) => r.effects.some((e) => e.stat === 'speed')));
 
-  // As strings, so that the loops are only painted anew when something about them changes.
-  let magic = $derived(JSON.stringify([best, stats, runes]));
-  /** The outline follows the figure, which changes with what it wears. */
-  let dress = $derived(
-    best >= 3
-      ? JSON.stringify([
-          Object.fromEntries(GEAR.map((g) => [g.id, gear[g.id] > 0 ? 1 : 0])),
-          Object.fromEntries(GEAR.map((g) => [g.id, Math.min(4, Math.floor(gear[g.id] / MILESTONE))])),
-          look.hair,
-        ])
-      : '',
-  );
+  // The loops are only painted anew when these strings change. The outline follows the figure and what it wears.
+  let parts = $derived(auraParts(gear, look, relics));
+  let magic = $derived(parts.magic);
+  let dress = $derived(parts.dress);
 
   let shown = $state.raw<Strips>();
   $effect(() => requestAura(magic, dress, (strips) => (shown = strips)));
   let behind = $derived(shown?.urls[0]);
   let front = $derived(shown?.urls[1]);
-  let speed = $derived(stats.includes('speed'));
 
   const width = 100 + AURA_PAD * 2, height = 140 + AURA_PAD * 2;
 </script>
