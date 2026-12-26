@@ -1,0 +1,72 @@
+/* The interface in the look of the game's pictures: painted frames (scripts/pixel/ui.mjs) with hard corners instead of
+   thin lines, round corners and soft shadows. Everything is under #app, which puts it above the components' own
+   styles. One painted pixel is two on screen. */
+
+/* Panels. */
+#app :is(.panel, .rail, .skills > .bar) {
+  background: none; border: 1px solid transparent; border-radius: 0;
+  border-image: url('../assets/ui/panel.png') 6 fill / 18px; image-rendering: pixelated;
+}
+#app .lobby > .panel { border-image-source: url('../assets/ui/glass.png'); }
+#app .lobby .entry { background: none; border: 1px solid transparent; border-radius: 0; border-image: url('../assets/ui/glass.png') 6 fill / 12px; }
+/* The window into the skill tree. */
+#app .skills .window { border: 1px solid transparent; border-radius: 0; border-image: url('../assets/ui/glass.png') 6 fill / 18px; image-rendering: pixelated; background: none; }
+#app .window:not(.skills .window) { border-radius: 0; }
+#app .lobby .entry.locked { opacity: 0.8; }
+
+/* Floating above the page. */
+#app dialog:not(:has(.light)) {
+  background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none;
+  border-image: url('../assets/ui/dialog.png') 6 fill / 12px; image-rendering: pixelated;
+}
+#app :is(.tip, .card:not(.rarity-5), .log) {
+  background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none;
+  border-image: url('../assets/ui/tip.png') 3 fill / 6px; image-rendering: pixelated;
+}
+
+/* Buttons are keys that go down when pressed. */
+#app button:not(.slot, .tower button, .node button, .swatches button, .skip, .map button) {
+  background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none;
+  border-image: url('../assets/ui/key.png') 4 fill / 8px; image-rendering: pixelated;
+  text-shadow: 1px 1px 0 #05070f;
+}
+#app button:not(.slot, .tower button, .node button, .swatches button, .skip, .map button):hover:not(:disabled) { border-image-source: url('../assets/ui/key-hover.png'); }
+#app button:not(.slot, .tower button, .node button, .swatches button, .skip, .map button):active:not(:disabled) { border-image-source: url('../assets/ui/key-down.png'); translate: 0 1px; }
+/* The chosen one of several. */
+#app :is(nav button.on, .icon-button.on, .levels button.on, button.active, button.primary, button.next, button.confirm) {
+  border-image-source: url('../assets/ui/key-on.png'); color: #05121c; text-shadow: none;
+}
+#app nav button.challenge { border-image-source: url('../assets/ui/key-orange.png'); color: #ffd9a8; }
+#app nav button.challenge.on { border-image-source: url('../assets/ui/key-orange-on.png'); color: #241200; }
+#app nav button.raid { border-image-source: url('../assets/ui/key-red.png'); color: #ffd9c0; }
+#app nav button.raid.on { border-image-source: url('../assets/ui/key-red-on.png'); color: #fff; text-shadow: 1px 1px 0 #5a0a00; }
+#app button.art { border-image-source: url('../assets/ui/key-gold.png'); }
+
+/* Sunk into the surface. */
+#app :is(.grid:is(.equipment, .inventory), .preview:not(.backdrop), input:not([type]), input[type='text'], select) {
+  background: none; border: 1px solid transparent; border-radius: 0;
+  border-image: url('../assets/ui/inset.png') 3 fill / 6px; image-rendering: pixelated;
+}
+#app .shop { border-radius: 0; }
+#app .badge { border-radius: 0; box-shadow: 0 0 0 2px #05070f; }
+
+/* Bars: a sunken channel, its rim laid over the filling, which has a lit top and a shaded foot. */
+#app .bar:not(:has(button)) { border: 0; border-radius: 0; background: #080c1a; }
+#app .bar:not(:has(button))::after { content: ''; position: absolute; inset: 0; border: 1px solid transparent; border-image: url('../assets/ui/rim.png') 3 / 6px; image-rendering: pixelated; pointer-events: none; }
+#app .bar :is(.fill, .trail)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#ffffff40 0 25%, #0000 25% 70%, #00000040 70%); }
+#app .bar span { z-index: 1; }
+
+/* Check boxes and sliders. */
+#app input[type='checkbox'] { appearance: none; width: 18px; height: 18px; flex: none; margin: 0; vertical-align: -3px; background: url('../assets/ui/box.png') 0 0 / 100% 100%; image-rendering: pixelated; cursor: pointer; }
+#app input[type='checkbox']:checked { background-image: url('../assets/ui/box-on.png'); }
+#app input[type='range'] { appearance: none; height: 8px; background: #080c1a; border: 1px solid transparent; border-image: url('../assets/ui/rim.png') 3 / 6px; image-rendering: pixelated; }
+#app input[type='range']::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; background: url('../assets/ui/knob.png') 0 0 / 100% 100%; image-rendering: pixelated; cursor: pointer; }
+#app input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 0; background: url('../assets/ui/knob.png') 0 0 / 100% 100%; }
+
+/* The currencies in the header. */
+#app .plate { border: 1px solid transparent; border-radius: 0; background: none; border-image: url('../assets/ui/inset.png') 3 fill / 6px; image-rendering: pixelated; }
+#app .plate .tip { border-image-source: url('../assets/ui/tip.png'); }
+
+/* The skill tree's row of tools sits in a panel of its own, so the tree below gives up a little height. */
+#app .skills > .bar { padding: 0.55rem 1rem; }
+#app .skills .window { height: calc(100vh - 11.2rem); }
