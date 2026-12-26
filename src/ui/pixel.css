@@ -80,3 +80,6 @@
 /* The skill tree's row of tools sits in a panel of its own, so the tree below gives up a little height. */
 #app .skills > .bar { padding: 0.55rem 1rem; }
 #app .skills .window { height: calc(100vh - 11.2rem); }
+
+/* The four small buttons of the header are one size, each from its own component. */
+#app .tools > button { display: flex; flex: none; align-items: center; justify-content: center; width: 43px; min-width: 0; height: 38px; padding: 0; }
