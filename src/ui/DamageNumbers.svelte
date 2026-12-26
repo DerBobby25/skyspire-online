@@ -117,7 +117,7 @@
       const words = hit.kind === 'miss' ? 'MISS' : hit.kind === 'overkill' ? `OVERKILL ×${hit.amount.toNumber()}`
         : `${hit.kind === 'heal' ? '+' : hit.target === 'hero' ? '−' : ''}${formatRate(hit.amount)}`;
       const strong = hit.crit && hit.kind === 'damage';
-      (strong ? crits : plain)(words, `${hit.target} ${hit.kind}${strong ? ' crit' : ''}`, 30 + Math.random() * 40, (count++ * 0.618) % 1,
+      (strong ? crits : plain)(words, `${hit.target} ${hit.kind}${strong ? ' crit' : ''}`, 35 + Math.random() * 30, (count++ * 0.618) % 1,
         strong ? 'crit' : hit.kind === 'damage' ? 'hit' : 'soft');
     };
     layers[target].add(show);
