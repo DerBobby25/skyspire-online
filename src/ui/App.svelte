@@ -5,7 +5,7 @@
   import { play, setDrone, unlockSound } from './sound';
   import Settings from './Settings.svelte';
   import FpsCounter from './FpsCounter.svelte';
-  import { preloadFloor } from './preload';
+  import { preloadFloor, preloadHalls } from './preload';
   import { fps } from './fps.svelte';
   import { motion } from './motion.svelte';
   import Intro from './Intro.svelte';
@@ -96,6 +96,11 @@
     [view.floor - 1, view.floor, view.floor + 1, view.highestFloor - (view.highestFloor % SUMMIT_EVERY)].filter((f) => f >= 1).join(),
   );
   $effect(() => floorsNear.split(',').forEach((f) => preloadFloor(Number(f))));
+  // The dungeons at the top of their list: the newest ones, and the one still locked.
+  let lobbyThemes = $derived(
+    [...unlockedTiers(view.highestFloor).slice(-5), nextTier(view.highestFloor)].map((tier) => floorInfo(tier).index).join(),
+  );
+  $effect(() => preloadHalls(lobbyThemes.split(',').map(Number)));
   let sealed = $derived(summit && !view.fight.isBoss);
   let enemyName = $derived(summit || view.fight.isBoss ? info.boss : info.enemy(view.fight.enemyIndex));
 
