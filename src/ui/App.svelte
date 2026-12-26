@@ -589,7 +589,7 @@
   <section class={['panel', 'profile', { shake: view.respawn > 0 }]}>
     {#if view.respawn > 0}<Fallen left={view.respawn} total={BALANCE.respawnTime} />{/if}
     {#key levelFlash}
-      {#if levelFlash}<div class="levelup" aria-hidden="true"></div>{/if}
+      {#if levelFlash}<div class="levelup frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>{/if}
     {/key}
     <div class="figure">
       <!-- What happens to the hero shows on the hero: damage and healing numbers, and the jolt. -->
@@ -804,7 +804,29 @@
     border: 2px solid var(--accent); box-shadow: 0 0 22px var(--accent), inset 0 0 22px #5ad1ff66;
     animation: levelup 1.2s ease-out forwards;
   }
-  .levelup.bright { border-radius: 4px; background: #bdeeff; mix-blend-mode: screen; }
+  /* Blending it with what is under it, as "screen", would cost a good part of the frame rate. */
+  .levelup.bright { border-radius: 4px; background: #bdeeff80; }
+  /* Around the panel the light is four narrow strips, its top, bottom and sides: one layer as large as the panel would
+     have all of it blended on every frame, though only its rim is lit. */
+  .levelup.frame { border: 0; box-shadow: none; animation: none; }
+  .frame i { position: absolute; animation: levelup 1.2s ease-out forwards; will-change: opacity; }
+  .frame i:nth-child(-n + 2) {
+    left: -22px; right: -22px; height: 46px;
+    background:
+      radial-gradient(circle 22px at 100% 22px, var(--corner)) left / 22px 100% no-repeat,
+      radial-gradient(circle 22px at 0 22px, var(--corner)) right / 22px 100% no-repeat,
+      linear-gradient(var(--rim)) center / calc(100% - 44px) 100% no-repeat;
+  }
+  .frame i:nth-child(1) { top: -22px; }
+  .frame i:nth-child(2) { bottom: -22px; scale: 1 -1; }
+  .frame i:nth-child(n + 3) { top: 24px; bottom: 24px; width: 46px; background: linear-gradient(90deg, var(--rim)); }
+  .frame i:nth-child(3) { left: -22px; }
+  .frame i:nth-child(4) { right: -22px; scale: -1 1; }
+  /* From 22px outside the panel's edge to 24px inside: the glow, the bright line and the fainter glow within. */
+  .frame {
+    --rim: #5ad1ff00, #5ad1ff12 6px, #5ad1ff29 11px, #5ad1ff52 17px, #5ad1ff80 22px, var(--accent) 22px 24px, #5ad1ff33 24px, #5ad1ff21 29px, #5ad1ff0f 35px, #5ad1ff00 46px;
+    --corner: #5ad1ff80, #5ad1ff52 5px, #5ad1ff29 11px, #5ad1ff12 16px, #5ad1ff00 22px;
+  }
   @keyframes levelup {
     0% { opacity: 0; }
     15% { opacity: 1; }
