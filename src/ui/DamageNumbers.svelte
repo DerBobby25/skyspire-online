@@ -32,12 +32,12 @@
       0.07em 0 0 var(--edge), -0.07em 0.07em 0 var(--edge), 0 0.07em 0 var(--edge), 0.07em 0.07em 0 var(--edge), 0 0.16em 0 #0008;
     animation: rise 1.1s ease-out forwards;
   }
-  .enemy { bottom: calc(2% + var(--y) * 42%); font-size: 1.45rem; color: #fff; z-index: 1; }
+  .enemy { bottom: calc(2% + var(--y) * 42%); font-size: 1.25rem; color: #fff; z-index: 1; }
   /* A critical hit stands out by colour and size alone: with fast attacks many are on screen at once. */
-  .enemy.crit { font-size: 1.8rem; color: #ffc933; z-index: 2; }
-  .hero { font-size: 1.2rem; bottom: calc(var(--y) * 18%); color: #ff4054; }
+  .enemy.crit { font-size: 1.55rem; color: #ffc933; z-index: 2; }
+  .hero { font-size: 1.1rem; bottom: calc(var(--y) * 18%); color: #ff4054; }
   .hero.heal { color: #52f08f; }
-  span.miss { color: #c4d0ee; font-size: 1.15rem; }
+  span.miss { color: #c4d0ee; font-size: 1.05rem; }
   span.overkill { bottom: 60%; font-size: 1.2rem; letter-spacing: 0.1em; color: #ff8a3d; }
   /* Misses, healing and notices just float up. */
   @keyframes rise {
