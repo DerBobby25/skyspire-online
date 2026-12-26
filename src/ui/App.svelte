@@ -467,7 +467,7 @@
     </h1>
     <nav>
       <button class={{ on: tab === 'tower' }} aria-pressed={tab === 'tower'} onclick={() => (tab = 'tower')}><Icon name="tower" /> Tower</button>
-      <button class={{ on: tab === 'skills' }} aria-pressed={tab === 'skills'} onclick={() => (tab = 'skills')}>
+      <button class={['skilltab', { on: tab === 'skills' }]} aria-pressed={tab === 'skills'} onclick={() => (tab = 'skills')}>
         <Icon name="hero" /> Skills
         {#if skillPoints(view) > 0}<span class="badge" title="Free skill points">{format(skillPoints(view))}</span>{/if}
       </button>
