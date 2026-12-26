@@ -159,15 +159,20 @@
 
   let flinch: Animation | undefined;
   let glare: Animation | undefined;
+  /** When the enemy last took a critical hit. One that follows soon on another throws it about much less. */
+  let lastCrit = -Infinity;
+  const CRIT_LULL = 1000;
 
   function shakeEnemy(crit: boolean) {
     if (stillness()) return;
     // A summit boss is far too mighty to be thrown about: it barely flinches.
     const heavy = !inDungeon(game) && game.fight.isBoss && isSummit(game.floor);
     // Only ever from side to side: tipping or swelling would smear the pixels.
-    const x = heavy ? (crit ? 4 : 1) : crit ? 18 : 5;
+    const fresh = crit && performance.now() - lastCrit >= CRIT_LULL;
+    if (crit) lastCrit = performance.now();
+    const x = heavy ? (fresh ? 4 : crit ? 2 : 1) : fresh ? 18 : crit ? 8 : 5;
     const foe = inDungeon(game) ? dungeonSprite : sprite;
-    const timing = { duration: crit ? 420 : 200, easing: 'ease-out' };
+    const timing = { duration: fresh ? 420 : crit ? 240 : 200, easing: 'ease-out' };
     // The jolt and the flash are apart, on the box and on what is in it, and a new hit ends the last one's: two
     // movements at once, or both in one, would have to be worked out on every frame.
     flinch?.cancel();
@@ -184,7 +189,7 @@
       timing,
     );
     if (motion.level === 'full') {
-      const bright = `brightness(${crit ? (heavy ? 1.35 : 2) : heavy ? 1.1 : 1.3})`;
+      const bright = `brightness(${fresh ? (heavy ? 1.35 : 2) : crit ? (heavy ? 1.2 : 1.45) : heavy ? 1.1 : 1.3})`;
       glare = foe?.firstElementChild?.animate([{ filter: 'none' }, { filter: bright, offset: 0.2 }, { filter: 'none' }], timing);
     }
   }
