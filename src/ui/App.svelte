@@ -870,8 +870,11 @@
   }
   .foe.dead { opacity: 0.15; }
   /* Same tiles as in the skill tree. */
-  .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: calc(17rem + var(--room) + var(--grow)); flex-shrink: 0; }
-  .portrait-box, .jolt { position: relative; height: calc(17rem + var(--room) + var(--grow)); }
+  .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: var(--figure); flex-shrink: 0; }
+  .portrait-box, .jolt { position: relative; height: var(--figure); }
+  /* The hero gives up a little height for the switch below the sword arts, which would sit on the panel's frame. */
+  .profile { --figure: calc(17rem + var(--room) + var(--grow)); }
+  .profile:has(.auto-arts) { --figure: calc(16rem + var(--room) + var(--grow)); }
   .arts { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
   .tile { position: relative; }
   .auto-arts { display: flex; justify-content: center; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
