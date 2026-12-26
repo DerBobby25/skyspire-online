@@ -130,6 +130,11 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter | null {
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
       for (const t of made) gl.deleteTexture(t);
+      // A page may only hold a handful of these at once. One whose canvas is gone is given back right away, and not
+      // whenever memory is next tidied, or it would push out one that is still in use.
+      queueMicrotask(() => {
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
+      });
     },
   };
 }

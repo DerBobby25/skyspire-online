@@ -3,8 +3,6 @@
 /* Reduced: the large, the many and the filtered go; idle figures and what tells of the fight stay. */
 :root[data-motion='reduced'] .slot > img { animation: none !important; }
 :root[data-motion='reduced'] .drop :is(.flash, .rays, .beam, .spark) { display: none; }
-:root[data-motion='reduced'] .raids :is(.runes, .seam) { animation: none !important; }
-:root[data-motion='reduced'] .raids .embers { display: none; }
 :root[data-motion='reduced'] .node.able button { animation: none !important; }
 
 /* Minimal: nothing moves. What leaves the page when its animation ends is marked data-timer and sets its own. */
@@ -12,4 +10,4 @@
 :root[data-motion='minimal'] *::before,
 :root[data-motion='minimal'] *::after { animation: none !important; transition: none !important; }
 /* What only shows by moving, or would be left standing over everything. */
-:root[data-motion='minimal'] :is(.arrival, .levelup, .flash, .raids .embers, .drop :is(.rays, .beam, .ring, .spark)) { display: none !important; }
+:root[data-motion='minimal'] :is(.arrival, .levelup, .flash, .drop :is(.rays, .beam, .ring, .spark)) { display: none !important; }
