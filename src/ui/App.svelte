@@ -470,8 +470,8 @@
     <h1>
       <!-- A banner hanging from the top left corner of the page: flat under the title, then slanting up. -->
       <svg class="banner" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true">
-        <path class="cloth" d="M0 0H400L350 60H0Z" />
-        <path class="rim" d="M400 0L350 60H0" />
+        <path class="cloth" d="M0 0H400V6H395V12H390V18H385V24H380V30H375V36H370V42H365V48H360V54H355V60H350H0Z" />
+        <path class="rim" d="M400 0V6H395V12H390V18H385V24H380V30H375V36H370V42H365V48H360V54H355V60H350H0" />
       </svg>
       <Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span>
       <small class="version" title="Game version">v{APP_VERSION}</small>
@@ -702,7 +702,7 @@
   /* Reaches out to the page edges, past main's padding. */
   .banner { position: absolute; z-index: -1; left: -1rem; top: calc(50% - 1.8rem); width: calc(100% + 5rem); height: 4rem; overflow: visible; filter: drop-shadow(0 3px 6px #000a); }
   .banner .cloth { fill: #0d1428f2; }
-  .banner .rim { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  .banner .rim { fill: none; stroke: var(--accent); stroke-width: 4; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
   h1 span { color: var(--accent); }
   h2 { margin: 0; font-size: 1.1rem; }
   h3 { margin: 0.5rem 0 0; font-size: 0.95rem; }

@@ -479,9 +479,11 @@ export function paintHero(gear: Record<GearId, number>, t: Record<GearId, number
   for (const d of [-1, 1]) {
     const x = 50 + d * 23.5, hand = gear.gloves > 0 ? tone(LEATHER[t.gloves]!) : skin;
     const fold = mix(gear.gloves > 0 ? LEATHER[t.gloves]! : SKINS[look.skin]!, '#05040a', 0.45);
-    c.poly([[x - 3, 82], [x + 3, 82], [x + 4, 87], [x + 2.5, 92], [x - 2, 92], [x - 3.5, 87]], hand, { round: 2 });
-    c.ellipse(x - d * 3.5, 85.5, 1.3, 2.6, hand);
-    for (const u of [-1.5, 0, 1.5]) c.line(x + u, 87.5, x + u, 91.5, fold);
+    if (d > 0) {
+      c.poly([[x - 3, 82], [x + 3, 82], [x + 4, 87], [x + 2.5, 92], [x - 2, 92], [x - 3.5, 87]], hand, { round: 2 });
+      c.ellipse(x - d * 3.5, 85.5, 1.3, 2.6, hand);
+      for (const u of [-1.5, 0, 1.5]) c.line(x + u, 87.5, x + u, 91.5, fold);
+    }
     if (gear.gloves > 0) {
       const cuff = tone(t.gloves >= 1 ? METAL[t.gloves]! : mix(LEATHER[0]!, '#ffffff', 0.2));
       c.poly([[x - d * 4 - 1, 79], [x + d * 2, 77], [x + d * 4.5, 81], [x - d * 2, 83.5]], cuff, { round: 2 });
@@ -523,7 +525,7 @@ export function paintHero(gear: Record<GearId, number>, t: Record<GearId, number
   // The blade in the right hand.
   {
     const m = t.blade, reach = [34, 40, 46, 52, 58][m]!;
-    const at = (u: number, v: number): [number, number] => [27 + u * 0.914 + v * 0.407, 86 - u * 0.407 + v * 0.914];
+    const at = (u: number, v: number): [number, number] => [25.6 + u * 0.914 + v * 0.407, 84.5 - u * 0.407 + v * 0.914];
     const colour = m === 0 ? '#b98d5e' : METAL[m]!;
     if (m >= 3) for (let v = -6; v >= -reach - 6; v -= 6) c.glow(...at(0, v), 8.5 + (chest ? 1 : 0), METAL[m]!, 0.3);
     const w = 3 + (m >= 2 ? 0.8 : 0);
@@ -546,14 +548,18 @@ export function paintHero(gear: Record<GearId, number>, t: Record<GearId, number
     c.line(...at(-5 - m, -3.5), ...at(5 + m, -3.5), mix(LEATHER[m]!, '#ffffff', 0.35));
     if (m >= 2) for (const d of [-1, 1]) c.ellipse(...at(d * (7 + m), -4), 2.2, 2.2, tone(METAL[m]!));
     if (m >= 3) c.ellipse(...at(0, -3.5), 2.2, 2.2, ramp('#3c0818', '#a01c3c', '#ff5b6e', '#ffd0d8'));
-    c.tube([at(0, -1), at(0, 2), at(0, 6), at(0, 10)], 2.2, 2.2, tone('#3a2a1c'));
-    for (const v of [1.5, 3.5, 5.5, 7.5, 9]) c.line(...at(-2, v), ...at(2, v - 1.5), '#8a6a48');
-    c.ellipse(...at(0, 12), 3, 3, tone(METAL[m]!));
-    c.dot(...at(-1, 11), '#ffffff');
-    // The fingers lie around the grip.
-    const hand = gear.gloves > 0 ? tone(LEATHER[t.gloves]!) : skin;
-    c.ellipse(27.5, 87.5, 4, 3, hand);
-    for (const u of [26, 28, 30]) c.line(u, 86, u - 0.5, 89.5, mix(gear.gloves > 0 ? LEATHER[t.gloves]! : SKINS[look.skin]!, '#05040a', 0.45));
+    // The wrist comes down behind the guard, from the cuff into the side of the fist.
+    const bare = gear.gloves > 0 ? LEATHER[t.gloves]! : SKINS[look.skin]!, hand = gear.gloves > 0 ? tone(bare) : skin, fold = mix(bare, '#05040a', 0.45);
+    c.poly([[25.5, 81], [30, 80], [31, 87], [27.5, 89]], hand, { round: 2 });
+    c.tube([at(0, -1), at(0, 3), at(0, 7), at(0, 11)], 2.2, 2.2, tone('#3a2a1c'));
+    for (const v of [9.5, 11]) c.line(...at(-2, v), ...at(2, v - 1.5), '#8a6a48');
+    c.ellipse(...at(0, 12.5), 3, 3, tone(METAL[m]!));
+    c.dot(...at(-1, 11.5), '#ffffff');
+    // A fist around the grip, right under the guard: four fingers across it and the thumb over the top.
+    c.poly([at(-3.5, 0), at(2.5, -0.5), at(4.5, 2.5), at(4, 7.5), at(1.5, 9), at(-3, 8.5), at(-4.5, 6.5), at(-4.5, 2)], hand, { round: 2.5 });
+    for (const v of [2.6, 4.7, 6.8]) c.line(...at(-4, v), ...at(1.2, v), fold);
+    c.tube([at(3.4, 3.5), at(3.2, 1), at(1, 0.6), at(-1.8, 1.2)], 1.5, 1.2, hand);
+    if (gear.gloves > 0 && t.gloves >= 2) c.ellipse(...at(2.6, 5.5), 1.3, 1.3, tone(METAL[t.gloves]!));
   }
 
   if (gear.ring > 0) {
