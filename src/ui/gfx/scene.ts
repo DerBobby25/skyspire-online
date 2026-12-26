@@ -17,6 +17,8 @@ export type Sprite = {
   /** Smooth edges when scaled. Pixel art is left hard. */
   smooth?: boolean;
   alpha?: number;
+  /** Mirrored from left to right. */
+  flip?: boolean;
   /** Turned about its middle, in radians. */
   angle?: number;
   /** Colours turned about the grey axis, in radians. */

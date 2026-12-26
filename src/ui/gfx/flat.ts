@@ -9,7 +9,7 @@ export function flatPainter(canvas: HTMLCanvasElement): Painter {
       if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, w, h);
-      for (const { image, x, y, w: wide, h: high, from, tile, smooth, alpha = 1, angle, hue, clip } of sprites) {
+      for (const { image, x, y, w: wide, h: high, from, tile, smooth, alpha = 1, angle, hue, flip, clip } of sprites) {
         context.save();
         context.scale(ratio, ratio);
         context.globalAlpha = alpha;
@@ -24,6 +24,10 @@ export function flatPainter(canvas: HTMLCanvasElement): Painter {
           context.translate(x + wide / 2, y + high / 2);
           context.rotate(angle);
           context.translate(-x - wide / 2, -y - high / 2);
+        }
+        if (flip) {
+          context.translate(x * 2 + wide, 0);
+          context.scale(-1, 1);
         }
         const [sx, sy, sw, sh] = from ?? [0, 0, image.width, image.height];
         if (tile) {

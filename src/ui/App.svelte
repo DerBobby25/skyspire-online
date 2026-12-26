@@ -512,7 +512,7 @@
 <!-- The skill tree has a hall of its own. The dungeon list shows many landscapes and the raids are not on any floor, so
      behind them there is only a stone wall. The floor's hall is just hidden, not removed: it keeps its place. -->
 <div class={['hall', { gone: walled, covered, asleep: walled || buried }]}>
-  <Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} summit={tab === 'tower' && summit} />
+  <Backdrop theme={scenery.index} boss={bossFight} summit={tab === 'tower' && summit} />
 </div>
 {#if tab === 'skills'}
   <div class="plain" style:background-image="radial-gradient(ellipse at 50% 45%, #0000 45%, #0007), url({studyHall})" aria-hidden="true"></div>

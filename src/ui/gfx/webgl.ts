@@ -1,14 +1,16 @@
 // The painter for the graphics card.
+import { triangles } from './outline';
 import type { Painter, Picture, Sprite } from './scene';
 
 const VERTEX = `#version 300 es
 in vec2 at; in vec2 uv; uniform vec2 size; out vec2 coord;
 void main() { coord = uv; gl_Position = vec4(at.x / size.x * 2.0 - 1.0, 1.0 - at.y / size.y * 2.0, 0.0, 1.0); }`;
 const FRAGMENT = `#version 300 es
-precision mediump float;
-in vec2 coord; uniform sampler2D picture; uniform float alpha; uniform float hue; out vec4 colour;
+precision highp float;
+in vec2 coord; uniform sampler2D picture; uniform float alpha; uniform float hue; uniform bool cut; out vec4 colour;
 void main() {
   vec4 c = texture(picture, coord);
+  if (cut && (coord.x < 0.0 || coord.x > 1.0 || coord.y < 0.0 || coord.y > 1.0)) discard;
   if (hue != 0.0) { // as CSS hue-rotate does it; the columns of its matrix
     float cs = cos(hue), sn = sin(hue);
     mat3 turn = mat3(
@@ -20,17 +22,15 @@ void main() {
   colour = c * alpha;
 }`;
 
-/** The corners of a sprite as [x, y, u, v] in turn: its rectangle, or its outline cut from that. */
-function corners({ image, x, y, w, h, from, angle = 0, clip }: Sprite): number[] {
+/** The corners of a sprite's triangles as [x, y, u, v] in turn: of its rectangle, or of its outline cut from that. */
+function corners({ image, x, y, w, h, from, angle = 0, flip, clip }: Sprite): number[] {
   const [sx, sy, sw, sh] = from ?? [0, 0, image.width, image.height];
-  const u = (share: number) => (sx + share * sw) / image.width, v = (share: number) => (sy + share * sh) / image.height;
+  const u = (share: number) => (sx + (flip ? 1 - share : share) * sw) / image.width, v = (share: number) => (sy + share * sh) / image.height;
   if (clip) {
-    const out: number[] = [];
-    for (let i = 0; i < clip.length; i += 2) out.push(clip[i]!, clip[i + 1]!, u((clip[i]! - x) / w), v((clip[i + 1]! - y) / h));
-    return out;
+    return triangles(clip).flatMap((i) => [clip[i * 2]!, clip[i * 2 + 1]!, u((clip[i * 2]! - x) / w), v((clip[i * 2 + 1]! - y) / h)]);
   }
   const cos = Math.cos(angle), sin = Math.sin(angle), cx = x + w / 2, cy = y + h / 2;
-  return [[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([i, j]) => {
+  return [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]].flatMap(([i, j]) => {
     const dx = (i! - 0.5) * w, dy = (j! - 0.5) * h;
     return [cx + dx * cos - dy * sin, cy + dx * sin + dy * cos, u(i!), v(j!)];
   });
@@ -43,7 +43,7 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter | null {
   const gl: WebGL2RenderingContext = context;
   let textures = new WeakMap<Picture, WebGLTexture>();
   const made: WebGLTexture[] = [];
-  let uniforms: Record<'size' | 'alpha' | 'hue', WebGLUniformLocation | null>;
+  let uniforms: Record<'size' | 'alpha' | 'hue' | 'cut', WebGLUniformLocation | null>;
 
   function setUp() {
     const program = gl.createProgram()!;
@@ -61,7 +61,7 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter | null {
       gl.enableVertexAttribArray(at);
       gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 16, offset);
     }
-    uniforms = { size: gl.getUniformLocation(program, 'size'), alpha: gl.getUniformLocation(program, 'alpha'), hue: gl.getUniformLocation(program, 'hue') };
+    uniforms = { size: gl.getUniformLocation(program, 'size'), alpha: gl.getUniformLocation(program, 'alpha'), hue: gl.getUniformLocation(program, 'hue'), cut: gl.getUniformLocation(program, 'cut') };
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -110,16 +110,15 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter | null {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
         gl.uniform1f(uniforms.alpha, first.alpha ?? 1);
         gl.uniform1f(uniforms.hue, first.hue ?? 0);
+        gl.uniform1i(uniforms.cut, first.clip ? 1 : 0);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW);
         gl.drawArrays(gl.TRIANGLES, 0, data.length / 4);
         data = [];
       };
       for (const s of sprites) {
-        if (first && (s.image !== first.image || s.alpha !== first.alpha || s.hue !== first.hue || s.smooth !== first.smooth || s.tile !== first.tile)) flush();
+        if (first && (s.image !== first.image || s.alpha !== first.alpha || s.hue !== first.hue || s.smooth !== first.smooth || s.tile !== first.tile || !s.clip !== !first.clip)) flush();
         if (!data.length) first = s;
-        // A fan of triangles about the first corner.
-        const c = corners(s);
-        for (let i = 2; i < c.length / 4; i++) for (const k of [0, i - 1, i]) data.push(c[k * 4]!, c[k * 4 + 1]!, c[k * 4 + 2]!, c[k * 4 + 3]!);
+        for (const value of corners(s)) data.push(value);
       }
       flush();
     },

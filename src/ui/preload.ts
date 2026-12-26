@@ -4,7 +4,8 @@ import { floorInfo, isSummit } from '../game/floors';
 import type { GameState } from '../game/state';
 import { RARITIES } from '../game/relics';
 import { RELIC_KINDS, type RelicKind } from '../game/relicNames';
-import { picturesOf } from './Backdrop.svelte';
+import { picturesOf } from './gfx/hall/art';
+import { fetched, forget } from './gfx/pictures';
 import { orbit } from './MonsterEffects.svelte';
 import { paintAhead } from './pixel/painter';
 import { dropArtOf } from './RelicDrop.svelte';
@@ -17,19 +18,7 @@ const files = import.meta.glob<string>('../assets/*/**/*.png', { eager: true, qu
 /** However slow the connection, the game starts after this long and the rest keeps arriving behind it. */
 const PATIENCE = 15_000;
 
-/** Kept, so that the browser holds on to what it has fetched. All pictures together are only a few megabytes. */
-const kept = new Map<string, HTMLImageElement>();
 const unpacked = new Set<string>();
-
-function fetched(url: string): HTMLImageElement {
-  let image = kept.get(url);
-  if (!image) {
-    image = new Image();
-    kept.set(url, image);
-    image.src = url;
-  }
-  return image;
-}
 
 /** A failure is tried again the next time. */
 function unpack(url: string): Promise<void> {
@@ -37,7 +26,7 @@ function unpack(url: string): Promise<void> {
   unpacked.add(url);
   return fetched(url).decode().catch(() => {
     unpacked.delete(url);
-    kept.delete(url);
+    forget(url);
   });
 }
 
@@ -61,7 +50,7 @@ export function loadAll(save: GameState, onProgress: (share: number) => void): P
       if (image.complete) return done();
       image.addEventListener('load', () => done(), { once: true });
       image.addEventListener('error', () => {
-        kept.delete(url);
+        forget(url);
         done();
       }, { once: true });
     });

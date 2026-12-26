@@ -61,7 +61,7 @@
   {const info = $derived(floorInfo(tier))}
   <!-- The dungeon's own landscape with its boss in front; it only moves under the mouse. -->
   <span class="scene" style:--theme={info.color}>
-    <Backdrop theme={info.index} color={info.color} preview />
+    <Backdrop theme={info.index} preview />
     <svg viewBox="-4 -20 128 116" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
       {#if view.dungeon.cleared.includes(tier)}
         <!-- A beaten boss leaves only its grave, in pixels as large as the boss's own (scripts/pixel/graves.mjs). -->
