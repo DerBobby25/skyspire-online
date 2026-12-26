@@ -118,7 +118,7 @@
   .green { background: linear-gradient(90deg, #7ee8a2 calc(100% - 14px), #b4f7c8 calc(100% - 4px), #f0fff4); }
   .flash { position: absolute; top: 0; bottom: 0; background: #fff; }
   /* The enemy has fallen: a light opens from the middle of the bar towards both ends, and the bar swells once. */
-  .burst { position: absolute; inset: 0; opacity: 0; background: linear-gradient(90deg, #0000, #ffe9a8 12%, #fff 16%, #ffb02e40 30% 70%, #fff 84%, #ffe9a8 88%, #0000); animation: burst 0.35s ease-out; }
+  .burst { position: absolute; inset: 0; opacity: 0; background: linear-gradient(90deg, #0000, #c8801e99 12%, #ffd98ab3 16%, #ffb02e1f 30% 70%, #ffd98ab3 84%, #c8801e99 88%, #0000); animation: burst 0.35s ease-out; }
   .slain { animation: swell 0.22s ease-out; }
   @keyframes burst { from { opacity: 1; transform: scaleX(0.05); } 60% { opacity: 0.9; } to { opacity: 0; transform: scaleX(1.25); } }
   @keyframes swell { 35% { transform: scale(1.025, 1.18); } }
