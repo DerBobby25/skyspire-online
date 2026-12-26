@@ -44,7 +44,9 @@
   /* Above the bars that follow it, so that its tooltips are not covered by them. */
   .stats {
     position: relative; z-index: 3; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.2rem 1rem;
-    padding: 0.15rem 0.7rem; font-size: 1.05rem; border: 1px solid transparent; border-image: url('../assets/ui/inset.png') 3 fill / 6px; image-rendering: pixelated;
+    padding: 0.25rem 0.8rem; font-size: 1.05rem;
+    /* The same light shade as behind the tabs at the top. */
+    background: #04060c8c;
   }
   .group { display: flex; gap: 1.1rem; }
 </style>
