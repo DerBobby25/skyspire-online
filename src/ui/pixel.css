@@ -24,23 +24,33 @@
   border-image: url('../assets/ui/tip.png') 3 fill / 6px; image-rendering: pixelated;
 }
 
-/* Buttons are keys that go down when pressed. */
-#app button:not(.slot, .tower button, .node button, .swatches button, .skip, .map button) {
+/* Buttons are dark plates in a metal trim; its colour says what they are and stays under the pointer. */
+#app button:where(:not(.slot, .tower button, .node button, .swatches button, .skip, .map button)) {
   background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none;
-  border-image: url('../assets/ui/key.png') 4 fill / 8px; image-rendering: pixelated;
+  border-image: url('../assets/ui/key.png') 5 fill / 10px; image-rendering: pixelated;
   text-shadow: 1px 1px 0 #05070f;
 }
-#app button:not(.slot, .tower button, .node button, .swatches button, .skip, .map button):hover:not(:disabled) { border-image-source: url('../assets/ui/key-hover.png'); }
-#app button:not(.slot, .tower button, .node button, .swatches button, .skip, .map button):active:not(:disabled) { border-image-source: url('../assets/ui/key-down.png'); translate: 0 1px; }
+#app button:where(:not(.slot, .tower button, .node button, .swatches button, .skip, .map button)):hover:not(:disabled) { border-image-source: url('../assets/ui/key-hover.png'); }
+#app button:where(:not(.slot, .tower button, .node button, .swatches button, .skip, .map button)):active:not(:disabled) { border-image-source: url('../assets/ui/key-down.png'); }
 /* The chosen one of several. */
-#app :is(nav button.on, .icon-button.on, .levels button.on, button.active, button.primary, button.next, button.confirm) {
-  border-image-source: url('../assets/ui/key-on.png'); color: #05121c; text-shadow: none;
-}
-#app nav button.challenge { border-image-source: url('../assets/ui/key-orange.png'); color: #ffd9a8; }
-#app nav button.challenge.on { border-image-source: url('../assets/ui/key-orange-on.png'); color: #241200; }
-#app nav button.raid { border-image-source: url('../assets/ui/key-red.png'); color: #ffd9c0; }
-#app nav button.raid.on { border-image-source: url('../assets/ui/key-red-on.png'); color: #fff; text-shadow: 1px 1px 0 #5a0a00; }
+#app :is(nav button.on, .icon-button.on, .levels button.on, button.active, button.primary, button.next, button.confirm) { border-image-source: url('../assets/ui/key-on.png'); color: #fff; }
+#app :is(nav button.on, .icon-button.on, .levels button.on, button.active, button.primary, button.next, button.confirm):hover:not(:disabled) { border-image-source: url('../assets/ui/key-on-hover.png'); }
+#app :is(nav button.on, .icon-button.on, .levels button.on, button.active, button.primary, button.next, button.confirm):active:not(:disabled) { border-image-source: url('../assets/ui/key-on-down.png'); }
+#app nav button.challenge { border-image-source: url('../assets/ui/key-orange.png'); color: #ffcf94; }
+#app nav button.challenge:hover:not(:disabled) { border-image-source: url('../assets/ui/key-orange-hover.png'); }
+#app nav button.challenge:active:not(:disabled) { border-image-source: url('../assets/ui/key-orange-down.png'); }
+#app nav button.challenge.on { border-image-source: url('../assets/ui/key-orange-on.png'); color: #fff; }
+#app nav button.challenge.on:hover:not(:disabled) { border-image-source: url('../assets/ui/key-orange-on-hover.png'); }
+#app nav button.challenge.on:active:not(:disabled) { border-image-source: url('../assets/ui/key-orange-on-down.png'); }
+#app nav button.raid { border-image-source: url('../assets/ui/key-red.png'); color: #ffb8a0; }
+#app nav button.raid:hover:not(:disabled) { border-image-source: url('../assets/ui/key-red-hover.png'); }
+#app nav button.raid:active:not(:disabled) { border-image-source: url('../assets/ui/key-red-down.png'); }
+#app nav button.raid.on { border-image-source: url('../assets/ui/key-red-on.png'); color: #fff; }
+#app nav button.raid.on:hover:not(:disabled) { border-image-source: url('../assets/ui/key-red-on-hover.png'); }
+#app nav button.raid.on:active:not(:disabled) { border-image-source: url('../assets/ui/key-red-on-down.png'); }
 #app button.art { border-image-source: url('../assets/ui/key-gold.png'); }
+#app button.art:hover:not(:disabled) { border-image-source: url('../assets/ui/key-gold-hover.png'); }
+#app button.art:active:not(:disabled) { border-image-source: url('../assets/ui/key-gold-down.png'); }
 
 /* Sunk into the surface. */
 #app :is(.grid:is(.equipment, .inventory), .preview:not(.backdrop), input:not([type]), input[type='text'], select) {

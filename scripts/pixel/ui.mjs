@@ -60,21 +60,47 @@ write('inset', frame(10, 1, [[EDGE, EDGE], ['#0a0e1c', '#46547f']], '#080c1a'));
 // The same rim alone, laid over what fills a bar.
 write('rim', frame(10, 1, [[EDGE, EDGE], ['#00000066', '#ffffff30']], '#00000000'));
 
-/** A raised key: [bright side, face, shaded side]. Pressed in, the light falls the other way round. */
-const key = (name, [light, face, shade], down = false) =>
-  write(name, frame(12, 1, down ? [[EDGE, EDGE], [shade, light], [shade, face]] : [[EDGE, EDGE], [light, shade], [face, shade]], face));
+/**
+ * A button: a flat, dark plate inside a metal trim, its corners stepped off, standing on a low foot. The colour is in the
+ * trim; pressed, it sits one pixel lower and loses the foot.
+ */
+function key(name, [trim, shade, face], down = false) {
+  const S = 16, c = new Canvas(S, S);
+  const top = down ? 1 : 0;
+  const plate = (x, y, w, h, color) => {
+    const [r, g, b] = rgba(color);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      // Two steps off each corner.
+      if (Math.min(i, w - 1 - i) + Math.min(j, h - 1 - j) < 2) continue;
+      c.set(x + i, y + j, [r, g, b]);
+    }
+  };
+  plate(0, top, S, S - top, EDGE);
+  if (!down) plate(1, 2, S - 2, S - 3, shade);
+  plate(1, top + 1, S - 2, S - 3, trim);
+  // The lower half of the trim is in shadow.
+  for (let y = S / 2; y < S; y++) for (let x = 0; x < S; x++) if (c.px[(y * S + x) * 4 + 3] && y < top + S - 2 && (x === 1 || x === S - 2 || y === top + S - 3)) c.set(x, y, rgba(shade).slice(0, 3));
+  plate(2, top + 2, S - 4, S - 5, EDGE);
+  plate(3, top + 3, S - 6, S - 7, face);
+  // A glint in the upper corners.
+  for (const x of [3, S - 4]) c.set(x, top + 3, rgba(trim).slice(0, 3));
+  write(name, c);
+}
+/** Trim, its shaded side and the plate: at rest, under the pointer, and chosen. */
 const KEYS = {
-  key: ['#5b6ea8', '#26345e', '#141c36'],
-  'key-hover': ['#8ec8f0', '#31457a', '#1b2748'],
-  'key-on': ['#d4f6ff', '#4cc4ee', '#1d6e96'],
-  'key-orange': ['#ffd9a0', '#8a4a14', '#4a2406'],
-  'key-orange-on': ['#fff0c8', '#f59a34', '#9a4c08'],
-  'key-red': ['#ff9a70', '#8a2014', '#460a06'],
-  'key-red-on': ['#ffe0a0', '#e8431c', '#8a1404'],
-  'key-gold': ['#fff0a0', '#6a4a12', '#362406'],
+  key: [['#6b7db8', '#3a4672', '#1a2342'], ['#a8bdf5', '#56689f', '#26325a']],
+  'key-on': [['#7fe0ff', '#2489b4', '#14597a'], ['#c4f2ff', '#3aa8d6', '#1a7096']],
+  'key-orange': [['#d98a35', '#7d4712', '#2b1a10'], ['#ffc070', '#a8641c', '#422712']],
+  'key-orange-on': [['#ffd58a', '#c06a14', '#8a4a10'], ['#ffe9bc', '#e0861e', '#a65a14']],
+  'key-red': [['#d0462c', '#7a1c0e', '#2a100d'], ['#ff7a58', '#a82c14', '#431711']],
+  'key-red-on': [['#ff9a6a', '#c0300f', '#8a200c'], ['#ffc09c', '#e04418', '#a82a10']],
+  'key-gold': [['#e8b83c', '#7a5410', '#2c2210'], ['#fff0a0', '#a87a1c', '#443416']],
 };
-for (const [name, colors] of Object.entries(KEYS)) key(name, colors);
-key('key-down', KEYS.key, true);
+for (const [name, [rest, hover]] of Object.entries(KEYS)) {
+  key(name, rest);
+  key(`${name}-hover`, hover);
+  key(`${name}-down`, rest, true);
+}
 
 // A check box, empty and ticked, and the handle of a slider.
 const box = (name, tick) => {
