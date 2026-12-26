@@ -820,7 +820,8 @@
   .arena { height: calc(var(--stage) + var(--drop)); }
   /* The floors reach as far down as the panels on the left: the rail takes its rows' height and scrolls within. */
   .rail { grid-column: 4; grid-row: 2 / span 2; position: static; align-self: stretch; height: auto; contain: size; padding: 0.5rem 0.4rem; gap: 0.3rem; }
-  .arena > :global(*) { width: min(100%, 34rem); }
+  /* Nothing is squeezed where a summit has more to say than its height holds: it reaches further down instead. */
+  .arena > :global(*) { width: min(100%, 34rem); flex-shrink: 0; }
   /* A header of fixed height and a monster box that ends just below the floor line. */
   .arena > .row:first-of-type { height: 4rem; flex-shrink: 0; }
   .arena > .monster { width: 100%; flex: none; height: calc(var(--ground) - 3.4rem); margin-top: var(--drop); }
