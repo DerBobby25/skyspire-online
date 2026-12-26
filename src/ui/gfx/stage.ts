@@ -22,6 +22,12 @@ export const stage = (scene: (time: number, width: number, height: number) => Sp
   const painter = (!picture && gpu.on && webglPainter(canvas)) || flatPainter(canvas);
   const stands = () => picture || still();
   let last = '', drawn = 0, frame = 0;
+  // A canvas of the card is empty again once it has been shown; who wants to copy it asks for it to be painted.
+  const repaint = () => {
+    last = '';
+    show(performance.now());
+  };
+  canvas.addEventListener('repaint', repaint);
   const show = (time: number) => {
     // Nothing is worked out for what is not seen.
     if (!canvas.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true } as CheckVisibilityOptions)) return;
@@ -36,16 +42,21 @@ export const stage = (scene: (time: number, width: number, height: number) => Sp
     } else last = '';
     painter.paint(sprites, width, height, devicePixelRatio);
   };
+  // Frames are asked for only while things move: asking alone already costs time on each one.
   const run = (time: number) => {
-    frame = requestAnimationFrame(run);
-    if (stands() || time - drawn < LEAST) return;
+    frame = stands() ? 0 : requestAnimationFrame(run);
+    if (!frame || time - drawn < LEAST) return;
     drawn = time;
     show(time);
   };
   frame = requestAnimationFrame(run);
   // Standing still, a look ten times a second is enough.
-  const stop = every(100, (time) => stands() && show(time));
+  const stop = every(100, (time) => {
+    if (stands()) show(time);
+    else frame ||= requestAnimationFrame(run);
+  });
   return () => {
+    canvas.removeEventListener('repaint', repaint);
     cancelAnimationFrame(frame);
     stop();
     painter.destroy();

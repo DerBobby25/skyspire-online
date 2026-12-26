@@ -122,7 +122,7 @@
         <h3>{enemyName}</h3>
         <div class="monster" style:--theme={info!.color}>
           <div bind:this={sprite} class={['foe', { big: room?.kind !== 'monster', ancient: room?.kind === 'boss' }]}>
-            <MonsterStage theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'ancient' : room?.kind === 'elite' ? 'elite' : 'monster'} view={room?.kind === 'boss' ? [-4, -20, 128, 116] : [0, 0, 120, 100]} />
+            <MonsterStage theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'ancient' : room?.kind === 'elite' ? 'elite' : 'monster'} view={room?.kind === 'boss' ? [-4, -20, 128, 116] : [0, 0, 120, 100]} shadow={room?.kind === 'monster' ? { colour: '#0008', drop: 8 } : { colour: '#ffd166', drop: 0 }} />
           </div>
           <DamageNumbers target="enemy" />
         </div>
@@ -351,8 +351,6 @@
   /* Ends just below the floor line: under the two headings in a fight, at the top of the stage in the lobby. */
   .monster { position: relative; flex: none; height: calc(var(--ground) - 4.9rem); width: 100%; margin-top: var(--drop); }
   .foe { position: absolute; inset: 0; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
-  .foe :global(.figure) { filter: drop-shadow(0 8px 12px #0008); }
-  .foe.big :global(.figure) { filter: drop-shadow(0 0 12px var(--gold)); }
   /* The ancient boss reaches beyond its box with wings and horns. */
   .foe.ancient { padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
   .rage { color: #ff6b6b; font-weight: 600; }

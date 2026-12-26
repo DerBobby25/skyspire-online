@@ -665,7 +665,7 @@
     <div class={['mount', { floating: summit && view.fight.isBoss }]}>
       <div class="sway">
         <div bind:this={sprite} class={['foe', { boss: view.fight.isBoss, summit, sealed, dead: view.wait > 0 }]}>
-          <MonsterStage theme={info.index} index={view.fight.enemyIndex} rank={summit ? 'summit' : view.fight.isBoss ? 'boss' : 'monster'} view={summit ? [-4, -24, 128, 120] : [0, 0, 120, 100]} />
+          <MonsterStage theme={info.index} index={view.fight.enemyIndex} rank={summit ? 'summit' : view.fight.isBoss ? 'boss' : 'monster'} view={summit ? [-4, -24, 128, 120] : [0, 0, 120, 100]} shadow={summit ? null : view.fight.isBoss ? { colour: info.color, drop: 0 } : { colour: '#0008', drop: 8 }} />
         </div>
       </div>
     </div>
@@ -889,10 +889,7 @@
   /* Room on both sides, so wide figures stay clear of the enemy stats. */
   .foe { padding: 3rem max(5rem, calc(50% - 12rem)) 0; }
   /* The shadow is on the figure alone: around moving effects it would be worked out on every frame. */
-  .foe:not(.boss) :global(.figure) { filter: drop-shadow(0 8px 12px #0008); }
-  .foe.boss :global(.figure) { filter: drop-shadow(0 0 12px var(--theme)); }
   /* The summit boss is far too big and busy for glow filters. Its glow is a still picture behind it instead. */
-  .foe.summit :global(.figure) { filter: none; }
   .arena .monster:has(.foe.summit.boss)::before {
     content: ''; position: absolute; inset: -5% 0; pointer-events: none;
     background: radial-gradient(closest-side, color-mix(in srgb, var(--theme) 45%, transparent), #0000);

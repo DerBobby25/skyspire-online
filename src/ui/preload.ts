@@ -6,7 +6,7 @@ import { RARITIES } from '../game/relics';
 import { RELIC_KINDS, type RelicKind } from '../game/relicNames';
 import { picturesOf } from './gfx/hall/art';
 import { fetched, forget } from './gfx/pictures';
-import { orbit } from './MonsterEffects.svelte';
+import { orbit } from './gfx/monster/effects';
 import { paintAhead } from './pixel/painter';
 import { dropArtOf } from './RelicDrop.svelte';
 import { iconOf } from './RelicIcon.svelte';

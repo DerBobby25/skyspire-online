@@ -16,6 +16,14 @@ export function die(foe: HTMLElement): void {
   ghost.style.pointerEvents = 'none';
   ghost.style.transformOrigin = '50% 100%';
   ghost.style.willChange = 'transform, opacity';
+  // A copied canvas is empty: the picture is painted now, while the monster is still the beaten one, and copied over.
+  const pictures = foe.querySelectorAll('canvas');
+  ghost.querySelectorAll('canvas').forEach((canvas, i) => {
+    const picture = pictures[i]!;
+    picture.dispatchEvent(new Event('repaint'));
+    Object.assign(canvas, { width: picture.width, height: picture.height });
+    canvas.getContext('2d')!.drawImage(picture, 0, 0);
+  });
   foe.after(ghost);
   // It collapses onto the floor. Only what the graphics card can animate by itself: cutting the figure off at the
   // floor instead would have it drawn anew on every frame.
