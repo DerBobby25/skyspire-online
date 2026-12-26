@@ -6,7 +6,7 @@
    * `trail` is for health: a hit blinks white and jolts the bar, and what it took stays in this colour
    * for a moment before it drains away to the left.
    */
-  let { value, color, label, trail }: { value: number; color: string; label: string; trail?: 'orange' | 'green' } = $props();
+  let { value, color, label, trail, slain = false }: { value: number; color: string; label: string; trail?: 'orange' | 'green'; slain?: boolean } = $props();
 
   let width = $derived(Math.max(0, Math.min(1, value)) * 100);
 
@@ -92,13 +92,14 @@
   });
 </script>
 
-<div class={['bar', { big: trail }]} bind:this={bar}>
+<div class={['bar', { big: trail, slain }]} bind:this={bar}>
   <!-- The trail lies under the fill, so only the difference shows. -->
   {#if trail}<div class={['trail', trail]} bind:this={trailing}></div>{/if}
   <div class="fill" style:width="{width}%" style:background={color}></div>
   {#if trail}
     {#if lost}<div class="flash" style:left="{lost.from}%" style:width="{lost.size}%"></div>{/if}
   {/if}
+  {#if slain}<i class="burst"></i>{/if}
   <span>{label}</span>
 </div>
 
@@ -116,5 +117,12 @@
   .orange { background: linear-gradient(90deg, #f2780c calc(100% - 14px), #ffb02e calc(100% - 4px), #fff1c2); }
   .green { background: linear-gradient(90deg, #7ee8a2 calc(100% - 14px), #b4f7c8 calc(100% - 4px), #f0fff4); }
   .flash { position: absolute; top: 0; bottom: 0; background: #fff; }
+  /* The enemy has fallen: a light opens from the middle of the bar towards both ends, and the bar swells once. */
+  .burst { position: absolute; inset: 0; opacity: 0; background: linear-gradient(90deg, #0000, #ffe9a8 12%, #fff 16%, #ffb02e40 30% 70%, #fff 84%, #ffe9a8 88%, #0000); animation: burst 0.35s ease-out; }
+  .slain { animation: swell 0.22s ease-out; }
+  @keyframes burst { from { opacity: 1; transform: scaleX(0.05); } 60% { opacity: 0.9; } to { opacity: 0; transform: scaleX(1.25); } }
+  @keyframes swell { 35% { transform: scale(1.025, 1.18); } }
+  :global(:root[data-motion='reduced']) .slain { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .slain, .burst { animation: none; } }
   span { position: relative; display: block; text-align: center; font-size: 0.8rem; line-height: 1.3rem; text-shadow: 0 0 3px #000; }
 </style>
