@@ -85,3 +85,6 @@
 #app .tools > button { display: flex; flex: none; align-items: center; justify-content: center; width: 43px; min-width: 0; height: 38px; padding: 0; }
 /* Their pictures leave some of the plate free around them. */
 #app .tools > button svg { width: 18px !important; height: 18px !important; }
+
+/* The pencil beside the hero's name. */
+#app button.edit { display: flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; line-height: 1; }
