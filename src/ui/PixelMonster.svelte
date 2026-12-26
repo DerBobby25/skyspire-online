@@ -1,4 +1,4 @@
-<!-- A monster drawn in pixels: a strip of four frames, shown one after the other inside the monster's svg.
+<!-- A monster drawn in pixels: a strip of frames, shown one after the other inside the monster's svg.
      The strips are made by scripts/pixel. -->
 <script module lang="ts">
   const files = import.meta.glob<string>('../assets/monsters/*/*.png', { eager: true, query: '?url', import: 'default' });
@@ -6,6 +6,7 @@
 
   /** The room scripts/pixel leaves around every figure. */
   const PAD = 12;
+  const FRAMES = 8;
   /** Size a figure is drawn in, the row it stands on, and how large one of its pixels is in the svg. */
   const figure = (name: string, width = 128, height = 128, ground = 122, size = 0.8) =>
     ({ href: sheet(name), width: width + PAD * 2, height: height + PAD * 2, ground: ground + PAD, size });
@@ -45,7 +46,7 @@
 </script>
 
 <svg x={60 - (f.width * f.size) / 2} y={92 - f.ground * f.size} width={f.width * f.size} height={f.height * f.size} viewBox="0 0 {f.width} {f.height}" overflow="hidden">
-  <image href={f.href} width={f.width * 4} height={f.height} {@attach flipbook(4, 0.9, f.width)} />
+  <image href={f.href} width={f.width * FRAMES} height={f.height} {@attach flipbook(FRAMES, 0.9, f.width)} />
 </svg>
 
 <style>

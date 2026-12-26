@@ -1,5 +1,5 @@
 // The monsters of Frostveil (floors 21 to 30). Run with `node scripts/pixel/frost.mjs [preview.png]`.
-import { build, crystal, dome, motes, plume, ramp, shadow, spike, wave } from './lib.mjs';
+import { build, crystal, dome, motes, plume, ramp, shadow, spike, wave, pose } from './lib.mjs';
 
 const SNOW = ramp('#2c4260', '#8aa8c8', '#b4cce4', '#d8e8f6', '#f4faff', '#ffffff');
 const FROST = ramp('#14284a', '#3a6a9c', '#5c96c0', '#8cc4de', '#c4eaf4', '#f0ffff');
@@ -43,8 +43,8 @@ function fox(c, f) {
   c.ellipse(9, 79 + b, 4.5, 3.8, MAW);
   c.line(12, 84 + b, 30, 83 + b, '#1c2c4c');
   spike(c, 17, 83 + b, 90, 5, 1.6, SNOW); spike(c, 25, 83 + b, 90, 4, 1.4, SNOW);
-  c.eye(34, 64 + b, 4.2, '#4ae8ff', { shut: f === 3 });
-  c.eye(54, 64 + b, 4.2, '#4ae8ff', { shut: f === 3 });
+  c.eye(34, 64 + b, 4.2, '#4ae8ff', { shut: Math.floor(f) === 3 });
+  c.eye(54, 64 + b, 4.2, '#4ae8ff', { shut: Math.floor(f) === 3 });
   c.line(28, 57 + b, 40, 61 + b, '#1c2c4c'); c.line(60, 57 + b, 48, 61 + b, '#1c2c4c');
   if (f < 2) c.glow(4, 88 + f * 3, 7 + f * 2, '#dff4ff', 0.6);
   flakes(c, [[14, 20], [104, 24], [120, 100], [76, 10], [8, 50]], f);
@@ -61,8 +61,8 @@ function shard(c, f) {
   c.poly([[64, y + 4], [76, y + 22], [64, y + 30]], DEEP, { edge: false });
   for (const [x0, y0, x1, y1] of [[64, -26, 64, 4], [64, 4, 42, -6], [64, 4, 86, -6], [64, 4, 52, 22], [64, 4, 76, 22]]) c.line(x0, y + y0, x1, y + y1, '#e8fcff', 150);
   c.glow(64, y + 2, 18 + s * 3, '#ffffff', 0.55);
-  c.eye(54, y - 3, 4.6, '#2090ff', { pupil: false, shut: f === 3 });
-  c.eye(74, y - 3, 4.6, '#2090ff', { pupil: false, shut: f === 3 });
+  c.eye(54, y - 3, 4.6, '#2090ff', { pupil: false, shut: Math.floor(f) === 3 });
+  c.eye(74, y - 3, 4.6, '#2090ff', { pupil: false, shut: Math.floor(f) === 3 });
   c.tube([[46, y - 12], [52, y - 12], [58, y - 10], [62, y - 7]], 2.2, 1.6, DEEP); c.tube([[82, y - 12], [76, y - 12], [70, y - 10], [66, y - 7]], 2.2, 1.6, DEEP);
   // Splinters circling.
   for (let i = 0; i < 5; i++) {
@@ -81,7 +81,7 @@ function lurker(c, f) {
   c.ellipse(62, 110, 56, 12, SNOW, { tex: 0.4, grain: 4 });
   // The hollow it looks out of.
   c.ellipse(62, 86 + b, 30, 20 + s * 2, MAW, { flat: 0.3 });
-  for (const x of [50, 76]) c.eye(x, 79 + b, 5.6, '#ffe04a', { shut: f === 3 });
+  for (const x of [50, 76]) c.eye(x, 79 + b, 5.6, '#ffe04a', { shut: Math.floor(f) === 3 });
   for (let i = 0; i < 7; i++) spike(c, 40 + i * 7.3, 69 + b + Math.abs(i - 3) * 2.2 - s, 90, 8 + (i % 2) * 4, 3, FROST);
   for (let i = 0; i < 6; i++) spike(c, 44 + i * 7.4, 104 + b - Math.abs(i - 2.5) * 2.2 + s, 270, 8 + (i % 2) * 3, 3, FROST);
   // Claws of ice reaching out.
@@ -96,7 +96,7 @@ function lurker(c, f) {
 
 /** A snow owl with frost in its feathers. */
 function owl(c, f) {
-  const flap = [0, 6, 0, -5][f], b = Math.round(wave(f));
+  const flap = pose([0, 6, 0, -5], f), b = Math.round(wave(f));
   shadow(c, 64, 122, 34);
   for (const dir of [-1, 1]) plume(c, 64 + dir * 22, 70 + b, dir, 35, flap, FOX, FROST);
   for (const x of [52, 76]) {
@@ -115,7 +115,7 @@ function owl(c, f) {
     spike(c, 64 + dir * 24, 38 + b, dir > 0 ? -30 : 210, 16, 5, SNOW);
     c.ellipse(64 + dir * 13, 47 + b, 14, 14, SNOW, { tex: 0.2 });
     c.ellipse(64 + dir * 13, 47 + b, 9, 9, BEAK, { edge: true });
-    c.eye(64 + dir * 13, 47 + b, 5.6, '#ffc820', { shut: f === 2 });
+    c.eye(64 + dir * 13, 47 + b, 5.6, '#ffc820', { shut: Math.floor(f) === 2 });
     c.tube([[64 + dir * 2, 40 + b], [64 + dir * 10, 30], [64 + dir * 20, 30], [64 + dir * 29, 36 + b]], 3, 1.5, DEEP);
   }
   c.poly([[58, 52 + b], [70, 52 + b], [64, 66 + b]], BEAK, { round: 4 });
@@ -125,7 +125,7 @@ function owl(c, f) {
 
 /** A cold jellyfish of glassy ice. */
 function shiver(c, f) {
-  const jitter = f % 2 ? 1 : -1, lift = Math.round(wave(f) * 3), top = 46 + lift, w = 36 + wave(f) * 3, h = 30;
+  const jitter = Math.floor(f) % 2 ? 1 : -1, lift = Math.round(wave(f) * 3), top = 46 + lift, w = 36 + wave(f) * 3, h = 30;
   shadow(c, 64, 122, 22 - lift);
   c.glow(64, top, 56, '#70d8ff', 0.22);
   for (const [x, len, at] of [[34, 48, 0], [46, 60, 1.6], [58, 52, 3], [70, 64, 4.4], [82, 54, 5.8], [94, 44, 1]]) {
@@ -147,8 +147,8 @@ function shiver(c, f) {
     const dx = Math.cos((a * Math.PI) / 180) * r, dy = Math.sin((a * Math.PI) / 180) * r;
     c.line(64 - dx, top - 12 - dy, 64 + dx, top - 12 + dy, '#f0ffff', 200);
   }
-  c.eye(52 + jitter, top + 2, 4, '#1a70e8', { pupil: false, shut: f === 3 });
-  c.eye(76 + jitter, top + 2, 4, '#1a70e8', { pupil: false, shut: f === 3 });
+  c.eye(52 + jitter, top + 2, 4, '#1a70e8', { pupil: false, shut: Math.floor(f) === 3 });
+  c.eye(76 + jitter, top + 2, 4, '#1a70e8', { pupil: false, shut: Math.floor(f) === 3 });
   c.tube([[58, top + 11], [61, top + 9], [67, top + 13], [70, top + 11]], 1.2, 1.2, MAW, { edge: false });
   c.tube([[64 - w * 0.75, top - 6], [64 - w * 0.65, top - h * 0.75], [64 - w * 0.35, top - h * 0.95], [62, top - h + 3]], 1.6, 1.2, SNOW, { edge: false, alpha: 190 });
   flakes(c, [[14, 30], [112, 36], [18, 90], [110, 84], [60, 6]], f);
@@ -174,11 +174,11 @@ function hoarshell(c, f) {
   c.ellipse(22, 72 + nod, 16, 13, SKIN, { tex: 0.6, grain: 3, seed: 8 });
   c.poly([[11, 66 + nod], [3, 74 + nod], [5, 82 + nod], [10, 79 + nod], [24, 80 + nod], [22, 69 + nod]], FROST, { round: 4, tex: 0.3 });
   c.line(5, 79 + nod, 28, 80 + nod, '#101c30');
-  c.eye(21, 68 + nod, 3.4, '#4ae8ff', { pupil: false, shut: f === 2 });
+  c.eye(21, 68 + nod, 3.4, '#4ae8ff', { pupil: false, shut: Math.floor(f) === 2 });
   c.tube([[13, 62 + nod], [18, 59], [25, 60], [32, 66 + nod]], 2.4, 1.4, SNOW, { tex: 0.5 });
   for (const [x, y, l] of [[14, 82, 12], [21, 83, 16], [28, 82, 10]]) spike(c, x, y + nod, 90 + (20 - x), l, 3, SNOW);
   crystal(c, 26, 60 + nod, 285, 13, 3.4, ICE);
-  if (f === 1 || f === 2) c.glow(2, 82 + f * 2, 6 + f, '#dff4ff', 0.6);
+  if (f === 1 || Math.floor(f) === 2) c.glow(2, 82 + f * 2, 6 + f, '#dff4ff', 0.6);
   flakes(c, [[10, 26], [116, 36], [34, 40], [122, 90]], f);
 }
 
@@ -228,7 +228,7 @@ function matron(c, f) {
   c.ellipse(cx, 56 + b, 15, 18, FROST, { bias: 0.22 });
   c.poly([[cx - 17, 52 + b], [cx - 14, 38 + b], [cx, 35 + b], [cx + 14, 38 + b], [cx + 17, 52 + b], [cx + 6, 43 + b], [cx, 46 + b], [cx - 6, 43 + b]], SNOW, { round: 5 });
   for (const dir of [-1, 1]) {
-    c.eye(cx + dir * 6.5, 55 + b, 3.4, '#2aa8ff', { pupil: false, shut: f === 3 });
+    c.eye(cx + dir * 6.5, 55 + b, 3.4, '#2aa8ff', { pupil: false, shut: Math.floor(f) === 3 });
     c.line(cx + dir * 2, 50 + b, cx + dir * 12, 47 + b, '#3a6a9c');
   }
   c.line(cx, 58 + b, cx - 1, 63 + b, '#5c96c0');

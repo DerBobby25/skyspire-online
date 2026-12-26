@@ -26,8 +26,13 @@ export function png(w, h, px) {
 // What the figures of several areas share.
 export const MOSS = ramp('#0c1f16', '#1d4a2c', '#2f6b37', '#549046', '#8ab85a');
 
-/** A swing from -1 to 1 over the four frames. */
+// A figure has eight frames, and its time `f` runs from 0 to 4 through them in halves. What moves takes `f` as it
+// is; what switches, such as a blink or a flicker, goes by Math.floor(f).
+
+/** A swing from -1 to 1 over one strip. */
 export const wave = (f, at = 0) => Math.sin((f / 4) * Math.PI * 2 + at);
+/** A movement given as four poses, gliding from each to the next. */
+export const pose = (poses, f) => poses[Math.floor(f) % 4] + (poses[(Math.floor(f) + 1) % 4] - poses[Math.floor(f) % 4]) * (f % 1);
 export const moss = (c, spots) => spots.forEach(([x, y, rx, ry], i) => c.ellipse(x, y, rx, ry, MOSS, { tex: 0.9, grain: 3, seed: 7 + i, edge: false }));
 /** A strand hanging down, swaying. */
 export const weed = (c, x, y, len, f, at, colors = MOSS) =>
@@ -39,7 +44,6 @@ export const bubbles = (c, spots, f) => spots.forEach(([x, y], i) => {
 });
 export const shadow = (c, x, y, rx) => c.ellipse(x, y, rx, 4, ramp('#04080a', '#04080a', '#060c10'), { edge: false, alpha: 110 });
 
-const FRAMES = 4;
 /** The room around every figure; PixelMonster.svelte counts on it too. */
 const PAD = 12;
 
@@ -54,7 +58,7 @@ export function build(area, figures) {
     const sheet = new Canvas(w * FRAMES, h);
     const frames = Array.from({ length: FRAMES }, (_, f) => {
       const c = new Canvas(width, height, PAD);
-      draw(c, f);
+      draw(c, (f * 4) / FRAMES);
       for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * FRAMES + f * w) * 4);
       return c;
     });
@@ -83,6 +87,7 @@ export function build(area, figures) {
 // Building blocks for the later areas.
 const DARK = ramp('#06060a', '#0a0a10', '#12121a');
 const rad = (a) => (a * Math.PI) / 180;
+const FRAMES = 8;
 
 /** The points of a half ellipse standing on the line `y`, for shells, caps and skulls. */
 export const dome = (cx, y, rx, ry, n = 22) => Array.from({ length: n + 1 }, (_, i) => [cx + Math.cos(Math.PI + (i / n) * Math.PI) * rx, y + Math.sin(Math.PI + (i / n) * Math.PI) * ry]);
@@ -145,7 +150,7 @@ export const gear = (c, x, y, r, teeth, turn, colors) => {
 export const bolt = (c, x0, y0, x1, y1, f, color = '#fff6b0') => {
   let px = x0, py = y0;
   for (let i = 1; i <= 5; i++) {
-    const t = i / 5, k = i === 5 ? 0 : (noise(i, f, x0 + y1) - 0.5) * 12;
+    const t = i / 5, k = i === 5 ? 0 : (noise(i, Math.floor(f), x0 + y1) - 0.5) * 12;
     const nx = x0 + (x1 - x0) * t + k, ny = y0 + (y1 - y0) * t - k * 0.4;
     c.line(px + 1, py, nx + 1, ny, color, 140);
     c.line(px, py, nx, ny, '#ffffff');

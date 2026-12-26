@@ -1,5 +1,5 @@
 // The monsters of the Hollow Caverns (floors 11 to 20). Run with `node scripts/pixel/caverns.mjs [preview.png]`.
-import { bolt, build, crystal, dome, motes, ramp, shadow, spike, wave, wing } from './lib.mjs';
+import { bolt, build, crystal, dome, motes, pose, ramp, shadow, spike, wave, wing } from './lib.mjs';
 
 const ROCK = ramp('#120e0c', '#2e2622', '#4a3e36', '#6c5c4e', '#94806a', '#bea88a');
 const CHITIN = ramp('#140c08', '#3a2416', '#5e3c22', '#885a32', '#b88048', '#e0ac6c');
@@ -31,7 +31,7 @@ function skitter(c, f) {
   for (const dir of [-1, 1]) {
     const open = wave(f, 1) * 3;
     c.tube([[64 + dir * 12, 108 + b], [64 + dir * (24 + open), 112], [64 + dir * (20 + open), 120], [64 + dir * 6, 119 + b]], 4, 1, PALE);
-    c.eye(64 + dir * 10, 98 + b, 5, '#ffcf3a', { shut: f === 3 });
+    c.eye(64 + dir * 10, 98 + b, 5, '#ffcf3a', { shut: Math.floor(f) === 3 });
     c.tube([[64 + dir * 8, 88 + b], [64 + dir * 18, 62], [64 + dir * 34, 52 + wave(f, dir) * 4], [64 + dir * 46, 58 + wave(f, dir) * 6]], 1.8, 0.7, CHITIN);
     c.ellipse(64 + dir * 46, 58 + wave(f, dir) * 6, 2.8, 2.8, AMBER);
   }
@@ -53,7 +53,7 @@ function grub(c, f) {
   c.ellipse(34, 66 + h, 22, 21, GRUB, { tex: 0.35 });
   c.poly(dome(36, 60 + h, 23, 20), ROCK, { round: 12, tex: 0.9, grain: 3, seed: 9 });
   spike(c, 30, 42 + h, 250, 14, 5, ROCK); spike(c, 46, 43 + h, 290, 11, 4.5, ROCK);
-  for (const [x, r] of [[24, 4.6], [40, 4]]) c.eye(x, 68 + h, r, '#8dffd0', { shut: f === 2 });
+  for (const [x, r] of [[24, 4.6], [40, 4]]) c.eye(x, 68 + h, r, '#8dffd0', { shut: Math.floor(f) === 2 });
   c.ellipse(26, 81 + h, 10, 6 + s, MAW, { flat: 0.4 });
   for (const x of [19, 24, 30]) { spike(c, x, 76 + h, 90, 5, 2, PALE); spike(c, x + 2, 87 + h + s, 270, 4, 2, PALE); }
   for (const dir of [-1, 1]) c.tube([[26 + dir * 9, 80 + h], [26 + dir * 17, 84], [26 + dir * 13, 92], [26 + dir * 4, 91 + h]], 3, 0.8, PALE);
@@ -64,7 +64,7 @@ function grub(c, f) {
 
 /** A bat that lives where no light reaches. */
 function bat(c, f) {
-  const flap = [14, 2, -12, 2][f], y = 66 - flap * 0.35;
+  const flap = pose([14, 2, -12, 2], f), y = 66 - flap * 0.35;
   shadow(c, 64, 122, 26);
   for (const dir of [-1, 1]) wing(c, 64 + dir * 10, y - 2, dir, 52, flap, SKIN, HIDE);
   c.ellipse(64, y + 8, 17, 21, HIDE, { tex: 0.8, grain: 2 });
@@ -104,7 +104,7 @@ function spider(c, f) {
     const open = wave(f, 2) * 2;
     c.tube([[64 + dir * 8, 100 + b], [64 + dir * (15 + open), 106], [64 + dir * (14 + open), 112], [64 + dir * (7 + open), 118 + b]], 4.4, 1, ramp('#10040a', '#380c18', '#601824', '#902c34', '#c85048'));
   }
-  for (const [x, y, r] of [[-8, -2, 4.6], [8, -2, 4.6], [-15, -8, 2.6], [15, -8, 2.6], [-4, -10, 2.2], [4, -10, 2.2], [0, 7, 1.6]]) c.eye(64 + x, 91 + y + b, r, '#ff3a3a', { pupil: false, shut: f === 3 && r < 3 });
+  for (const [x, y, r] of [[-8, -2, 4.6], [8, -2, 4.6], [-15, -8, 2.6], [15, -8, 2.6], [-4, -10, 2.2], [4, -10, 2.2], [0, 7, 1.6]]) c.eye(64 + x, 91 + y + b, r, '#ff3a3a', { pupil: false, shut: Math.floor(f) === 3 && r < 3 });
 }
 
 /** A pale cave toad with crystals on its back. */
@@ -125,7 +125,7 @@ function toad(c, f) {
   c.tube([[33, 72 + b], [46, 84], [82, 84], [95, 72 + b]], 2.4, 2.4, MAW, { flat: 0.4 });
   for (const x of [44, 84]) {
     c.ellipse(x, 52 + b, 12, 12, TOAD, { tex: 0.6, seed: x });
-    c.eye(x, 52 + b, 6, '#c090ff', { shut: f === 3 });
+    c.eye(x, 52 + b, 6, '#c090ff', { shut: Math.floor(f) === 3 });
     c.tube([[x - 11, 47 + b], [x - 5, 40], [x + 5, 40], [x + 11, 47 + b]], 3, 3, TOAD);
   }
   for (const [x, y, r] of [[34, 78, 4], [94, 80, 4.2], [50, 60, 2.6], [80, 61, 2.4], [26, 92, 3], [102, 94, 3.2], [64, 54, 2.2]]) c.ellipse(x, y + b, r, r, ROCK, { bias: 0.1 });
@@ -137,7 +137,7 @@ function toad(c, f) {
 
 /** A skull with a spine that rattles by itself. */
 function rattler(c, f) {
-  const b = Math.round(wave(f) * 3), chatter = f % 2 ? 4 : 0, s = wave(f, 1);
+  const b = Math.round(wave(f) * 3), chatter = Math.floor(f) % 2 ? 4 : 0, s = wave(f, 1);
   shadow(c, 64, 122, 30);
   c.glow(64, 54 + b, 46, '#ff8a30', 0.18);
   for (let i = 9; i >= 0; i--) {
@@ -205,7 +205,7 @@ function deepmaw(c, f) {
   // Mandibles, eyes and horns of crystal.
   for (const dir of [-1, 1]) {
     c.tube([[cx + dir * 40, hy + 14], [cx + dir * (62 + gape), hy + 30], [cx + dir * (52 + gape), hy + 56], [cx + dir * 24, hy + 52]], 9, 1.5, PALE, { tex: 0.3 });
-    for (const [x, y, r] of [[30, -28, 5.5], [42, -12, 4.2], [16, -36, 3.6]]) c.eye(cx + dir * x, hy + y, r, '#ffb020', { pupil: false, shut: f === 3 && r < 4 });
+    for (const [x, y, r] of [[30, -28, 5.5], [42, -12, 4.2], [16, -36, 3.6]]) c.eye(cx + dir * x, hy + y, r, '#ffb020', { pupil: false, shut: Math.floor(f) === 3 && r < 4 });
     const GLASS = ramp('#0c2030', '#1c5a80', '#30a0c0', '#8ae8f0', '#e8ffff');
     crystal(c, cx + dir * 34, hy - 34, dir > 0 ? -52 : 232, 34, 8, GLASS);
     crystal(c, cx + dir * 46, hy - 22, dir > 0 ? -26 : 206, 22, 5.5, GLASS);

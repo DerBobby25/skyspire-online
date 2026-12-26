@@ -1,21 +1,22 @@
 <script lang="ts" module>
-  // Painted once for every kind and rarity that shows up.
-  const kept = new Map<string, string>();
-</script>
-
-<script lang="ts">
   import type { RelicKind } from '../game/relicNames';
   import { paintKind } from './pixel/relicArt';
   import { toUrl } from './pixel/url';
 
-  let { kind, rarity }: { kind: RelicKind; rarity: number } = $props();
-
-  let src = $derived.by(() => {
+  // Painted once for every kind and rarity.
+  const kept = new Map<string, string>();
+  export function iconOf(kind: RelicKind, rarity: number): string {
     const key = `${kind} ${rarity}`;
     let url = kept.get(key);
     if (!url) kept.set(key, (url = toUrl([paintKind(kind, rarity)])));
     return url;
-  });
+  }
+</script>
+
+<script lang="ts">
+  let { kind, rarity }: { kind: RelicKind; rarity: number } = $props();
+
+  let src = $derived(iconOf(kind, rarity));
 </script>
 
 <img {src} alt="" draggable="false" />

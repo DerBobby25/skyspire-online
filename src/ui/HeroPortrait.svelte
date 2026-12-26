@@ -1,29 +1,21 @@
 <!-- The hero as dressed right now: every piece of gear shows, and changes its look at each milestone. Face and hair are
      the player's choice. Painted in pixels by pixel/heroArt.ts. -->
 <script lang="ts">
-  import { GEAR, MILESTONE, gearName, type GearId } from '../game/gear';
+  import { GEAR, gearName, type GearId } from '../game/gear';
   import type { Look } from '../game/look';
   import { flipbook } from './flipbook';
   import { FINE } from './pixel/fine';
   import { HERO_FPS, HERO_FRAMES, HERO_PAD, HERO_VIEW } from './pixel/heroArt';
-  import { requestHero, type Strips } from './pixel/painter';
+  import { heroDress, requestHero, type Strips } from './pixel/painter';
 
   let { gear, look }: { gear: Record<GearId, number>; look: Look } = $props();
 
-  // One look per milestone, matching the five names of each piece.
-  const tier = (level: number) => Math.min(4, Math.floor(level / MILESTONE));
   let worn = $derived(
     GEAR.filter((g) => gear[g.id] > 0 || g.id === 'blade' || g.id === 'coat').map((g) => `${g.slot}: ${gearName(g.id, gear[g.id])}`),
   );
 
-  // Everything the picture depends on, so that it is only painted anew when something shows.
-  let dress = $derived(
-    JSON.stringify([
-      Object.fromEntries(GEAR.map((g) => [g.id, gear[g.id] > 0 ? 1 : 0])),
-      Object.fromEntries(GEAR.map((g) => [g.id, tier(gear[g.id])])),
-      [look.skin, look.face, look.hair, look.hairColor],
-    ]),
-  );
+  // Painted anew only when something shows.
+  let dress = $derived(heroDress(gear, look));
   /** The picture on show stays until the next one is ready. */
   let shown = $state.raw<Strips>();
   $effect(() => requestHero(dress, (strips) => (shown = strips)));

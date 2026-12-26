@@ -1,6 +1,9 @@
 <script lang="ts" module>
+  import { paintSlotFx, SLOT_FRAMES } from './pixel/relicArt';
+  import { toUrl } from './pixel/url';
+
   const loops = new Map<number, string>();
-  function loop(rarity: number): string {
+  export function loopOf(rarity: number): string {
     let url = loops.get(rarity);
     if (!url) loops.set(rarity, (url = toUrl(Array.from({ length: SLOT_FRAMES }, (_, f) => paintSlotFx(rarity, f)))));
     return url;
@@ -12,8 +15,7 @@
   import { RARITIES, type Relic } from '../game/relics';
   import RelicIcon from './RelicIcon.svelte';
   import RelicMark from './RelicMark.svelte';
-  import { paintSlotFx, SLOT_FPS, SLOT_FRAMES, SLOT_SIZE } from './pixel/relicArt';
-  import { toUrl } from './pixel/url';
+  import { SLOT_FPS, SLOT_SIZE } from './pixel/relicArt';
 
   let {
     relic, label, onpick, ondrag, ondropped, onhover,
@@ -29,7 +31,7 @@
   let over = $state(false);
 
   // The loop behind a rarer relic is the same for all of its rarity, so it is painted only once.
-  let fx = $derived(relic && relic.rarity > 0 ? loop(relic.rarity) : '');
+  let fx = $derived(relic && relic.rarity > 0 ? loopOf(relic.rarity) : '');
 </script>
 
 <button

@@ -1,8 +1,16 @@
 <!-- What happens when a relic drops: the rarer it is, the bigger the moment. -->
-<script lang="ts">
+<script lang="ts" module>
   import { RARITIES } from '../game/relics';
   import { paintGem, paintRing } from './pixel/relicArt';
   import { toUrl } from './pixel/url';
+
+  // Painted once per rarity, not anew for every drop.
+  const kept: { gem: string; ring: string }[] = [];
+  export const dropArtOf = (rarity: number) =>
+    (kept[rarity] ??= { gem: toUrl([paintGem(RARITIES[rarity]!.color)]), ring: toUrl([paintRing(RARITIES[rarity]!.color)]) });
+</script>
+
+<script lang="ts">
 
   let { rarity, shift = 0, done }: { rarity: number; shift?: number; done: () => void } = $props();
 
@@ -17,8 +25,7 @@
   ];
   let show = $derived(SHOWS[rarity]!);
   // Painted in one colour; for a mythic drop a filter turns these two through the rainbow.
-  let gem = $derived(toUrl([paintGem(RARITIES[rarity]!.color)]));
-  let ring = $derived(toUrl([paintRing(RARITIES[rarity]!.color)]));
+  let art = $derived(dropArtOf(rarity));
 </script>
 
 <div
@@ -35,11 +42,11 @@
     <i class="rays"></i>
     <i class="beam"></i>
   {/if}
-  {#each Array(show.rings) as _, i}<img class="ring" src={ring} alt="" style:animation-delay="{0.15 + i * 0.25}s" />{/each}
+  {#each Array(show.rings) as _, i}<img class="ring" src={art.ring} alt="" style:animation-delay="{0.15 + i * 0.25}s" />{/each}
   {#each Array(show.sparks) as _, i}
     <i class="spark" style:--angle="{(360 / show.sparks) * i}deg" style:--far="{70 + ((i * 37) % 60) + rarity * 14}px" style:animation-delay="{0.15 + (i % 3) * 0.12}s"></i>
   {/each}
-  <img class="gem" src={gem} alt="" />
+  <img class="gem" src={art.gem} alt="" />
   <b class="label">{RARITIES[rarity]!.name} relic!</b>
 </div>
 
