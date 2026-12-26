@@ -38,7 +38,7 @@
     </div>
     <img src={gate} alt="" />
     <img class="seam" src={glow} alt="" />
-    {#each [214, 586] as x}
+    {#each [180, 620] as x}
       <div class="fire" style:left="{(x - 28) / 8}%"><img src={flames} alt="" /></div>
     {/each}
   </div>
