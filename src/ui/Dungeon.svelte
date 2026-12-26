@@ -12,7 +12,7 @@
   import type { GameState } from '../game/state';
   import Backdrop from './Backdrop.svelte';
   import Bar from './Bar.svelte';
-  import DamageNumbers, { type Float } from './DamageNumbers.svelte';
+  import DamageNumbers from './DamageNumbers.svelte';
   import DungeonMap from './DungeonMap.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
   import Icon from './Icon.svelte';
@@ -25,11 +25,9 @@
   import MonsterStage from './MonsterStage.svelte';
   import SkillIcon from './SkillIcon.svelte';
 
-  let { view, act, floats, done, sprite = $bindable(), figure = $bindable() }: {
+  let { view, act, sprite = $bindable(), figure = $bindable() }: {
     view: GameState;
     act: (action: (s: GameState) => unknown) => void;
-    floats: Float[];
-    done: (key: number) => void;
     sprite?: HTMLDivElement;
     figure?: HTMLDivElement;
   } = $props();
@@ -126,7 +124,7 @@
           <div bind:this={sprite} class={['foe', { big: room?.kind !== 'monster', ancient: room?.kind === 'boss' }]}>
             <MonsterStage theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'ancient' : room?.kind === 'elite' ? 'elite' : 'monster'} view={room?.kind === 'boss' ? [-4, -20, 128, 116] : [0, 0, 120, 100]} />
           </div>
-          <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} {done} />
+          <DamageNumbers target="enemy" />
         </div>
         <Bar trail="orange" value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} / {formatHp(run.fight.enemyMaxHp)}" />
         <small class={{ rage: enraged > 0 }}>
@@ -220,7 +218,7 @@
     <div class="panel hero">
       <div class="figure">
         <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} look={view.look} relics={view.equipped} /></div>
-        <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} {done} />
+        <DamageNumbers target="hero" />
       </div>
       <h3>{view.name || 'Climber'}</h3>
       {#if stats}
@@ -320,7 +318,6 @@
   .hero { grid-column: 1; grid-row: 1; }
   .figure { position: relative; height: calc(17rem + var(--room) + var(--grow)); flex-shrink: 0; }
   .jolt { height: 100%; }
-  .figure :global(.layer span.hero) { bottom: 42%; font-size: 2.64rem; }
   .buffs { grid-column: 2; grid-row: 1; }
   .stage {
     grid-column: 3; grid-row: 1; position: sticky; top: 0.5rem; min-height: var(--stage);
@@ -358,10 +355,6 @@
   .foe.big :global(.figure) { filter: drop-shadow(0 0 12px var(--gold)); }
   /* The ancient boss reaches beyond its box with wings and horns. */
   .foe.ancient { padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
-  /* Numbers to match the size of the enemy. */
-  .monster :global(.layer span) { font-size: 3.12rem; }
-  .monster :global(.layer span.crit) { font-size: 3.7rem; }
-  .monster :global(.layer span.miss) { font-size: 2.16rem; }
   .rage { color: #ff6b6b; font-weight: 600; }
   .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
   .card { display: flex; flex-direction: column; gap: 0.4rem; width: 12rem; min-height: 6rem; justify-content: center; align-items: center; align-self: center; }

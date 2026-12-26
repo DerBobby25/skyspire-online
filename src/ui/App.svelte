@@ -41,7 +41,7 @@
   import Fallen from './Fallen.svelte';
   import EnemyStats from './EnemyStats.svelte';
   import HeroStats from './HeroStats.svelte';
-  import DamageNumbers, { type Float } from './DamageNumbers.svelte';
+  import DamageNumbers, { showHits } from './DamageNumbers.svelte';
   import Equipment from './Equipment.svelte';
   import Relics from './Relics.svelte';
   import SkillTree from './SkillTree.svelte';
@@ -104,7 +104,6 @@
 
   const artIds = Object.keys(ARTS) as ArtId[];
 
-  let floats = $state.raw<Float[]>([]);
   let nextKey = 0;
 
   let sprite: HTMLDivElement;
@@ -247,8 +246,7 @@
       const landed = game.hits.filter((hit) => hit.target === 'enemy' && hit.kind === 'damage');
       if (landed.length) shakeEnemy(landed.some((hit) => hit.crit));
       if (game.hits.some((hit) => hit.target === 'hero' && hit.kind === 'damage')) shakeHero();
-      const fresh = game.hits.filter((hit) => hit.kind !== 'relic').map((hit) => ({ ...hit, key: nextKey++, x: 30 + Math.random() * 40 }));
-      floats = [...floats, ...fresh].slice(-24);
+      showHits(game.hits);
       for (const hit of game.hits.filter((h) => h.kind === 'relic')) {
         // Relics that drop together stand side by side.
         const shift = [0, -130, 130][drops.length % 3]!;
@@ -262,10 +260,6 @@
       }
     }
     game.hits = [];
-  }
-
-  function removeFloat(key: number) {
-    floats = floats.filter((f) => f.key !== key);
   }
 
   const FLASH_GAP = 1500;
@@ -524,7 +518,7 @@
 
   {#if tab === 'dungeon'}
     <section class="page">
-      <Dungeon {view} {act} floats={inDungeon(view) ? floats : []} done={removeFloat} bind:sprite={dungeonSprite} bind:figure={dungeonFigure} />
+      <Dungeon {view} {act} bind:sprite={dungeonSprite} bind:figure={dungeonFigure} />
     </section>
   {/if}
 
@@ -537,7 +531,7 @@
       <!-- What happens to the hero shows on the hero: damage and healing numbers, and the jolt. -->
       <div class="portrait-box">
         <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} look={view.look} relics={view.equipped} /></div>
-        <DamageNumbers floats={floats.filter((f) => f.target === 'hero')} done={removeFloat} />
+        <DamageNumbers target="hero" />
       </div>
       <HeroStats {view} {stats} />
     </div>
@@ -605,7 +599,7 @@
       </div>
     </div>
       {#if !sealed}<EnemyStats {view} {stats} />{/if}
-      <DamageNumbers floats={floats.filter((f) => f.target === 'enemy')} done={removeFloat} />
+      <DamageNumbers target="enemy" />
       {#each drops as drop (drop.key)}
         <RelicDrop rarity={drop.rarity} shift={drop.shift} done={() => (drops = drops.filter((d) => d.key !== drop.key))} />
       {/each}
@@ -787,10 +781,6 @@
   .arena > .monster { width: 100%; flex: none; height: calc(var(--ground) - 3.4rem); }
   .arena > .paused { position: absolute; top: 4rem; z-index: 3; }
   .arena h2 { font-size: 1.6rem; }
-  /* Numbers to match the size of the enemy. */
-  .arena :global(.layer span) { font-size: 3.12rem; }
-  .arena :global(.layer span.crit) { font-size: 3.7rem; }
-  .arena :global(.layer span.miss), .arena :global(.layer span.overkill) { font-size: 2.16rem; }
   /* A legendary drop lights up the whole page, over the panels beside the arena. */
   .arena:has(:global(.drop.r4)), .arena:has(:global(.drop.r5)) { z-index: 20; }
   .arena h3 { font-size: 1.3rem; }
@@ -816,7 +806,6 @@
   /* Same tiles as in the skill tree. */
   .figure { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem; gap: 0.5rem; align-items: center; height: calc(17rem + var(--room) + var(--grow)); flex-shrink: 0; }
   .portrait-box, .jolt { position: relative; height: calc(17rem + var(--room) + var(--grow)); }
-  .portrait-box :global(.layer span.hero) { bottom: 42%; font-size: 2.64rem; }
   .arts { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
   .tile { position: relative; }
   .auto-arts { display: flex; justify-content: center; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
