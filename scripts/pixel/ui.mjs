@@ -111,3 +111,29 @@ const box = (name, tick) => {
 box('box', false);
 box('box-on', true);
 write('knob', frame(7, 1, [[EDGE, EDGE], ['#d4f6ff', '#1d6e96']], '#4cc4ee'));
+
+// The logo's sign, hanging from the top left corner of the page: the panels' rim along its foot and up a stair that
+// slants away. CSS stretches only the middle, so the left end with its stud and the stair stay as painted.
+{
+  const W = 52, H = 36;
+  const sign = new Canvas(W, H);
+  /** Where each row ends: a step of three pixels every four rows. */
+  const inside = (x, y) => y < H && x < W - 3 * Math.floor(y / 4);
+  const rim = [EDGE, '#6d7cae', '#46527e', EDGE, '#0a0f1e'];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!inside(x, y)) continue;
+    // How far from the foot or the stair; above and to the left the sign leaves the page.
+    let depth = 0;
+    while (depth < rim.length && [-1, 0, 1].every((dx) => inside(x + dx * (depth + 1), y + depth + 1)) && inside(x + depth + 1, y)) depth++;
+    const [r, g, b, a] = rgba(rim[depth] ?? '#121a31f2');
+    sign.set(x, y, [r, g, b], a);
+  }
+  // Studs on the rim, at both ends of the foot.
+  for (const [x, y] of [[3, H - 3], [W - 3 * Math.floor((H - 1) / 4) - 4, H - 3]]) {
+    for (const [dx, dy, color] of [[0, 0, GOLD[2]], [1, 0, GOLD[1]], [0, 1, GOLD[1]], [1, 1, GOLD[0]]]) {
+      const [r, g, b] = rgba(color);
+      sign.set(x + dx, y + dy, [r, g, b]);
+    }
+  }
+  write('logo', sign);
+}
