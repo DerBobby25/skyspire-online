@@ -42,6 +42,8 @@
   import EnemyStats from './EnemyStats.svelte';
   import HeroStats from './HeroStats.svelte';
   import DamageNumbers, { showHits } from './DamageNumbers.svelte';
+  import { die, DEATH_MS } from './death';
+  import Decimal from 'break_infinity.js';
   import Equipment from './Equipment.svelte';
   import Relics from './Relics.svelte';
   import SkillTree from './SkillTree.svelte';
@@ -212,10 +214,49 @@
   const monster = (s: GameState) => `${s.floor}-${s.fight.enemyIndex}-${s.fight.isBoss}`;
   let lastMonster = monster(game);
 
+  /** How long the bar of a beaten monster stays, empty. */
+  const SLAIN_MS = 350;
+  /** Deaths closer together than this are not shown, so that the monsters after them are seen as well. */
+  const DEATH_GAP = 800;
+  let diedAt = -DEATH_GAP;
+  /** The monster just beaten, whose name and empty bar are still shown. */
+  let slain = $state.raw<{ name: string; max: Decimal } | null>(null);
+
+  // Called before `view` is renewed: it and the page still show the fight as it was.
   function watchSpawn() {
     if (monster(game) === lastMonster) return;
     lastMonster = monster(game);
-    if (!stillness()) sprite?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-in' });
+    // Only a victory counts the enemies up.
+    const killed = game.fight.enemyIndex > view.fight.enemyIndex;
+    let dying = false;
+    if (killed && !document.hidden && performance.now() - diedAt >= DEATH_GAP) {
+      diedAt = performance.now();
+      slain = { name: enemyName, max: view.fight.enemyMaxHp };
+      setTimeout(() => (slain = null), SLAIN_MS);
+      if (!stillness() && sprite) {
+        die(sprite);
+        dying = true;
+      }
+    }
+    if (stillness()) return;
+    // The next one appears as the beaten one is nearly gone.
+    sprite?.animate(dying ? [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dying ? DEATH_MS + 100 : 300, easing: 'ease-in' });
+  }
+
+  /** A won dungeon fight stays on screen for a moment, so that the enemy is seen to fall. */
+  const HELD_MS = 600;
+  let held = $state.raw<GameState | null>(null);
+
+  function watchDungeon() {
+    const before = view.dungeon.run;
+    const run = game.dungeon.run;
+    if (held || before?.phase !== 'fight' || !before.fight || !run || run.phase === 'fight' || run.result?.won === false) return;
+    held = { ...view, dungeon: { ...view.dungeon, run: { ...before, fight: { ...before.fight, enemyHp: new Decimal(0) } } } };
+    setTimeout(() => (held = null), HELD_MS);
+    if (!stillness() && dungeonSprite && !document.hidden) {
+      die(dungeonSprite);
+      dungeonSprite.style.visibility = 'hidden';
+    }
   }
 
   let editingHero = $state(false);
@@ -350,6 +391,7 @@
     collectHits();
     watchFight();
     watchSpawn();
+    watchDungeon();
     view = copy();
   }
 
@@ -411,6 +453,7 @@
       watchLevel();
       watchFight();
       watchSpawn();
+      watchDungeon();
       view = copy();
     }, 100);
     const autosave = setInterval(() => saveGame(game), 5000);
@@ -518,7 +561,7 @@
 
   {#if tab === 'dungeon'}
     <section class="page">
-      <Dungeon {view} {act} bind:sprite={dungeonSprite} bind:figure={dungeonFigure} />
+      <Dungeon view={held ?? view} {act} bind:sprite={dungeonSprite} bind:figure={dungeonFigure} />
     </section>
   {/if}
 
@@ -605,11 +648,11 @@
       {/each}
     </div>
 
-    <h3>{enemyName}</h3>
+    <h3>{slain?.name ?? enemyName}</h3>
     {#if sealed}
       <p><small>No monsters dwell here. Only the Summit Lord waits behind the gate.</small></p>
     {:else}
-      <Bar trail="orange" value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(view.fight.enemyHp)} / {formatHp(view.fight.enemyMaxHp)}" />
+      <Bar trail="orange" value={slain ? 0 : view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label={slain ? `0 / ${formatHp(slain.max)}` : `${formatHp(view.fight.enemyHp)} / ${formatHp(view.fight.enemyMaxHp)}`} />
     {/if}
     {#if view.fight.isBoss}
       <Bar value={view.fight.timeLeft / (bossTimeLimit(view.floor) + stats.bossTime)} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
