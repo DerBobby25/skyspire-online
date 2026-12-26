@@ -1,5 +1,6 @@
 <script lang="ts">
   import dungeonHall from '../assets/scenery/dungeon-hall.png';
+  import studyHall from '../assets/study/hall.png';
   import SkillIcon from './SkillIcon.svelte';
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, setDrone, unlockSound } from './sound';
@@ -121,7 +122,7 @@
       : tab === 'dungeon' && view.dungeon.run?.phase === 'fight' && currentRoom(view.dungeon.run)?.kind === 'boss',
   );
   // Behind the dungeon tab: the landscape of the run, or of the newest dungeon.
-  let walled = $derived(tab === 'raids' || (tab === 'dungeon' && !view.dungeon.run));
+  let walled = $derived(tab === 'raids' || tab === 'skills' || (tab === 'dungeon' && !view.dungeon.run));
   let scenery = $derived(
     tab !== 'dungeon' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
   );
@@ -483,12 +484,14 @@
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
-<!-- The dungeon list shows many landscapes of its own and the raids are not on any floor, so behind them there is
-     only a stone wall. The hall is just hidden, not removed: it keeps its place for when it is shown again. -->
+<!-- The skill tree has a hall of its own. The dungeon list shows many landscapes and the raids are not on any floor, so
+     behind them there is only a stone wall. The floor's hall is just hidden, not removed: it keeps its place. -->
 <div class={['hall', { gone: walled, covered: tab === 'tower' && summit && view.fight.isBoss }]}>
   <Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} summit={tab === 'tower' && summit} />
 </div>
-{#if walled}
+{#if tab === 'skills'}
+  <div class="plain" style:background-image="radial-gradient(ellipse at 50% 45%, #0000 45%, #0007), url({studyHall})" aria-hidden="true"></div>
+{:else if walled}
   <!-- The picture is named here and not in the stylesheet, where the dev server leaves its path unresolved. -->
   <div class={['plain', { ember: tab === 'raids' }]} style:background-image="radial-gradient(ellipse at 50% 30%, #0000 40%, #0008), linear-gradient(var(--tint, #0000), var(--tint, #0000)), url({dungeonHall})" aria-hidden="true"></div>
 {/if}
