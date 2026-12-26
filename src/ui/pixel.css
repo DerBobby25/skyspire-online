@@ -60,10 +60,11 @@
 #app .shop { border-radius: 0; }
 /* The number of free skill points: dark on gold, so without the shadow the buttons give their writing. */
 #app .badge { border-radius: 0; box-shadow: 0 0 0 2px #05070f; text-shadow: none; font-size: 1rem; line-height: 18px; height: 18px; }
-/* The Skills button is one width whatever stands in it, so the other buttons never move; the number has a box of one
-   width, level with the middle of the plate, which sits a pixel above the middle of the button. */
-#app nav button.skilltab { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; width: 9.4rem; padding-inline: 0; white-space: nowrap; }
-#app nav .badge { box-sizing: border-box; width: 2.9rem; margin: -2px 0 0; padding: 0; text-align: center; }
+/* The four tabs are one width, so none looks more important, and whatever stands in the Skills button, the others never
+   move. Its number has a box of one width, level with the middle of the plate, which sits a pixel above the middle of
+   the button. */
+#app header nav button { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; width: 8.4rem; padding-inline: 0; white-space: nowrap; }
+#app nav .badge { box-sizing: border-box; width: 2.7rem; margin: -2px 0 0; padding: 0; text-align: center; }
 
 /* Bars: a sunken channel, its rim laid over the filling, which has a lit top and a shaded foot. */
 #app .bar:not(:has(button)) { border: 0; border-radius: 0; background: #080c1a; }
