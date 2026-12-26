@@ -102,3 +102,12 @@
   border-image: url('../assets/ui/logo.png') 0 32 0 12 fill / 0 64px 0 24px; image-rendering: pixelated;
   filter: drop-shadow(0 3px 6px #000a);
 }
+
+/* The open tab stands out: the others are dimmed until pointed at, and a golden marker points up at it from below. */
+#app header nav button { position: relative; }
+#app header nav button:not(.on) { filter: brightness(0.68) saturate(0.75); }
+#app header nav button:not(.on):hover { filter: none; }
+#app header nav button.on::after {
+  content: ''; position: absolute; left: calc(50% - 10px); bottom: -11px; width: 20px; height: 8px; background: #ffd23c;
+  clip-path: polygon(8px 0, 12px 0, 12px 2px, 16px 2px, 16px 4px, 20px 4px, 20px 8px, 0 8px, 0 4px, 4px 4px, 4px 2px, 8px 2px);
+}
