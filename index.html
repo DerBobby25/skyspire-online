@@ -2,9 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- The font before anything else: the loading screen stays empty until it is there. -->
+    <link rel="preload" href="/node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Skyspire Online</title>
     <style>
+      @font-face { font-family: 'Jersey 10'; src: url('/node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2'); font-display: block; }
+      html { background: #0b1020; }
+      #loading:not(.lettered) > * { visibility: hidden; }
       #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.2rem; background: #0b1020; color: #e8ecf8; font: 1.4rem 'Jersey 10', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.2em; }
       #loading h1 { margin: 0; font: inherit; font-size: 3rem; }
       #loading h1 span { color: #5ad1ff; }
@@ -21,6 +26,14 @@
       <div role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
       <div>Loading…</div>
     </div>
+    <script>
+      // Shows the loading screen once it can be lettered in the game's font; if the font never comes, after a while.
+      {
+        const show = () => document.getElementById('loading')?.classList.add('lettered');
+        document.fonts.load("1em 'Jersey 10'").then(show, show);
+        setTimeout(show, 4000);
+      }
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
