@@ -45,8 +45,8 @@
   .stats {
     position: relative; z-index: 3; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.2rem 1rem;
     padding: 0.25rem 0.8rem; font-size: 1.05rem;
-    /* The same light shade as behind the tabs at the top. */
-    background: #04060c8c;
+    /* A shade like the one behind the tabs, only lighter; the text brings its own shadow. */
+    background: #04060c4d; text-shadow: 0 1px 2px #000, 0 0 4px #000;
   }
   .group { display: flex; gap: 1.1rem; }
 </style>
