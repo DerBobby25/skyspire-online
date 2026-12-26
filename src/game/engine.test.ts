@@ -372,8 +372,8 @@ describe('save', () => {
 describe('format', () => {
   it('shortens large numbers', () => {
     expect(format(999)).toBe('999');
-    expect(format(1500)).toBe('1.50\u00a0K');
-    expect(format(999999)).toBe('1.00\u00a0M');
+    expect(format(1500)).toBe('1.50\u202fK');
+    expect(format(999999)).toBe('1.00\u202fM');
     expect(format(new Decimal('4.7e50'))).toBe('4.70e50');
   });
 });
