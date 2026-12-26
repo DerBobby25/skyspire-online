@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RELEASES, newsSince, type Release } from './news';
+import { RELEASES, currentNews, newsSince, type Release } from './news';
 import { APP_VERSION } from './version';
 
 const release = (version: string): Release => ({ version, title: version, sections: [] });
@@ -19,6 +19,15 @@ describe('what is new', () => {
     expect(told('0.2.0', '0.2.1')).toEqual([]);
     expect(told('0.2.0', '0.2.0')).toEqual([]);
     expect(told('0.3.0', '0.2.0')).toEqual([]);
+  });
+
+  it('shows on request the current minor version and its patches', () => {
+    const shown = (now: string) => currentNews(now, all).map((r) => r.version);
+    expect(shown('0.2.0')).toEqual(['0.2.0']);
+    expect(shown('0.2.1')).toEqual(['0.2.1', '0.2.0']);
+    // A patch without a note of its own.
+    expect(shown('0.2.4')).toEqual(['0.2.1', '0.2.0']);
+    expect(shown('0.3.0')).toEqual(['0.3.0']);
   });
 
   it('has a note for the current minor version', () => {

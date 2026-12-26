@@ -1,9 +1,9 @@
 <!--
-  The news of past versions. It opens by itself for a save from an older version, telling of everything since,
-  and the button beside the help shows all of it at any time.
+  What versions brought. It opens by itself for a save from an older version, telling of everything since the
+  player last had the news; the button beside the help shows the current version and its patches at any time.
 -->
 <script lang="ts">
-  import { RELEASES, newsSince } from '../game/news';
+  import { currentNews, newsSince } from '../game/news';
   import { APP_VERSION } from '../game/version';
 
   let { seen, held, onseen }: {
@@ -18,7 +18,7 @@
   let body: HTMLDivElement;
   let unread = $derived(newsSince(seen, APP_VERSION));
   let asked = $state(false);
-  let releases = $derived(asked || !unread.length ? RELEASES : unread);
+  let releases = $derived(asked || !unread.length ? currentNews(APP_VERSION) : unread);
 
   function show() {
     dialog.showModal();
@@ -36,7 +36,8 @@
 
   function closed() {
     asked = false;
-    if (unread.length) onseen();
+    // Also after a look by button, or a later dialog would tell of the same again.
+    onseen();
   }
 </script>
 

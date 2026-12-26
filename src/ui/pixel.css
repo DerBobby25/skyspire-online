@@ -109,3 +109,12 @@
   content: ''; position: absolute; left: calc(50% - 10px); bottom: -11px; width: 20px; height: 8px; background: #ffd23c;
   clip-path: polygon(8px 0, 12px 0, 12px 2px, 16px 2px, 16px 4px, 20px 4px, 20px 8px, 0 8px, 0 4px, 4px 4px, 4px 2px, 8px 2px);
 }
+
+/* Scroll bars in the dialogs: a sunken channel with a metal slider. */
+#app dialog ::-webkit-scrollbar { width: 14px; }
+#app dialog ::-webkit-scrollbar-track { background: #080c1a; border: 2px solid #05070f; }
+#app dialog ::-webkit-scrollbar-thumb { background: #46527e; border: 2px solid #05070f; box-shadow: inset 2px 2px 0 #6d7cae, inset -2px -2px 0 #262e50; }
+#app dialog ::-webkit-scrollbar-thumb:hover { background: #56689f; }
+@supports not selector(::-webkit-scrollbar) {
+  #app dialog * { scrollbar-color: #46527e #080c1a; }
+}

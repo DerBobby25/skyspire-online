@@ -66,6 +66,13 @@ const compare = (a: string, b: string): number => {
   return i < 0 ? 0 : x[i]! - y[i]!;
 };
 
+/** What the button shows: the current minor version and the patches that followed it. */
+export function currentNews(now: string, releases: Release[] = RELEASES): Release[] {
+  const out = releases.filter((r) => compare(r.version, now) <= 0);
+  const [major, minor] = out.length ? parts(out[0]!.version) : [];
+  return out.filter((r) => parts(r.version)[0] === major && parts(r.version)[1] === minor);
+}
+
 /**
  * What a player who last heard of `seen` should be told on reaching `now`: every release since, but only if
  * at least the middle number has risen. Patches alone are not worth a dialog.
