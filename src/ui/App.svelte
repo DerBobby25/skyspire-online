@@ -462,17 +462,12 @@
 <main style:--theme={info.color} class={{ away: tab !== 'tower' }}>
   <header>
     <h1>
-      <!-- A banner hanging from the top left corner of the page: flat under the title, then slanting up. -->
-      <svg class="banner" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true">
-        <path class="cloth" d="M0 0H400V6H395V12H390V18H385V24H380V30H375V36H370V42H365V48H360V54H355V60H350H0Z" />
-        <path class="rim" d="M400 0V6H395V12H390V18H385V24H380V30H375V36H370V42H365V48H360V54H355V60H350H0" />
-      </svg>
       <Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span>
       <small class="version" title="Game version">v{APP_VERSION}</small>
     </h1>
     <nav>
       <button class={{ on: tab === 'tower' }} aria-pressed={tab === 'tower'} onclick={() => (tab = 'tower')}><Icon name="tower" /> Tower</button>
-      <button class={{ on: tab === 'skills' }} aria-pressed={tab === 'skills'} onclick={() => (tab = 'skills')}>
+      <button class={['skilltab', { on: tab === 'skills' }]} aria-pressed={tab === 'skills'} onclick={() => (tab = 'skills')}>
         <Icon name="hero" /> Skills
         {#if skillPoints(view) > 0}<span class="badge" title="Free skill points">{format(skillPoints(view))}</span>{/if}
       </button>
@@ -681,7 +676,7 @@
   main { max-width: 2560px; margin: 0 auto; padding: 1rem 1rem 0.25rem; display: grid; grid-template-columns: minmax(19rem, 21rem) minmax(21rem, 27rem) minmax(22rem, 1fr) 5.5rem; grid-template-rows: auto auto auto auto; align-items: start; gap: 1rem; }
   /* Equal side columns keep the tabs in the middle, however wide the title and the tools are. */
   header { grid-column: 1 / -1; margin-bottom: 0.6rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; }
-  /* A light shade over the hall, from the top of the page down to the banner's lower line, so that what is up
+  /* A light shade over the hall, from the top of the page down to the logo's lower edge, so that what is up
      there stands out. The shadow carries it to both edges of the window without making the page wider. */
   header { position: relative; }
   header::before {
@@ -694,9 +689,6 @@
   header > nav, header > .tools { position: relative; top: -0.3rem; }
   h1 { position: relative; top: -0.3rem; isolation: isolate; margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; text-shadow: 0 2px 4px #000; }
   /* Reaches out to the page edges, past main's padding. */
-  .banner { position: absolute; z-index: -1; left: -1rem; top: calc(50% - 1.8rem); width: calc(100% + 5rem); height: 4rem; overflow: visible; filter: drop-shadow(0 3px 6px #000a); }
-  .banner .cloth { fill: #0d1428f2; }
-  .banner .rim { fill: none; stroke: var(--accent); stroke-width: 4; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
   h1 span { color: var(--accent); }
   h2 { margin: 0; font-size: 1.1rem; }
   h3 { margin: 0.5rem 0 0; font-size: 0.95rem; }

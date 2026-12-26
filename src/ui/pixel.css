@@ -58,7 +58,13 @@
   border-image: url('../assets/ui/inset.png') 3 fill / 6px; image-rendering: pixelated;
 }
 #app .shop { border-radius: 0; }
-#app .badge { border-radius: 0; box-shadow: 0 0 0 2px #05070f; }
+/* The number of free skill points: dark on gold, so without the shadow the buttons give their writing. */
+#app .badge { border-radius: 0; box-shadow: 0 0 0 2px #05070f; text-shadow: none; font-size: 1rem; line-height: 18px; height: 18px; }
+/* The four tabs are one width, so none looks more important, and whatever stands in the Skills button, the others never
+   move. Its number has a box of one width, level with the middle of the plate, which sits a pixel above the middle of
+   the button. */
+#app header nav button { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; width: 8.4rem; padding-inline: 0; white-space: nowrap; }
+#app nav .badge { box-sizing: border-box; width: 2.7rem; margin: -2px 0 0; padding: 0; text-align: center; }
 
 /* Bars: a sunken channel, its rim laid over the filling, which has a lit top and a shaded foot. */
 #app .bar:not(:has(button)) { border: 0; border-radius: 0; background: #080c1a; }
@@ -88,3 +94,18 @@
 
 /* The pencil beside the hero's name. */
 #app button.edit { display: flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; line-height: 1; font-size: 0.7rem; }
+
+/* The logo hangs on a sign from the top left corner of the page, framed like the panels, its right end a stair. */
+#app header h1::before {
+  content: ''; position: absolute; z-index: -1; left: -1.5rem; right: -4rem; top: calc(50% - 1.8rem); height: 72px; box-sizing: border-box;
+  border-style: solid; border-color: transparent; border-width: 0 64px 0 24px;
+  border-image: url('../assets/ui/logo.png') 0 32 0 12 fill / 0 64px 0 24px; image-rendering: pixelated;
+  filter: drop-shadow(0 3px 6px #000a);
+}
+
+/* A golden marker points up at the open tab from below; its filled plate says the same. */
+#app header nav button { position: relative; }
+#app header nav button.on::after {
+  content: ''; position: absolute; left: calc(50% - 10px); bottom: -11px; width: 20px; height: 8px; background: #ffd23c;
+  clip-path: polygon(8px 0, 12px 0, 12px 2px, 16px 2px, 16px 4px, 20px 4px, 20px 8px, 0 8px, 0 4px, 4px 4px, 4px 2px, 8px 2px);
+}
