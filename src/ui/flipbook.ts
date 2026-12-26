@@ -1,22 +1,25 @@
 // Steps through the frames of a picture strip inside an svg. A CSS animation there is worked out anew on every
 // screen frame, hundreds of times a second on fast screens, though the picture only changes a few times.
 import { motion } from './motion.svelte';
+import { every } from './tick';
 
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/** A frame's length on the clock's steps: 112.5 ms becomes 100. */
+const stepped = (ms: number) => Math.max(1, Math.round(ms / 50)) * 50;
 
 /** For `{@attach}`: a strip of `frames` pictures, each `width` wide, shown once through in `seconds`. */
 export const flipbook = (frames: number, seconds: number, width: number) => (node: SVGElement) => {
   if (frames <= 1 || motion.level === 'minimal' || reduced.matches) return;
-  const each = (seconds * 1000) / frames;
+  const each = stepped((seconds * 1000) / frames);
   let shown = 0;
-  const timer = setInterval(() => {
-    // Counted from a shared start, so that what belongs together stays in step. What is marked data-still only
-    // moves under the mouse.
-    const frame = node.closest('[data-still]:not(:hover)') ? 0 : Math.floor(performance.now() / each) % frames;
+  const stop = every(each, (time) => {
+    // What is marked data-still only moves under the mouse.
+    const frame = node.closest('[data-still]:not(:hover)') ? 0 : Math.floor(time / each) % frames;
     if (frame !== shown) node.style.transform = `translateX(${-(shown = frame) * width}px)`;
-  }, each / 2);
+  });
   return () => {
-    clearInterval(timer);
+    stop();
     node.style.transform = '';
   };
 };
@@ -27,16 +30,16 @@ export const flipbook = (frames: number, seconds: number, width: number) => (nod
  */
 export const filmstrip = (frames: number, seconds: number) => (node: HTMLElement) => {
   if (reduced.matches) return;
-  const each = (seconds * 1000) / frames;
+  const each = stepped((seconds * 1000) / frames);
   let shown = 0;
-  const timer = setInterval(() => {
-    const frame = Math.floor(performance.now() / each) % frames;
+  const stop = every(each, (time) => {
+    const frame = Math.floor(time / each) % frames;
     // What is hidden stands still.
     if (frame === shown || node.closest('.asleep')) return;
     node.style.transform = `translateX(${-(shown = frame) * (100 / frames)}%)`;
-  }, each / 2);
+  });
   return () => {
-    clearInterval(timer);
+    stop();
     node.style.transform = '';
   };
 };

@@ -2,6 +2,7 @@
   import dungeonHall from '../assets/scenery/dungeon-hall.png';
   import studyHall from '../assets/study/hall.png';
   import SkillIcon from './SkillIcon.svelte';
+  import { every } from './tick';
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, setDrone, unlockSound } from './sound';
   import Settings from './Settings.svelte';
@@ -452,7 +453,8 @@
   onMount(() => {
     let last = performance.now();
     let pending = 0;
-    const loop = setInterval(() => {
+    // On the sprites' clock, so that the numbers change in the same frames.
+    const stopLoop = every(100, () => {
       const now = performance.now();
       // Nothing happens while the player reads or fills in a dialog.
       if (document.querySelector('dialog[open]')) {
@@ -474,12 +476,12 @@
       watchSpawn();
       watchDungeon();
       view = copy();
-    }, 100);
+    });
     const autosave = setInterval(() => saveGame(game), 5000);
     const flush = () => saveGame(game);
     window.addEventListener('pagehide', flush);
     return () => {
-      clearInterval(loop);
+      stopLoop();
       clearInterval(autosave);
       window.removeEventListener('pagehide', flush);
     };
