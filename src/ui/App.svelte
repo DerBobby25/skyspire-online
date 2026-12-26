@@ -126,6 +126,18 @@
   let scenery = $derived(
     tab !== 'dungeon' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
   );
+  // What is out of sight must stand still: hiding it is not enough, its animations would go on being worked out on
+  // every frame. The sky takes a few seconds to cover the hall at a summit, so that one waits.
+  let covered = $derived(tab === 'tower' && summit && view.fight.isBoss);
+  let buried = $state(false);
+  $effect(() => {
+    if (!covered) {
+      buried = false;
+      return;
+    }
+    const wait = setTimeout(() => (buried = true), 4000);
+    return () => clearTimeout(wait);
+  });
   let tour = $state<ReturnType<typeof Tour>>();
   // Behind the loading screen every tab is shown once. The browser needs a moment the first time it draws the effects
   // of one, which would otherwise be felt as a stutter on the first visit.
@@ -175,6 +187,7 @@
     if (crit) lastCrit = performance.now();
     const x = heavy ? (fresh ? 4 : crit ? 2 : 1) : fresh ? 18 : crit ? 8 : 5;
     const foe = inDungeon(game) ? dungeonSprite : sprite;
+    if (!foe?.checkVisibility()) return;
     const timing = { duration: fresh ? 420 : crit ? 240 : 200, easing: 'ease-out' };
     // The jolt and the flash are apart, on the box and on what is in it, and a new hit ends the last one's: two
     // movements at once, or both in one, would have to be worked out on every frame.
@@ -197,10 +210,15 @@
     }
   }
 
+  let jolt: Animation | undefined;
+
   /** A hit on the hero: a short jolt with a red flash. */
   function shakeHero() {
-    if (stillness()) return;
-    (inDungeon(game) ? dungeonFigure : figure)?.animate(
+    const hero = inDungeon(game) ? dungeonFigure : figure;
+    if (stillness() || !hero?.checkVisibility()) return;
+    // A new hit ends the last jolt: two at once would have to be worked out on every frame.
+    jolt?.cancel();
+    jolt = hero.animate(
       [
         { transform: 'none' },
         { transform: 'translateX(-7px) rotate(-4deg)', filter: tint('brightness(1.4) sepia(1) hue-rotate(-50deg) saturate(4)') },
@@ -234,14 +252,14 @@
       diedAt = performance.now();
       slain = { name: enemyName, max: view.fight.enemyMaxHp };
       setTimeout(() => (slain = null), SLAIN_MS);
-      if (!stillness() && sprite) {
+      if (!stillness() && sprite?.checkVisibility()) {
         die(sprite);
         dying = true;
       }
     }
-    if (stillness()) return;
+    if (stillness() || !sprite?.checkVisibility()) return;
     // The next one appears as the beaten one is nearly gone.
-    sprite?.animate(dying ? [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dying ? DEATH_MS + 100 : 300, easing: 'ease-in' });
+    sprite.animate(dying ? [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dying ? DEATH_MS + 100 : 300, easing: 'ease-in' });
   }
 
   /** A won dungeon fight stays on screen for a moment, so that the enemy is seen to fall. */
@@ -254,7 +272,7 @@
     if (held || before?.phase !== 'fight' || !before.fight || !run || run.phase === 'fight' || run.result?.won === false) return;
     held = { ...view, dungeon: { ...view.dungeon, run: { ...before, fight: { ...before.fight, enemyHp: new Decimal(0) } } } };
     setTimeout(() => (held = null), HELD_MS);
-    if (!stillness() && dungeonSprite && !document.hidden) {
+    if (!stillness() && dungeonSprite?.checkVisibility() && !document.hidden) {
       die(dungeonSprite);
       dungeonSprite.style.visibility = 'hidden';
     }
@@ -486,7 +504,7 @@
 
 <!-- The skill tree has a hall of its own. The dungeon list shows many landscapes and the raids are not on any floor, so
      behind them there is only a stone wall. The floor's hall is just hidden, not removed: it keeps its place. -->
-<div class={['hall', { gone: walled, covered: tab === 'tower' && summit && view.fight.isBoss }]}>
+<div class={['hall', { gone: walled, covered, asleep: walled || buried }]}>
   <Backdrop theme={scenery.index} color={scenery.color} boss={bossFight} summit={tab === 'tower' && summit} />
 </div>
 {#if tab === 'skills'}
@@ -757,10 +775,12 @@
   nav .raid { border-color: #ff5a1f; background: linear-gradient(135deg, #ff9f4333, #e0240f66); color: #ffc08a; font-weight: 600; box-shadow: 0 0 10px #ff3b1466; }
   nav .raid.on { background: linear-gradient(135deg, #ffa62b, #e0240f); color: #fff; box-shadow: 0 0 18px #ff3b14; text-shadow: 0 1px 2px #5a0a00; }
   .page { grid-column: 1 / -1; }
-  /* What is out of sight is not rendered at all: hidden alone, its animations would go on being worked out. */
-  .hall.gone { visibility: hidden; content-visibility: hidden; }
+  /* What is out of sight is hidden and its animations are paused. Not with content-visibility: the browser no longer
+     restyles what that hides, so the pause would never reach it and the animations would run on. */
+  .hall.gone { visibility: hidden; }
   /* Only once the starry sky has fully opened over it; it is back at once when the sky closes. */
-  .hall.covered { visibility: hidden; content-visibility: hidden; transition: visibility 0s 4s, content-visibility 0s 4s allow-discrete; }
+  .hall.covered { visibility: hidden; transition: visibility 0s 4s; }
+  .hall.asleep :global(*) { animation-play-state: paused !important; }
   /* A wall of dark grey blocks, a little darker towards the edges. */
   .plain {
     position: fixed; inset: 0; z-index: -1; pointer-events: none;

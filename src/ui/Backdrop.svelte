@@ -35,6 +35,8 @@
   import { onMount } from 'svelte';
   import { BIOMES, SUMMIT_GATE, type Point } from './biomes';
   import Weather from './Weather.svelte';
+  import { filmstrip } from './flipbook';
+  import { motion } from './motion.svelte';
 
   let { theme, color, boss = false, summit = false, preview = false }: {
     theme: number;
@@ -125,7 +127,7 @@
   {/if}
 
   <div class="cut" style={place(VIEW)} style:clip-path={hole}>
-    <img class="view" src={picture(`view-${theme}`)} alt="" />
+    <img class="view" src={picture(`view-${theme}`)} alt="" {@attach !preview && motion.level === 'full' && filmstrip(4, 1.2)} />
     {#if summit}
       <!-- Two great doors that part when the boss is called. -->
       <div class={['door', { open: boss }]}><img src={picture('summit-door')} alt="" /></div>
@@ -144,7 +146,7 @@
     <div class="danger">
       <img src={picture(summit ? 'summit-danger' : `danger-${theme}`)} style={place(summit ? SUMMIT_FRAME : FRAME)} alt="" />
       {#each [39, 461] as x}
-        <div class="cut" style={place([x - 18, 165, 36, 84])}><img class="fire" src={picture('flame')} alt="" /></div>
+        <div class="cut" style={place([x - 18, 165, 36, 84])}><img class="fire" src={picture('flame')} alt="" {@attach !preview && motion.level !== 'minimal' && filmstrip(4, 0.6)} /></div>
       {/each}
     </div>
   {/if}
@@ -161,13 +163,16 @@
   {#if hasCeiling(theme)}
     <div class="ceiling" style:background-image="url({picture(`ceiling-${theme}`)})" style:background-size="{CEILING.width * scale}px {CEILING.height * scale}px" style:height="{CEILING.height * scale}px"></div>
   {/if}
+  {#if !preview}<div class="shade"></div>{/if}
 </div>
 {#if !preview}<Weather {theme} />{/if}
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: 0.85; }
-  .boss { opacity: 0.95; }
-  .preview { position: absolute; z-index: 0; opacity: 1; }
+  .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  /* The page's own background, laid thinly over the hall. */
+  .shade { position: absolute; inset: 0; background: radial-gradient(circle at 50% 0, #1b2850, var(--bg) 60%); opacity: 0.15; }
+  .boss .shade { opacity: 0.05; }
+  .preview { position: absolute; z-index: 0; }
   img { position: absolute; max-width: none; image-rendering: pixelated; }
   /* The previews shrink the pictures to less than their own size, where hard pixels would only flicker. */
   .preview img, .preview .wall, .preview .ceiling { image-rendering: auto; }
@@ -175,8 +180,7 @@
   .wall { image-rendering: pixelated; }
   .cut { position: absolute; overflow: hidden; }
   /* Four frames side by side, shown one after the other. */
-  .view { left: 0; top: 0; width: 400%; height: 100%; animation: frames 1.2s steps(4) infinite; }
-  .fire { left: 0; top: 0; width: 400%; height: 100%; animation: frames 0.6s steps(4) infinite; }
+  .view, .fire { left: 0; top: 0; width: 400%; height: 100%; }
   .door { position: absolute; inset: 0; transition: transform 1.4s cubic-bezier(0.6, 0, 0.3, 1); }
   .door img { left: 0; top: 0; width: 100%; height: 100%; }
   .door.right { transform: scaleX(-1); }
@@ -187,12 +191,11 @@
   .floor img { top: 0; }
   .ceiling { position: absolute; left: 0; right: 0; top: 0; background-repeat: repeat-x; image-rendering: pixelated; }
   .danger { animation: appear 0.5s ease-out; }
-  @keyframes frames { to { transform: translateX(-100%); } }
   @keyframes turn { to { transform: rotate(360deg); } }
   @keyframes appear { from { opacity: 0; } }
-  .preview .view, .preview .fire, .preview .sigil { animation: none; }
+  .preview .sigil { animation: none; }
   @media (prefers-reduced-motion: reduce) {
-    .view, .fire, .sigil, .danger { animation: none; }
+    .sigil, .danger { animation: none; }
     .door { transition: none; }
   }
 </style>

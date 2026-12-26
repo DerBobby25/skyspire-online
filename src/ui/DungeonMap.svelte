@@ -4,6 +4,7 @@
   import { MAP_COLUMNS, MAP_ROWS, type Room } from '../game/dungeonMap';
   import { noise } from './biomes';
   import RoomIcon from './RoomIcon.svelte';
+  import { motion } from './motion.svelte';
 
   let { run, title, pick }: { run: Run; title: string; pick: (id: number) => void } = $props();
 
@@ -55,6 +56,26 @@
   })();
 
   let open = $derived(reachable(run));
+
+  /**
+   * The open rooms beckon and the ways to them march. Both are moved a dozen times a second rather than by the
+   * stylesheet: that has the map drawn anew on every screen frame, hundreds of times a second on fast screens.
+   */
+  const beckoning = (node: HTMLElement) => {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const timer = setInterval(() => {
+      if (motion.level === 'minimal' || calm.matches) {
+        node.style.removeProperty('--beckon');
+        node.style.removeProperty('--march');
+        return;
+      }
+      // There and back in 2.2 seconds; the dashes move on by one pattern in 0.9.
+      const swing = (performance.now() / 1100) % 2;
+      node.style.setProperty('--beckon', (swing > 1 ? 2 - swing : swing).toFixed(2));
+      node.style.setProperty('--march', String(-Math.round(((performance.now() / 900) % 1) * 26)));
+    }, 80);
+    return () => clearInterval(timer);
+  };
 </script>
 
 <div class="map">
@@ -62,7 +83,7 @@
 
   <h2>{title}</h2>
 
-  <div class="field">
+  <div class="field" {@attach beckoning}>
     <svg class="trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       {#each run.rooms as room (room.id)}
         {#each room.next as id (id)}
@@ -127,7 +148,7 @@
   .field { position: relative; flex: 1; min-height: 0; }
   .trails { position: absolute; inset: 0; width: 100%; height: 100%; }
   .trails path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-opacity: 0.55; stroke-dasharray: 7 6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-  .trails path.open { stroke: #a5241b; stroke-width: 3.5; stroke-opacity: 1; animation: march 0.9s linear infinite; }
+  .trails path.open { stroke: #a5241b; stroke-width: 3.5; stroke-opacity: 1; stroke-dashoffset: var(--march, 0); }
   .doodle { position: absolute; transform: translate(-50%, -50%); width: 2.4rem; height: 2.4rem; fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.32; }
   button {
     position: absolute; transform: translate(-50%, -50%); width: 2.75rem; height: 2.75rem; padding: 0; display: grid; place-items: center;
@@ -135,7 +156,9 @@
   }
   button:disabled { opacity: 1; cursor: default; }
   button:disabled:not(.here, .boss) { border-color: #3f2b1677; }
-  button.open { border: 3px solid #a5241b; background: #fbeec4; animation: beckon 1.1s ease-in-out infinite alternate; }
+  button.open { border: 3px solid #a5241b; background: #fbeec4; }
+  /* A ring of its own that grows and fades, moved on a few times a second by `beckoning`. */
+  button.open::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; box-shadow: 0 0 0 6px #a5241b33; pointer-events: none; opacity: var(--beckon, 0); transform: scale(calc(0.82 + 0.18 * var(--beckon, 0))); }
   button.open:hover { background: #fff8dc; transform: translate(-50%, -50%) scale(1.15); }
   button.here { background: var(--ink); color: #f6e7ba; border-color: var(--ink); box-shadow: 0 0 0 3px #f0dfae, 0 0 0 5px var(--ink); }
   button.boss { width: 4rem; height: 4rem; border-width: 3px; background: #e9c98a; }
@@ -151,12 +174,9 @@
   .compass { position: absolute; right: 0.7rem; top: 4rem; width: 4.2rem; fill: none; stroke: var(--ink); stroke-width: 1; opacity: 0.75; pointer-events: none; }
   .compass .filled { fill: var(--ink); stroke: none; }
   .compass text { fill: var(--ink); stroke: none; font-size: 11px; font-weight: bold; text-anchor: middle; }
-  @keyframes march { to { stroke-dashoffset: -26; } }
-  @keyframes beckon { to { box-shadow: 0 0 0 6px #a5241b33; } }
   @media (max-width: 1150px) {
     .map { height: 44rem; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .trails path.open, button.open { animation: none; }
   }
 </style>

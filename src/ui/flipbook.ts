@@ -20,3 +20,23 @@ export const flipbook = (frames: number, seconds: number, width: number) => (nod
     node.style.transform = '';
   };
 };
+
+/**
+ * The same for a strip of pictures in the page itself: an element `frames` times as wide as what it shows. A CSS
+ * animation has the whole picture around it put together anew on every screen frame, even between two steps.
+ */
+export const filmstrip = (frames: number, seconds: number) => (node: HTMLElement) => {
+  if (reduced.matches) return;
+  const each = (seconds * 1000) / frames;
+  let shown = 0;
+  const timer = setInterval(() => {
+    const frame = Math.floor(performance.now() / each) % frames;
+    // What is hidden stands still.
+    if (frame === shown || node.closest('.asleep')) return;
+    node.style.transform = `translateX(${-(shown = frame) * (100 / frames)}%)`;
+  }, each / 2);
+  return () => {
+    clearInterval(timer);
+    node.style.transform = '';
+  };
+};

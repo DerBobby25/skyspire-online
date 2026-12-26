@@ -77,6 +77,8 @@
     visibility: visible; content-visibility: visible; clip-path: circle(150vmax at var(--x) var(--y));
     transition: clip-path 2.6s cubic-bezier(0.5, 0, 0.3, 1) 1.3s, visibility 0s, content-visibility 0s allow-discrete;
   }
+  /* A closed sky stands still, or its stars would go on being worked out behind the hall. */
+  .sky:not(.on) > i { animation-play-state: paused !important; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   /* A small cross of two bars. Nothing is cut to shape, which the graphics card would have to do on every frame. */
   .twinkle { position: absolute; background: linear-gradient(#fff6d8 0 0) center / 100% 2px no-repeat, linear-gradient(#fff6d8 0 0) center / 2px 100% no-repeat; will-change: opacity; animation: twinkle 2s ease-in-out infinite alternate; }
