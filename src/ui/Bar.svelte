@@ -66,7 +66,7 @@
     untrack(() => {
       const now = behind();
       // Once the bar is back up to the trail (healing, the next enemy) there is nothing left to drain.
-      if (next >= now || still.matches || motion.level === 'minimal') {
+      if (next >= now || still.matches || motion.level === 'minimal' || !bar.checkVisibility()) {
         from = target = next;
         lost = undefined;
         move();

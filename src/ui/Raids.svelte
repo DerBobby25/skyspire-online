@@ -1,5 +1,6 @@
 <!-- The raids to come: nothing to play yet, only the promise of something terrible behind a chained gate. -->
 <script lang="ts">
+  import { motion } from './motion.svelte';
   import Icon from './Icon.svelte';
   // Painted by scripts/pixel/raids.mjs; the places below are those of its 800×400 scene.
   import eyes from '../assets/raids/eyes.png';
@@ -25,6 +26,16 @@
     delay: -((i * 29) % 140) / 10,
     drift: ((i * 17) % 90) - 45,
   }));
+
+  /** A style cannot hand each ember its own drift without every frame being worked out anew; a script can. */
+  const rising = (e: (typeof embers)[number]) => (node: HTMLElement) => {
+    if (motion.level !== 'full' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const run = node.animate(
+      [{ translate: '0 0', opacity: 1 }, { translate: `${e.drift}px -105vh`, opacity: 0 }],
+      { duration: e.time * 1000, delay: e.delay * 1000, iterations: Infinity },
+    );
+    return () => run.cancel();
+  };
 </script>
 
 <div class={['raids', { unlocked }]}>
@@ -45,7 +56,7 @@
 
   <div class="embers" aria-hidden="true">
     {#each embers as e}
-      <span style:left="{e.left}%" style:width="{e.size}px" style:height="{e.size}px" style:animation-duration="{e.time}s" style:animation-delay="{e.delay}s" style:--drift="{e.drift}px"></span>
+      <span style:left="{e.left}%" style:width="{e.size}px" style:height="{e.size}px" {@attach rising(e)}></span>
     {/each}
   </div>
 
@@ -106,8 +117,7 @@
   small { color: #d9a48c; }
 
   .embers { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
-  .embers span { position: absolute; bottom: -10px; background: #ffb04a; box-shadow: 0 0 0 2px #c8380e66; animation: rise linear infinite; }
-  @keyframes rise { to { translate: var(--drift) -105vh; opacity: 0; } }
+  .embers span { position: absolute; bottom: -10px; background: #ffb04a; box-shadow: 0 0 0 2px #c8380e66; }
   @keyframes turn { to { transform: rotate(360deg); } }
   @keyframes breathe { to { transform: translateY(-1.5%); } }
   @keyframes glare { 0%, 70%, 100% { opacity: 1; } 76% { opacity: 0.15; } 82% { opacity: 1; } }

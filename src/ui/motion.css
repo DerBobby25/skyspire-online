@@ -1,7 +1,7 @@
 /* What the animation setting takes away. The setting "full" changes nothing. */
 
 /* Reduced: the large, the many and the filtered go; idle figures and what tells of the fight stay. */
-:root[data-motion='reduced'] :is(.backdrop .view, .backdrop .sigil) { animation: none !important; }
+:root[data-motion='reduced'] .backdrop .sigil { animation: none !important; }
 :root[data-motion='reduced'] .sky .twinkle { animation: none !important; will-change: auto !important; }
 :root[data-motion='reduced'] :is(.fx.burst, .fx.beam, .fx.astral-ring, .fx.star) { animation: none !important; }
 :root[data-motion='reduced'] :is(.fx.sword, .fx.quake) { display: none; }

@@ -207,7 +207,10 @@
   .node button { width: 100%; height: 100%; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 3px solid #3a4568; background: #0b1020; color: #66739c; }
   .node button :global(svg) { width: 58%; height: 58%; }
   .node.open button { border-color: color-mix(in srgb, var(--c) 55%, #2a3350); color: #c9d3f0; }
-  .node.able button { box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 30%, transparent), 0 0 22px var(--c); animation: ready 1.8s ease-in-out infinite alternate; }
+  .node.able button { box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 30%, transparent), 0 0 22px var(--c); }
+  /* The brightening is a light layer that fades in: a filter would have every such button drawn anew on every frame. */
+  .node.able button { position: relative; }
+  .node.able button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; pointer-events: none; will-change: opacity; animation: ready 1.8s ease-in-out infinite alternate; }
   .node.learned button { border-color: var(--c); background: color-mix(in srgb, var(--c) 35%, #0b1020); color: #fff; }
   .node.full button { background: color-mix(in srgb, var(--c) 60%, #0b1020); border-width: 5px; }
   .node button[aria-disabled='true'] { cursor: default; }
@@ -218,7 +221,7 @@
   .node.keystone button { border-radius: 18%; rotate: 45deg; border-width: 4px; }
   .node.keystone.second button { outline: 4px double var(--gold); outline-offset: 5px; }
   .node.keystone button :global(svg) { rotate: -45deg; }
-  @keyframes ready { to { filter: brightness(1.3); } }
+  @keyframes ready { to { opacity: 0.13; } }
 
   .count { position: absolute; top: calc(100% + 3px); left: 50%; translate: -50% 0; white-space: nowrap; font-size: 15px; font-weight: 700; color: var(--muted); text-shadow: 0 1px 3px #000; pointer-events: none; }
   .keystone .count { top: calc(100% + 16px); }

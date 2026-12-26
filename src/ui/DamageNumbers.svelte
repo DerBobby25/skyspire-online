@@ -114,6 +114,8 @@
     /** How many have been shown; heights go by the golden ratio, so that neighbours never form a line. */
     let count = 0;
     const show: Show = (hit) => {
+      // Behind another tab nobody sees them, but they would still be animated.
+      if (!layer.checkVisibility()) return;
       const words = hit.kind === 'miss' ? 'MISS' : hit.kind === 'overkill' ? `OVERKILL ×${hit.amount.toNumber()}`
         : `${hit.kind === 'heal' ? '+' : hit.target === 'hero' ? '−' : ''}${formatRate(hit.amount)}`;
       const strong = hit.crit && hit.kind === 'damage';

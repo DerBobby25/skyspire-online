@@ -1,24 +1,36 @@
 <!--
   The frame rate, in a corner of the screen. Counting asks the browser for a call on every frame, which is work of
-  its own, so this is only on the page while it is switched on. Nothing here is animated, so no motion mode touches it.
+  its own, so it only does so for a moment at a time. Nothing here is animated, so no motion mode touches it.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
 
+  /** Counted in short samples: asking all the time would itself have the page worked through on every frame. */
+  const SAMPLE = 250;
+  const EVERY = 1000;
+
   let rate = $state<number>();
 
   onMount(() => {
-    let frames = 0, since = performance.now();
-    let request = requestAnimationFrame(function count(now) {
-      frames++;
-      if (now - since >= 500) {
-        rate = Math.round((frames * 1000) / (now - since));
-        frames = 0;
-        since = now;
-      }
-      request = requestAnimationFrame(count);
-    });
-    return () => cancelAnimationFrame(request);
+    let request = 0;
+    let wait: ReturnType<typeof setTimeout>;
+    const sample = () => {
+      let frames = -1, since = 0;
+      request = requestAnimationFrame(function count(now) {
+        // The first call only marks the start.
+        if (++frames === 0) since = now;
+        if (now - since < SAMPLE) request = requestAnimationFrame(count);
+        else {
+          rate = Math.round((frames * 1000) / (now - since));
+          wait = setTimeout(sample, EVERY - SAMPLE);
+        }
+      });
+    };
+    sample();
+    return () => {
+      cancelAnimationFrame(request);
+      clearTimeout(wait);
+    };
   });
 </script>
 
