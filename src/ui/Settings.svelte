@@ -1,6 +1,7 @@
 <!-- The gear button: everything there is to set, animations, the frame rate, sound and the save. -->
 <script lang="ts">
   import { fps, setFpsShown } from './fps.svelte';
+  import { gpu, overrule } from './gfx/gpu';
   import { MOTIONS, motion, setMotion } from './motion.svelte';
   import { CHANNELS, play, setSoundOn, setVolume, soundSettings, soundVolumes, type Channel, type Sound } from './sound';
 
@@ -46,10 +47,17 @@
         <h3>Animations</h3>
         <div class="levels" role="group" aria-label="Animations">
           {#each MOTIONS as level (level.id)}
-            <button class={{ on: motion.level === level.id }} aria-pressed={motion.level === level.id} onclick={() => setMotion(level.id)}>{level.name}</button>
+            <button class={{ on: motion.level === level.id }} aria-pressed={motion.level === level.id} disabled={!gpu.on} onclick={() => setMotion(level.id)}>{level.name}</button>
           {/each}
         </div>
         <small>{MOTIONS.find((m) => m.id === motion.level)!.text}</small>
+        {#if !gpu.on}
+          <small>Hardware acceleration is off in your browser, so only Minimal is available. Turn it on there and restart the browser.</small>
+          <button onclick={() => overrule(true)} title="The game may run very slowly">Try the effects anyway</button>
+        {:else if gpu.overruled}
+          <small>No graphics card was found, the effects are forced on.</small>
+          <button onclick={() => overrule(false)}>Stop forcing them</button>
+        {/if}
         <label>
           <input type="checkbox" checked={fps.shown} onchange={(e) => setFpsShown(e.currentTarget.checked)} />
           <span><b>Show FPS</b><small>Frames per second, in the bottom left corner.</small></span>

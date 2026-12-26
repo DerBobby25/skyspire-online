@@ -6,6 +6,7 @@
   import { pointsSpent, skillDef } from '../game/skills';
   import { play, setDrone, unlockSound } from './sound';
   import Settings from './Settings.svelte';
+  import GpuNotice from './gfx/GpuNotice.svelte';
   import FpsCounter from './FpsCounter.svelte';
   import { preloadFloor } from './preload';
   import { fps } from './fps.svelte';
@@ -487,6 +488,10 @@
     };
   });
 </script>
+
+{#if !warming && toured}
+  <GpuNotice />
+{/if}
 
 {#if !warming}
   <UpdateNotice
