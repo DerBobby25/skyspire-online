@@ -3,6 +3,7 @@
   import { reachable, type Run } from '../game/dungeon';
   import { MAP_COLUMNS, MAP_ROWS, type Room } from '../game/dungeonMap';
   import { noise } from './biomes';
+  import { every } from './tick';
   import RoomIcon from './RoomIcon.svelte';
   import { motion } from './motion.svelte';
 
@@ -58,12 +59,12 @@
   let open = $derived(reachable(run));
 
   /**
-   * The open rooms beckon and the ways to them march. Both are moved a dozen times a second rather than by the
+   * The open rooms beckon and the ways to them march. Both are moved ten times a second rather than by the
    * stylesheet: that has the map drawn anew on every screen frame, hundreds of times a second on fast screens.
    */
   const beckoning = (node: HTMLElement) => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    const timer = setInterval(() => {
+    return every(100, () => {
       if (motion.level === 'minimal' || calm.matches) {
         node.style.removeProperty('--beckon');
         node.style.removeProperty('--march');
@@ -73,8 +74,7 @@
       const swing = (performance.now() / 1100) % 2;
       node.style.setProperty('--beckon', (swing > 1 ? 2 - swing : swing).toFixed(2));
       node.style.setProperty('--march', String(-Math.round(((performance.now() / 900) % 1) * 26)));
-    }, 80);
-    return () => clearInterval(timer);
+    });
   };
 </script>
 

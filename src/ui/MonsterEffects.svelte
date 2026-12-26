@@ -4,6 +4,7 @@
 -->
 <script module lang="ts">
   import { motion } from './motion.svelte';
+  import { every } from './tick';
 
   export type Box = [x: number, y: number, width: number, height: number];
 
@@ -43,13 +44,12 @@
     return () => run.cancel();
   };
 
-  /** The elites' ring of dashes wanders thirty times a second, which is as smooth as it looks and no more work. */
+  /** The elites' ring of dashes wanders twenty times a second, which is as smooth as it looks and no more work. */
   const marching = (node: SVGElement) => {
-    const timer = setInterval(() => {
+    return every(50, () => {
       const still = document.documentElement.dataset.motion === 'minimal' || matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!still) node.style.strokeDashoffset = String(-((performance.now() / 50) % 32));
-    }, 33);
-    return () => clearInterval(timer);
+    });
   };
 </script>
 
