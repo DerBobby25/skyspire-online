@@ -13,14 +13,14 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const still = () => motion.level === 'minimal' || reduced.matches;
 
 /**
- * For `{@attach}` on a canvas: `scene` is asked for what to show at a time, in CSS pixels of the canvas. While things
- * move it is painted sixty times a second; standing still, only when something in it has changed. A `picture` never
- * moves and is painted without the card, of which a page may only use so many at once.
+ * For `{@attach}` on a canvas: `scene` is asked for what to show at a time, in CSS pixels of the canvas, up to sixty
+ * times a second while things move. It is only painted when something in it has changed. A page may only use the card
+ * for so many canvases at once: a `plain` one does without, and so does a `picture`, which also never moves.
  */
-export const stage = (scene: (time: number, width: number, height: number) => Sprite[], picture = false) => (canvas: HTMLCanvasElement) => {
+export const stage = (scene: (time: number, width: number, height: number) => Sprite[], kind?: 'picture' | 'plain') => (canvas: HTMLCanvasElement) => {
   // A canvas keeps the kind of context it first had, so the choice is made once.
-  const painter = (!picture && gpu.on && webglPainter(canvas)) || flatPainter(canvas);
-  const stands = () => picture || still();
+  const painter = (!kind && gpu.on && webglPainter(canvas)) || flatPainter(canvas);
+  const stands = () => kind === 'picture' || still();
   let last = '', drawn = 0, frame = 0;
   // A canvas of the card is empty again once it has been shown; who wants to copy it asks for it to be painted.
   const repaint = () => {
@@ -28,18 +28,19 @@ export const stage = (scene: (time: number, width: number, height: number) => Sp
     show(performance.now());
   };
   canvas.addEventListener('repaint', repaint);
+  // What the card held is gone when it comes back.
+  const forgotten = () => (last = '');
+  canvas.addEventListener('webglcontextrestored', forgotten);
   const show = (time: number) => {
     // Nothing is worked out for what is not seen.
     if (!canvas.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true } as CheckVisibilityOptions)) return;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     const sprites = scene(time, width, height);
-    if (stands()) {
-      // Painted anew only when the list differs from the last one.
-      const now = `${width} ${height} ${devicePixelRatio} ${JSON.stringify(sprites, (key, value) => (key === 'image' ? identify(value) : value))}`;
-      if (now === last) return;
-      last = now;
-    } else last = '';
+    // Painted anew only when the list differs from the last one: most figures change ten times a second or less.
+    const now = `${width} ${height} ${devicePixelRatio} ${JSON.stringify(sprites, (key, value) => (key === 'image' ? identify(value) : value))}`;
+    if (now === last) return;
+    last = now;
     painter.paint(sprites, width, height, devicePixelRatio);
   };
   // Frames are asked for only while things move: asking alone already costs time on each one.
@@ -57,6 +58,7 @@ export const stage = (scene: (time: number, width: number, height: number) => Sp
   });
   return () => {
     canvas.removeEventListener('repaint', repaint);
+    canvas.removeEventListener('webglcontextrestored', forgotten);
     cancelAnimationFrame(frame);
     stop();
     painter.destroy();

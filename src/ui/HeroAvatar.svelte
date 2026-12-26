@@ -1,74 +1,90 @@
 <!--
-  The portrait with what the equipped relics do to it. The rarest relic sets the aura, and each kind of
-  bonus among the relics adds its own effect. The effects are painted in pixels by pixel/auraArt.ts.
+  The hero as dressed right now, with what the equipped relics do to it. Every piece of gear shows, and changes its
+  look at each milestone; face and hair are the player's choice. The rarest relic sets the aura, and each kind of bonus
+  among the relics adds its own effect. Painted in pixels by pixel/heroArt.ts and auraArt.ts, put together by gfx/hero.
 -->
 <script lang="ts">
-  import type { GearId } from '../game/gear';
-  import type { Relic } from '../game/relics';
+  import { GEAR, gearName, type GearId } from '../game/gear';
   import type { Look } from '../game/look';
-  import { flipbook } from './flipbook';
-  import HeroPortrait from './HeroPortrait.svelte';
-  import { AURA_FPS, AURA_FRAMES, AURA_PAD } from './pixel/auraArt';
-  import { FINE } from './pixel/fine';
-  import { HERO_VIEW } from './pixel/heroArt';
-  import { auraParts, requestAura, type Strips } from './pixel/painter';
+  import type { Relic } from '../game/relics';
+  import { heroScene, MARGIN, tinted, type Figure, type Hero } from './gfx/hero/scene';
+  import { stage } from './gfx/stage';
+  import { auraParts, heroDress, requestAura, requestHero, type Strips } from './pixel/painter';
 
-  let { gear, look, relics }: { gear: Record<GearId, number>; look: Look; relics: Relic[] } = $props();
+  /** A `plain` one is painted without the graphics card, for a passing dialog. */
+  let { gear, look, relics = [], plain = false }: { gear: Record<GearId, number>; look: Look; relics?: Relic[]; plain?: boolean } = $props();
 
+  let worn = $derived(
+    GEAR.filter((g) => gear[g.id] > 0 || g.id === 'blade' || g.id === 'coat').map((g) => `${g.slot}: ${gearName(g.id, gear[g.id])}`),
+  );
   let best = $derived(relics.reduce((top, r) => Math.max(top, r.rarity), -1));
   let speed = $derived(relics.some((r) => r.effects.some((e) => e.stat === 'speed')));
 
   // The loops are only painted anew when these strings change. The outline follows the figure and what it wears.
+  let dress = $derived(heroDress(gear, look));
   let parts = $derived(auraParts(gear, look, relics));
   let magic = $derived(parts.magic);
-  let dress = $derived(parts.dress);
+  let outlined = $derived(parts.dress);
+  let relicless = $derived(relics.length === 0);
 
-  let shown = $state.raw<Strips>();
-  $effect(() => requestAura(magic, dress, (strips) => (shown = strips)));
-  let behind = $derived(shown?.urls[0]);
-  let front = $derived(shown?.urls[1]);
+  async function unpack(url: string): Promise<HTMLImageElement | null> {
+    if (!url) return null;
+    const image = new Image();
+    image.src = url;
+    return image.decode().then(() => image, () => null);
+  }
 
-  const width = 100 + AURA_PAD * 2, height = 140 + AURA_PAD * 2;
+  /** Asks for strips and hands them on once unpacked; the newest that has arrived wins. */
+  function follow(ask: (listener: (strips: Strips) => void) => () => void, take: (images: (HTMLImageElement | null)[], frames: number) => void) {
+    let asked = 0, shown = 0, over = false;
+    const stop = ask(async (strips) => {
+      const turn = ++asked;
+      const images = await Promise.all(strips.urls.map(unpack));
+      if (over || turn < shown) return;
+      shown = turn;
+      take(images, strips.frames);
+    });
+    return () => {
+      over = true;
+      stop();
+    };
+  }
+
+  // The picture on show stays until the next one is ready.
+  let figure = $state.raw<Figure>();
+  let aura = $state.raw<Hero['aura']>();
+  $effect(() => {
+    const wanted = dress;
+    return follow((listener) => requestHero(wanted, listener), ([image], frames) => {
+      if (image) figure = { image, frames };
+    });
+  });
+  $effect(() => {
+    if (relicless) {
+      aura = undefined;
+      return;
+    }
+    const wanted = [magic, outlined] as const;
+    return follow((listener) => requestAura(...wanted, listener), ([behind, front]) => (aura = { behind: behind ?? null, front: front ?? null }));
+  });
+
+  let ready = $derived(figure && speed ? { ...figure, tinted: tinted(figure.image) } : figure);
+  const scene = (time: number, width: number, height: number) => heroScene({ figure: ready, aura, best, speed }, time, width, height);
 </script>
 
-{#snippet layer(href: string)}
-  <svg class="layer" viewBox={HERO_VIEW} aria-hidden="true">
-    <svg x={-AURA_PAD} y={-AURA_PAD} {width} {height} viewBox="0 0 {width * FINE} {height * FINE}" overflow="hidden">
-      <image {href} width={width * FINE * AURA_FRAMES} height={height * FINE} {@attach flipbook(AURA_FRAMES, AURA_FRAMES / AURA_FPS, width * FINE)} />
-    </svg>
-  </svg>
-{/snippet}
-
-<div class="avatar">
-  {#if behind}
-    <div class={['aura', { mythic: best >= 5 }]}>{@render layer(behind)}</div>
-  {/if}
-
-  <!-- Attack speed: two afterimages trailing to the sides. -->
-  {#if speed}
-    <div class="ghost left" aria-hidden="true"><HeroPortrait {gear} {look} /></div>
-    <div class="ghost right" aria-hidden="true"><HeroPortrait {gear} {look} /></div>
-  {/if}
-
-  <div class="body"><HeroPortrait {gear} {look} /></div>
-
-  {#if front}{@render layer(front)}{/if}
+<div class="avatar" role="img" aria-label="Your hero. {worn.join(', ')}" title={worn.join('\n')}>
+  <canvas
+    aria-hidden="true"
+    style:left="{-MARGIN.side * 100}%"
+    style:top="{-MARGIN.top * 100}%"
+    style:width="{(1 + MARGIN.side * 2) * 100}%"
+    style:height="{(1 + MARGIN.top * 2) * 100}%"
+    {@attach stage(scene, plain ? 'plain' : undefined)}
+  ></canvas>
 </div>
 
 <style>
-  .avatar { position: relative; height: 100%; }
-  .aura, .layer, .body, .ghost { position: absolute; inset: 0; }
-  .layer { width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-  image { image-rendering: pixelated; }
-  /* A mythic relic turns the aura through all colours. */
-  .mythic { animation: mythic 3s linear infinite; }
-  .ghost { opacity: 0.3; filter: hue-rotate(160deg) saturate(2); pointer-events: none; animation: trail 0.7s steps(5) infinite alternate; }
-  .ghost.left { --shift: -13px; }
-  .ghost.right { --shift: 13px; animation-delay: -0.35s; }
-  @keyframes mythic { to { filter: hue-rotate(360deg); } }
-  @keyframes trail { from { transform: translateX(0); opacity: 0.05; } to { transform: translateX(var(--shift)); opacity: 0.38; } }
-  /* Without animations the lasting effects stay as they are. */
-  @media (prefers-reduced-motion: reduce) {
-    .mythic, .ghost { animation: none; }
-  }
+  .avatar { position: relative; width: 100%; height: 100%; }
+  /* Larger than the box: its place and size come from the margins above. */
+  canvas { position: absolute; max-width: none; pointer-events: none; }
 </style>
