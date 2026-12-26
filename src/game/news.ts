@@ -25,7 +25,7 @@ export const RELEASES: Release[] = [
       {
         heading: 'Fights',
         items: [
-          'A beaten monster now flashes, sinks and shatters before the next one appears, and its health bar shows zero.',
+          'A beaten monster now flashes, collapses and shatters before the next one appears, and its health bar shows zero.',
           'Damage numbers are smaller and calmer and no longer line up in a row. Critical hits land large and in gold.',
           'Several critical hits in a row no longer shake the monster as wildly.',
           'The boss timer bar now runs down from the very start, even with bonus time.',

@@ -7,26 +7,28 @@ export const DEATH_MS = 450;
 const SHARDS = 12;
 
 /**
- * Lets a copy of `foe` flash, sink into the floor and burst into shards. Call it while `foe` still shows the beaten
- * monster. "Reduced" only lets it sink; where nothing may move, do not call it at all.
+ * Lets a copy of `foe` flash, collapse onto the floor and burst into shards. Call it while `foe` still shows the beaten
+ * monster. "Reduced" only lets it collapse; where nothing may move, do not call it at all.
  */
 export function die(foe: HTMLElement): void {
   const full = motion.level === 'full';
   const ghost = foe.cloneNode(true) as HTMLElement;
   ghost.style.pointerEvents = 'none';
+  ghost.style.transformOrigin = '50% 100%';
+  ghost.style.willChange = 'transform, opacity';
   foe.after(ghost);
-  // Cut at its own lower edge while it sinks, so that it goes into the floor and not over what is below.
-  const whole = 'inset(-50% -50% 0 -50%)';
-  const sunk = { opacity: 0, transform: 'translateY(35%)', clipPath: 'inset(-50% -50% 35% -50%)' };
+  // It collapses onto the floor. Only what the graphics card can animate by itself: cutting the figure off at the
+  // floor instead would have it drawn anew on every frame.
+  const sunk = { opacity: 0, transform: 'translateY(4%) scale(1.15, 0.35)' };
   const run = ghost.animate(
     full
       ? [
-          { transform: 'none', clipPath: whole, filter: 'brightness(5)' },
-          { transform: 'translateX(7px)', clipPath: whole, filter: 'brightness(3)', offset: 0.2 },
-          { transform: 'translateX(-7px)', clipPath: whole, filter: 'brightness(1)', offset: 0.4 },
+          { transform: 'none', filter: 'brightness(5)' },
+          { transform: 'translateX(7px)', filter: 'brightness(3)', offset: 0.2 },
+          { transform: 'translateX(-7px)', filter: 'brightness(1)', offset: 0.4 },
           { ...sunk, filter: 'brightness(0.6)' },
         ]
-      : [{ opacity: 1, transform: 'none', clipPath: whole }, sunk],
+      : [{ opacity: 1, transform: 'none' }, sunk],
     { duration: DEATH_MS, easing: 'ease-in', fill: 'forwards' },
   );
   run.onfinish = run.oncancel = () => ghost.remove();
