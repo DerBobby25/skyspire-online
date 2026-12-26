@@ -247,7 +247,8 @@
       const landed = game.hits.filter((hit) => hit.target === 'enemy' && hit.kind === 'damage');
       if (landed.length) shakeEnemy(landed.some((hit) => hit.crit));
       if (game.hits.some((hit) => hit.target === 'hero' && hit.kind === 'damage')) shakeHero();
-      const fresh = game.hits.filter((hit) => hit.kind !== 'relic').map((hit) => ({ ...hit, key: nextKey++, x: 30 + Math.random() * 40 }));
+      // Heights go by the golden ratio, so that numbers that follow each other never start side by side in a line.
+      const fresh = game.hits.filter((hit) => hit.kind !== 'relic').map((hit) => ({ ...hit, key: nextKey, x: 30 + Math.random() * 40, y: (nextKey++ * 0.618) % 1 }));
       floats = [...floats, ...fresh].slice(-24);
       for (const hit of game.hits.filter((h) => h.kind === 'relic')) {
         // Relics that drop together stand side by side.

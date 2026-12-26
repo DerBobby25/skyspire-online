@@ -1,6 +1,7 @@
 <script lang="ts" module>
   import type { HitEvent } from '../game/state';
-  export type Float = HitEvent & { key: number; x: number };
+  /** `x` is in percent of the width; `y` is where between the lowest and the highest place it starts, 0 to 1. */
+  export type Float = HitEvent & { key: number; x: number; y: number };
 </script>
 
 <script lang="ts">
@@ -12,7 +13,7 @@
 
 <div class="layer" aria-hidden="true">
   {#each floats as f (f.key)}
-    <span data-timer class={[f.target, f.kind, { crit: f.crit }]} style:left="{f.x}%" onanimationend={(e) => e.target === e.currentTarget && done(f.key)}>
+    <span data-timer class={[f.target, f.kind, { crit: f.crit }]} style:left="{f.x}%" style:--y={f.y} onanimationend={(e) => e.target === e.currentTarget && done(f.key)}>
       {#if f.kind === 'miss'}MISS{:else if f.kind === 'overkill'}OVERKILL ×{f.amount.toNumber()}{:else}{f.kind === 'heal' ? '+' : f.target === 'hero' ? '−' : ''}{formatRate(f.amount)}{/if}
     </span>
   {/each}
@@ -21,7 +22,7 @@
 <style>
   .layer { position: absolute; inset: 0; pointer-events: none; }
   span {
-    position: absolute; bottom: 20%; translate: -50% 0; white-space: nowrap; line-height: 1;
+    position: absolute; translate: -50% 0; white-space: nowrap; line-height: 1;
     /* A pixel font, to go with the art. It has one weight only, so none is made up for it. */
     font-family: 'Jersey 10', system-ui, sans-serif; font-weight: 400;
     /* A hard dark outline, a step to every side, keeps the numbers readable on any monster or scenery. */
@@ -31,10 +32,10 @@
       0.07em 0 0 var(--edge), -0.07em 0.07em 0 var(--edge), 0 0.07em 0 var(--edge), 0.07em 0.07em 0 var(--edge), 0 0.16em 0 #0008;
     animation: rise 1.1s ease-out forwards;
   }
-  .enemy { font-size: 1.45rem; color: #fff; z-index: 1; }
+  .enemy { bottom: calc(2% + var(--y) * 42%); font-size: 1.45rem; color: #fff; z-index: 1; }
   /* A critical hit stands out by colour and size alone: with fast attacks many are on screen at once. */
   .enemy.crit { font-size: 1.8rem; color: #ffc933; z-index: 2; }
-  .hero { font-size: 1.2rem; bottom: 0; color: #ff4054; }
+  .hero { font-size: 1.2rem; bottom: calc(var(--y) * 18%); color: #ff4054; }
   .hero.heal { color: #52f08f; }
   span.miss { color: #c4d0ee; font-size: 1.15rem; }
   span.overkill { bottom: 60%; font-size: 1.2rem; letter-spacing: 0.1em; color: #ff8a3d; }
