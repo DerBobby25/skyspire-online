@@ -118,3 +118,6 @@
 @supports not selector(::-webkit-scrollbar) {
   #app dialog * { scrollbar-color: #46527e #080c1a; }
 }
+
+/* The writing on the thin bars (experience, exploring, the boss timer): outlined like that on the health bars. */
+#app .bar:not(.big, :has(button)) span { font-size: 1rem; color: #fff; -webkit-text-stroke: 3px #0a0612; paint-order: stroke fill; }

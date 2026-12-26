@@ -607,7 +607,7 @@
       <Bar trail="orange" value={view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(view.fight.enemyHp)} / {formatHp(view.fight.enemyMaxHp)}" />
     {/if}
     {#if view.fight.isBoss}
-      <Bar value={view.fight.timeLeft / bossTimeLimit(view.floor)} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
+      <Bar value={view.fight.timeLeft / (bossTimeLimit(view.floor) + stats.bossTime)} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
     {/if}
 
     {#if view.floor === view.highestFloor}
