@@ -58,7 +58,8 @@
   border-image: url('../assets/ui/inset.png') 3 fill / 6px; image-rendering: pixelated;
 }
 #app .shop { border-radius: 0; }
-#app .badge { border-radius: 0; box-shadow: 0 0 0 2px #05070f; }
+/* The number of free skill points: dark on gold, so without the shadow the buttons give their writing. */
+#app .badge { border-radius: 0; box-shadow: 0 0 0 2px #05070f; text-shadow: none; font-size: 1rem; line-height: 1.15; vertical-align: middle; }
 
 /* Bars: a sunken channel, its rim laid over the filling, which has a lit top and a shaded foot. */
 #app .bar:not(:has(button)) { border: 0; border-radius: 0; background: #080c1a; }
