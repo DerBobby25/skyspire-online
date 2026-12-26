@@ -22,7 +22,8 @@ export function format(value: Decimal | number): string {
   }
   const suffix = SUFFIXES[group];
   if (suffix === undefined) return `${d.mantissa.toFixed(2)}e${d.exponent}`;
-  return `${scaled.toFixed(scaled < 10 ? 2 : scaled < 100 ? 1 : 0)}${suffix}`;
+  // Set apart so that it reads more easily, by half a space that no line breaks at.
+  return `${scaled.toFixed(scaled < 10 ? 2 : scaled < 100 ? 1 : 0)}\u202f${suffix}`;
 }
 
 /** Rounded up, so anything still alive never reads as 0 HP. */
