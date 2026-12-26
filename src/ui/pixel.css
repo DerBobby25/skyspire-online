@@ -87,4 +87,4 @@
 #app .tools > button svg { width: 18px !important; height: 18px !important; }
 
 /* The pencil beside the hero's name. */
-#app button.edit { display: flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; line-height: 1; }
+#app button.edit { display: flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; line-height: 1; font-size: 0.7rem; }
