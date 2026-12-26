@@ -88,3 +88,10 @@
 
 /* The pencil beside the hero's name. */
 #app button.edit { display: flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; line-height: 1; font-size: 0.7rem; }
+
+/* The logo stands in a box of its own, framed like the panels below it. */
+#app header h1 { padding: 0 1.2rem; }
+#app header h1::before {
+  content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: calc(50% - 1.55rem); height: 3.1rem; box-sizing: border-box;
+  border: 1px solid transparent; border-image: url('../assets/ui/panel.png') 6 fill / 18px; image-rendering: pixelated;
+}
