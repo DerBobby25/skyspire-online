@@ -52,6 +52,7 @@ export const RELEASES: Release[] = [
         items: [
           'A walkthrough lights up each part of the page. The ? button brings it back.',
           'The fight against the Summit Lord runs far more smoothly.',
+          'The Raids page has been repainted in pixel art.',
         ],
       },
     ],

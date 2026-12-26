@@ -9,7 +9,7 @@
 :root[data-motion='reduced'] .avatar .mythic { animation: none !important; }
 :root[data-motion='reduced'] .slot > img { animation: none !important; }
 :root[data-motion='reduced'] .drop :is(.flash, .rays, .beam, .spark) { display: none; }
-:root[data-motion='reduced'] .raids :is(h2, .soon, .runes, .sun, .seam, .seal) { animation: none !important; }
+:root[data-motion='reduced'] .raids :is(.runes, .seam) { animation: none !important; }
 :root[data-motion='reduced'] .raids .embers { display: none; }
 :root[data-motion='reduced'] .node.able button { animation: none !important; }
 
