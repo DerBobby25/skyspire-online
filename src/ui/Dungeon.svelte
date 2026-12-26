@@ -18,6 +18,10 @@
   import Icon from './Icon.svelte';
   import { BUFF_ICONS, CURSE_ICONS, EVENT_ICONS } from './icons';
   import MonsterSprite from './MonsterSprite.svelte';
+
+  const graves = import.meta.glob<string>('../assets/graves/*.png', { eager: true, query: '?url', import: 'default' });
+  /** Width and height of a grave's picture. */
+  const GRAVE = 128;
   import MonsterStage from './MonsterStage.svelte';
   import SkillIcon from './SkillIcon.svelte';
 
@@ -62,16 +66,8 @@
     <Backdrop theme={info.index} color={info.color} preview />
     <svg viewBox="-4 -20 128 116" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
       {#if view.dungeon.cleared.includes(tier)}
-        <!-- A beaten boss leaves only its grave. -->
-        <g class="grave" stroke="#0b1020" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
-          <ellipse cx="60" cy="91" rx="36" ry="5" fill="#000" opacity="0.45" stroke="none" />
-          <path d="M38 90V44C38 30 48 22 60 22S82 30 82 44V90Z" fill="#8b909c" />
-          <path d="M43 86V45C43 34 50 27 60 27S77 34 77 45V86" fill="none" stroke="#b9bec8" />
-          <path d="M50 46L52 37L56 42L60 35L64 42L68 37L70 46Z" fill="var(--theme)" />
-          <path d="M49 56H71M52 63H68M54 70H66" fill="none" stroke="#4a4f5c" stroke-width="2.5" />
-          <path d="M76 33L71 43L76 49L72 58" fill="none" />
-          <path d="M26 92C32 84 44 86 50 88C60 83 74 84 80 88C88 85 94 88 96 92Z" fill="#3a332c" />
-        </g>
+        <!-- A beaten boss leaves only its grave, in pixels as large as the boss's own (scripts/pixel/graves.mjs). -->
+        <image class="grave" href={graves[`../assets/graves/${info.index}.png`]} x={60 - (GRAVE * 0.62) / 2} y={92 - 119 * 0.62} width={GRAVE * 0.62} height={GRAVE * 0.62} />
       {:else}
         <MonsterSprite theme={info.index} index={0} rank="ancient" />
       {/if}
@@ -281,6 +277,7 @@
 {/if}
 
 <style>
+  .grave { image-rendering: pixelated; }
   .window { position: relative; overflow: hidden; flex: none; aspect-ratio: 3 / 1; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--theme, #888) 45%, transparent); content-visibility: auto; }
   .scene { position: absolute; inset: 0; }
   /* Stands on the floor line of the landscape behind it. Its wings reach twice as wide as its own box, so that
