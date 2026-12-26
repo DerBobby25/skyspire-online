@@ -67,6 +67,7 @@
               <input
                 type="range" min="0" max="100" step="5" aria-label="{channel.name} volume" disabled={!settings[channel.id]}
                 value={Math.round(volumes[channel.id] * 100)}
+                style:--fill="{Math.round(volumes[channel.id] * 100)}%"
                 oninput={(e) => slide(channel.id, Number(e.currentTarget.value) / 100)}
                 onchange={() => play(SAMPLES[channel.id])}
               />
