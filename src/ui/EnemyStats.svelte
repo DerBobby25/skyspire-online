@@ -29,17 +29,24 @@
   ]);
 </script>
 
+<!-- One plate under the enemy's name: what it brings to the fight on the left, what it is worth on the right. -->
 <div class="stats">
   {#each [combat, loot] as group}
     <div class="group">
       {#each group as stat (stat.icon)}
-        <Stat {stat} side="left" reverse />
+        <Stat {stat} side="top" />
       {/each}
     </div>
   {/each}
 </div>
 
 <style>
-  .stats { position: absolute; top: 0; right: 0; z-index: 2; display: flex; flex-direction: column; gap: 1rem; font-size: 0.85rem; }
-  .group { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+  /* Above the bars that follow it, so that its tooltips are not covered by them. */
+  .stats {
+    position: relative; z-index: 3; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.2rem 1rem;
+    padding: 0.25rem 0.8rem; font-size: 1.05rem;
+    /* A shade like the one behind the tabs, only lighter; the text brings its own shadow. */
+    background: #04060c4d; text-shadow: 0 1px 2px #000, 0 0 4px #000;
+  }
+  .group { display: flex; gap: 1.1rem; }
 </style>

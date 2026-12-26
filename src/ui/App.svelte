@@ -644,7 +644,6 @@
         </div>
       </div>
     </div>
-      {#if !sealed}<EnemyStats {view} {stats} />{/if}
       <DamageNumbers target="enemy" />
       {#each drops as drop (drop.key)}
         <RelicDrop rarity={drop.rarity} shift={drop.shift} done={() => (drops = drops.filter((d) => d.key !== drop.key))} />
@@ -652,6 +651,7 @@
     </div>
 
     <h3>{slain?.name ?? enemyName}</h3>
+    {#if !sealed}<EnemyStats {view} {stats} />{/if}
     {#if sealed}
       <p><small>No monsters dwell here. Only the Summit Lord waits behind the gate.</small></p>
     {:else}
