@@ -93,10 +93,10 @@
   {/if}
 
   {#if summit}
-    <!-- Pillars of light, a turning sunburst behind the figure. -->
-    {#each [-26, 4, 116, 146] as x, i}
+    <!-- Pillars of light and a sunburst behind the figure. They are large, so they stand still. -->
+    {#each [-26, 4, 116, 146] as x}
       {#snippet beam()}<path d="M{x - 6} -60H{x + 6}L{x + 12} 94H{x - 12}Z" />{/snippet}
-      {@render piece([x - 12, -60, 24, 154], 'beam', -i * 0.6, beam)}
+      {@render piece([x - 12, -60, 24, 154], 'beam', 0, beam)}
     {/each}
     {#snippet rays()}
       {#each Array.from({ length: 24 }, (_, i) => i * 15) as angle, i}
@@ -106,23 +106,15 @@
     {@render piece([-66, -86, 252, 252], 'burst', 0, rays)}
   {/if}
 {:else if summit}
-  <!-- A ring of swords, falling stars, rising fire and waves through the floor. -->
+  <!-- A ring of swords and waves through the floor. -->
   {#each [0, 1, 2, 3, 4, 5, 6, 7] as i}
     <svg class="fx sword" viewBox={SWORD.join(' ')} style={place(SWORD)} aria-hidden="true" {@attach circling(i)}>
       <path d="M0 -16L3.5 6H-3.5Z M-8 6H8V9H-8Z M-1.5 9H1.5V15H-1.5Z" />
     </svg>
   {/each}
-  {#each [[-40, 0], [10, 1.1], [132, 0.5], [164, 1.7], [-12, 2.3], [96, 2.8]] as [x, delay]}
-    {#snippet meteor()}<path d="M{x} -56l-10 -18 6 14Z M{x} -56a2.5 2.5 0 1 0 .1 0Z" />{/snippet}
-    {@render piece([x! - 11, -76, 14, 26], 'meteor', delay!, meteor)}
-  {/each}
-  {#each [-30, -8, 16, 40, 80, 104, 128, 150] as x, i}
-    {#snippet cinder()}<circle cx={x} cy="94" r={i % 2 ? 2 : 3} />{/snippet}
-    {@render piece([x - 3, 91, 6, 6], 'cinder', i * 0.37, cinder)}
-  {/each}
-  {#each [0, 1, 2] as i}
+  {#each [0, 1] as i}
     {#snippet quake()}<ellipse cx="60" cy="92" rx="52" ry="9" />{/snippet}
-    {@render piece([6, 82, 108, 20], 'quake', i * 0.8, quake)}
+    {@render piece([6, 82, 108, 20], 'quake', i * 1.2, quake)}
   {/each}
 {/if}
 
@@ -134,17 +126,12 @@
   .ember { fill: var(--gold); opacity: 0; animation: ember 2s ease-out infinite; }
 
   /* The summit boss. */
-  .beam { fill: #ffe9a8; opacity: 0.1; animation: beam 2.6s ease-in-out infinite alternate; }
-  .burst { fill: #ffcf4d; opacity: 0.28; animation: spin 40s linear infinite; }
+  .beam { fill: #ffe9a8; opacity: 0.18; will-change: auto; }
+  .burst { fill: #ffcf4d; opacity: 0.28; will-change: auto; }
   /* The sword turns about the point that runs along the path: 0, 0 of its drawing. */
   .sword { fill: #fff3c4; stroke: #b37a12; stroke-width: 0.9; transform-origin: 50% 51.43%; }
-  .meteor { fill: #fff3c4; opacity: 0; animation: fall 3s ease-in infinite; }
-  .cinder { fill: #ffb52e; opacity: 0; animation: rise-high 3s ease-out infinite; }
   .quake { fill: none; stroke: #ffd35a; stroke-width: 1.5; opacity: 0; animation: quake 2.4s ease-out infinite; }
   /* How far each travels, as a share of its own picture. */
-  @keyframes beam { to { opacity: 0.28; } }
-  @keyframes fall { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(242.9%, 538.5%); } }
-  @keyframes rise-high { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1833%); } }
   @keyframes quake { 0% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(2.4); } }
 
   /* The last area. */

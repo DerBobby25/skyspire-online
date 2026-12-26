@@ -34,6 +34,16 @@
   export const ANCIENTS = Array.from({ length: 10 }, (_, theme) =>
     theme === 9 ? figure('ancient/9', 340, 244, 236, 0.52) : figure(`ancient/${theme}`, 296, 214, 200, 0.62));
 
+  /** Where the summit's lord stands in a drawing's `view`, for showing its strip outside of any svg. */
+  export function summitStrip(theme: number, [x, y, width, height]: readonly number[]) {
+    const f = PIXELS[theme]!.boss;
+    return {
+      href: f.href,
+      style: `left: ${((60 - (f.width * f.size) / 2 - x!) / width!) * 100}%; top: ${((92 - f.ground * f.size - y!) / height!) * 100}%; ` +
+        `width: ${((f.width * f.size) / width!) * 100}%; height: ${((f.height * f.size) / height!) * 100}%`,
+    };
+  }
+
   /** The strips of an area's floors, for fetching them ahead of time. At a summit only the boss appears. */
   export const sheetsOf = (theme: number, summit: boolean): string[] =>
     [...(summit ? [] : PIXELS[theme]!.monsters), PIXELS[theme]!.boss].map((f) => f.href);

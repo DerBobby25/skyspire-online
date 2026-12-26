@@ -7,61 +7,54 @@
     const x = Math.sin(i * 12.9898) * 43758.5453;
     return x - Math.floor(x);
   };
-  // The stars fill a square wider than the screen's diagonal, so turning it never leaves a corner bare.
-  const star = (i: number) => ({ x: random(i) * 2000, y: random(i + 100_000) * 2000, r: 0.8 + random(i + 200_000) ** 3 * 2, late: -random(i + 300_000) * 4 });
-  /** Thousands of small dots, drawn as one path per size: a dot is a line of no length with round ends. */
-  const dust = [
-    { size: 1.2, count: 7000, opacity: 0.6 },
-    { size: 1.9, count: 2600, opacity: 0.75 },
-    { size: 3, count: 600, opacity: 0.9 },
-  ].map(({ size, count, opacity }, layer) => ({
-    size,
-    opacity,
-    d: Array.from({ length: count }, (_, i) => {
-      const s = star(i + layer * 10_000);
-      return `M${s.x.toFixed(1)} ${s.y.toFixed(1)}h0`;
-    }).join(''),
-  }));
-  // Every third star shares a beat.
-  const twinkling = [0, 1, 2].map((beat) => ({
-    late: -beat * 1.3,
-    dots: Array.from({ length: 150 }, (_, i) => star(i + 40_000 + beat * 1000)),
-    bright: Array.from({ length: 27 }, (_, i) => star(i + 50_000 + beat * 1000)),
-  }));
+  // The sky stands still: huge turning layers of stars were by far the costliest thing in the game. It is painted
+  // once, into one picture the size of the window, and only a few stars of their own twinkle over it.
+  const twinkles = Array.from({ length: 7 }, (_, i) => ({ left: random(i + 7) * 100, top: random(i + 907) * 100, late: -random(i + 1907) * 4, size: 6 + Math.round(random(i + 2907) * 2) * 3 }));
+
+  function paint(canvas: HTMLCanvasElement) {
+    const draw = () => {
+      const w = (canvas.width = innerWidth), h = (canvas.height = innerHeight);
+      const c = canvas.getContext('2d')!;
+      /** A soft cloud: an ellipse of light, fading outwards. */
+      const nebula = (x: number, y: number, rx: number, ry: number, rgb: string, turn = 0, strength = 1) => {
+        c.save();
+        c.translate(x * w, y * h);
+        c.rotate(turn);
+        c.scale(rx * w, ry * h);
+        const fill = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        for (const [at, a] of [[0, 0.5], [0.5, 0.16], [1, 0]]) fill.addColorStop(at!, `rgba(${rgb},${a! * strength})`);
+        c.fillStyle = fill;
+        c.fillRect(-1, -1, 2, 2);
+        c.restore();
+      };
+      nebula(0.5, 0.5, 0.69, 0.23, '138,77,255', -0.42);
+      nebula(0.16, 0.22, 0.29, 0.36, '47,123,255');
+      nebula(0.83, 0.78, 0.33, 0.38, '255,77,154');
+      nebula(0.76, 0.37, 0.26, 0.47, '255,181,46', 0, 0.55);
+      const area = (w * h) / (1600 * 900);
+      let n = 0;
+      for (const [count, size, alpha] of [[2600, 1, 0.55], [800, 2, 0.75], [160, 3, 0.95]]) {
+        c.fillStyle = `rgba(228,234,255,${alpha})`;
+        for (let i = 0; i < count! * area; i++, n++) c.fillRect(Math.floor(random(n) * w), Math.floor(random(n + 100_000) * h), size!, size!);
+      }
+      // The bright ones: small crosses.
+      c.fillStyle = '#fff3c4';
+      for (let i = 0; i < 50 * area; i++) {
+        const x = Math.floor(random(i + 50_000) * w), y = Math.floor(random(i + 60_000) * h);
+        c.fillRect(x - 1, y - 5, 2, 12);
+        c.fillRect(x - 5, y - 1, 10, 2);
+      }
+    };
+    draw();
+    addEventListener('resize', draw);
+    return () => removeEventListener('resize', draw);
+  }
 </script>
 
 <div class={['sky', { on }]} style:--x="{origin.x}px" style:--y="{origin.y}px" aria-hidden="true">
-  <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      {#each [['violet', '#8a4dff'], ['blue', '#2f7bff'], ['rose', '#ff4d9a'], ['gold', '#ffb52e']] as [id, color]}
-        <radialGradient id="nebula-{id}">
-          <stop offset="0" stop-color={color} stop-opacity="0.5" />
-          <stop offset="0.5" stop-color={color} stop-opacity="0.16" />
-          <stop offset="1" stop-color={color} stop-opacity="0" />
-        </radialGradient>
-      {/each}
-    </defs>
-    <!-- Nebulae and the band of the galaxy. -->
-    <ellipse cx="800" cy="450" rx="1100" ry="210" fill="url(#nebula-violet)" transform="rotate(-24 800 450)" />
-    <ellipse cx="260" cy="200" rx="460" ry="320" fill="url(#nebula-blue)" />
-    <ellipse cx="1320" cy="700" rx="520" ry="340" fill="url(#nebula-rose)" />
-    <ellipse cx="1220" cy="330" rx="420" ry="420" fill="url(#nebula-gold)" opacity="0.55" />
-  </svg>
-  <!-- Nothing inside these pictures moves: each is drawn once, then only turned and faded. -->
-  <svg class="field" viewBox="0 0 2000 2000" fill="none" stroke="#e4eaff" stroke-linecap="square">
-    {#each dust as layer}<path d={layer.d} stroke-width={layer.size} opacity={layer.opacity} />{/each}
-  </svg>
-  {#each twinkling as layer}
-    <svg class="field twinkle" style:animation-delay="0s, {layer.late}s" viewBox="0 0 2000 2000">
-      <g fill="#fff">
-        {#each layer.dots as s}<rect x={s.x - s.r} y={s.y - s.r} width={s.r * 2} height={s.r * 2} />{/each}
-      </g>
-      <g fill="#fff3c4">
-        {#each layer.bright as s}
-          <path d="M{s.x - 2} {s.y - 10}h4v8h8v4h-8v8h-4v-8h-8v-4h8Z" />
-        {/each}
-      </g>
-    </svg>
+  <canvas {@attach paint}></canvas>
+  {#each twinkles as s}
+    <i class="twinkle" style:left="{s.left}%" style:top="{s.top}%" style:width="{s.size}px" style:height="{s.size}px" style:animation-delay="{s.late}s"></i>
   {/each}
   {#each [[19, 7, 0], [72, 2, 2.3], [51, 16, 4.1]] as [left, top, delay]}
     <i class="shooting" style:left="{left}%" style:top="{top}%" style:animation-delay="{delay}s"></i>
@@ -75,7 +68,7 @@
     position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; visibility: hidden;
     background: radial-gradient(circle at var(--x) var(--y), #241650, #0a0724 45%, #020109);
     clip-path: circle(0 at var(--x) var(--y));
-    /* Not rendered while closed: hidden alone, the turning stars would go on being worked out on every frame. */
+    /* Not rendered while closed. */
     content-visibility: hidden;
     transition: clip-path 1.2s ease-in, visibility 0s 1.2s, content-visibility 0s 1.2s allow-discrete;
   }
@@ -84,20 +77,19 @@
     visibility: visible; content-visibility: visible; clip-path: circle(150vmax at var(--x) var(--y));
     transition: clip-path 2.6s cubic-bezier(0.5, 0, 0.3, 1) 1.3s, visibility 0s, content-visibility 0s allow-discrete;
   }
-  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .field { inset: auto; left: 50%; top: 50%; width: 145vmax; height: 145vmax; margin: -72.5vmax; animation: turn 240s linear infinite; will-change: transform; }
-  .field.twinkle { animation: turn 240s linear infinite, twinkle 2s ease-in-out infinite alternate; will-change: transform, opacity; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* A small cross of two bars. Nothing is cut to shape, which the graphics card would have to do on every frame. */
+  .twinkle { position: absolute; background: linear-gradient(#fff6d8 0 0) center / 100% 2px no-repeat, linear-gradient(#fff6d8 0 0) center / 2px 100% no-repeat; will-change: opacity; animation: twinkle 2s ease-in-out infinite alternate; }
   /* A streak pointing the way it flies, brightest at its head. */
   .shooting { position: absolute; width: 9vmax; height: 2.5px; border-radius: 2px; background: linear-gradient(90deg, #0000, #fff3c4); rotate: 26.5deg; opacity: 0; animation: shoot 6s linear infinite; }
   /* A ring of light on the rim of the opening. */
   .edge { position: absolute; left: var(--x); top: var(--y); width: 20vmax; height: 20vmax; margin: -10vmax; border-radius: 50%; border: 0.4vmax solid #fff3c4; box-shadow: 0 0 3vmax #c9a6ff, inset 0 0 3vmax #c9a6ff; opacity: 0; }
   .on .edge { animation: rim 2.6s cubic-bezier(0.5, 0, 0.3, 1) 1.3s; }
   @keyframes rim { 0% { transform: scale(0); opacity: 1; } 70% { opacity: 0.8; } 100% { transform: scale(15); opacity: 0; } }
-  @keyframes turn { to { transform: rotate(360deg); } }
-  @keyframes twinkle { from { opacity: 0.15; } to { opacity: 1; } }
+  @keyframes twinkle { from { opacity: 0.1; } to { opacity: 1; } }
   @keyframes shoot { 0% { opacity: 0; translate: 0 0; } 3% { opacity: 1; } 14% { opacity: 0; translate: 20vmax 10vmax; } 100% { opacity: 0; translate: 20vmax 10vmax; } }
   @media (prefers-reduced-motion: reduce) {
     .sky, .sky.on { clip-path: none; transition: visibility 0s; }
-    .field, .field.twinkle, .shooting, .edge { animation: none; }
+    .twinkle, .shooting, .edge { animation: none; }
   }
 </style>
