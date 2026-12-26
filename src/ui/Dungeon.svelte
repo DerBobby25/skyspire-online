@@ -126,7 +126,7 @@
           </div>
           <DamageNumbers target="enemy" />
         </div>
-        <Bar trail="orange" value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} / {formatHp(run.fight.enemyMaxHp)}" />
+        <Bar trail="orange" slain={run.fight.enemyHp.lte(0)} value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} / {formatHp(run.fight.enemyMaxHp)}" />
         <small class={{ rage: enraged > 0 }}>
           {enraged > 0 ? `Enraged! Damage ×${format(Math.pow(1 + DUNGEON.enragePerSecond, enraged))}` : `Enrages in ${Math.ceil(-enraged)}s`}
         </small>

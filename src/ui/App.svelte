@@ -655,7 +655,7 @@
     {#if sealed}
       <p><small>No monsters dwell here. Only the Summit Lord waits behind the gate.</small></p>
     {:else}
-      <Bar trail="orange" value={slain ? 0 : view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label={slain ? `0 / ${formatHp(slain.max)}` : `${formatHp(view.fight.enemyHp)} / ${formatHp(view.fight.enemyMaxHp)}`} />
+      <Bar trail="orange" slain={!!slain} value={slain ? 0 : view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label={slain ? `0 / ${formatHp(slain.max)}` : `${formatHp(view.fight.enemyHp)} / ${formatHp(view.fight.enemyMaxHp)}`} />
     {/if}
     {#if view.fight.isBoss}
       <Bar value={view.fight.timeLeft / (bossTimeLimit(view.floor) + stats.bossTime)} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
