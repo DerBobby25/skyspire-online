@@ -5,6 +5,8 @@ export type Picture = HTMLImageElement | HTMLCanvasElement;
 
 export type Sprite = {
   image: Picture;
+  /** Counted up when a picture the game paints is painted anew. */
+  version?: number;
   /** Where it goes, in CSS pixels of the canvas. */
   x: number;
   y: number;

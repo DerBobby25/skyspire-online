@@ -37,8 +37,7 @@
   import UpdateNotice from './UpdateNotice.svelte';
   import WhatsNew from './WhatsNew.svelte';
   import { newsSince } from '../game/news';
-  import StarSky from './StarSky.svelte';
-  import SummitWaves from './SummitWaves.svelte';
+  import SummitSky from './SummitSky.svelte';
   import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
   import Fallen from './Fallen.svelte';
@@ -522,8 +521,7 @@
 {/if}
 
 {#if tab === 'tower'}
-  <StarSky on={summit && view.fight.isBoss} origin={skyOrigin} />
-  <SummitWaves {waves} done={(key) => (waves = waves.filter((w) => w.key !== key))} />
+  <SummitSky on={summit && view.fight.isBoss} origin={skyOrigin} {waves} done={(key) => (waves = waves.filter((w) => w.key !== key))} />
 {/if}
 
 {#if arrival && tab === 'tower'}

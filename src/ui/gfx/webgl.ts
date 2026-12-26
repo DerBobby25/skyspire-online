@@ -41,7 +41,7 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter | null {
   const context = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
   if (!context) return null;
   const gl: WebGL2RenderingContext = context;
-  let textures = new WeakMap<Picture, WebGLTexture>();
+  let textures = new WeakMap<Picture, { texture: WebGLTexture; version: number | undefined }>();
   const made: WebGLTexture[] = [];
   let uniforms: Record<'size' | 'alpha' | 'hue' | 'cut', WebGLUniformLocation | null>;
 
@@ -79,15 +79,19 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter | null {
   canvas.addEventListener('webglcontextrestored', restored);
   setUp();
 
-  function texture(image: Picture) {
+  function texture({ image, version }: Sprite) {
     let found = textures.get(image);
+    const fresh = !found;
     if (!found) {
-      found = gl.createTexture()!;
-      made.push(found);
+      found = { texture: gl.createTexture()!, version };
+      made.push(found.texture);
       textures.set(image, found);
-      gl.bindTexture(gl.TEXTURE_2D, found);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, found.texture);
+    if (fresh || found.version !== version) {
+      found.version = version;
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    } else gl.bindTexture(gl.TEXTURE_2D, found);
+    }
   }
 
   return {
@@ -102,7 +106,7 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter | null {
       let data: number[] = [], first: Sprite | undefined;
       const flush = () => {
         if (!first) return;
-        texture(first.image);
+        texture(first);
         const filter = first.smooth ? gl.LINEAR : gl.NEAREST, wrap = first.tile ? gl.REPEAT : gl.CLAMP_TO_EDGE;
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
