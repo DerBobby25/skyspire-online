@@ -4,7 +4,7 @@
   export type StatInfo = { icon: IconName; value: string; name: string; text: string };
 
   /** `side` is where the tooltip opens; `reverse` puts the value before the icon. */
-  let { stat, side, reverse = false }: { stat: StatInfo; side: 'start' | 'end' | 'left'; reverse?: boolean } = $props();
+  let { stat, side, reverse = false }: { stat: StatInfo; side: 'start' | 'end' | 'left' | 'top'; reverse?: boolean } = $props();
 </script>
 
 <!-- Focusable, so the tooltip also works from the keyboard. -->
@@ -34,5 +34,6 @@
   .start { top: calc(100% + 6px); left: 0; }
   .end { top: calc(100% + 6px); right: 0; }
   .left { top: 50%; right: calc(100% + 8px); translate: 0 -50%; }
+  .top { bottom: calc(100% + 8px); left: 50%; translate: -50% 0; }
   .stat:hover .tip, .stat:focus-visible .tip { display: block; }
 </style>

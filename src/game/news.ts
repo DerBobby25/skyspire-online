@@ -38,6 +38,7 @@ export const RELEASES: Release[] = [
           'The open tab is marked, all four tabs have the same width, and free skill points are easy to read.',
           'The floor list on the right now reaches as far down as the panels on the left.',
           'Labels on the boss timer and exploration bars are larger and clearer.',
+          'The enemy\'s stats sit together on one plate under its name.',
           'This "What\'s new" window is new. The sparkle button at the top opens it again.',
         ],
       },
