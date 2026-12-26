@@ -771,12 +771,13 @@
   }
   /* The enemy and the floors beside it share one height and stay in view while the menus scroll. */
   .arena, .rail { align-self: start; position: sticky; top: 0.5rem; height: var(--stage); }
+  .arena { height: calc(var(--stage) + var(--drop)); }
   /* The floors reach as far down as the panels on the left: the rail takes its rows' height and scrolls within. */
   .rail { grid-column: 4; grid-row: 2 / span 2; position: static; align-self: stretch; height: auto; contain: size; padding: 0.5rem 0.4rem; gap: 0.3rem; }
   .arena > :global(*) { width: min(100%, 34rem); }
   /* A header of fixed height and a monster box that ends just below the floor line. */
   .arena > .row:first-of-type { height: 4rem; flex-shrink: 0; }
-  .arena > .monster { width: 100%; flex: none; height: calc(var(--ground) - 3.4rem); }
+  .arena > .monster { width: 100%; flex: none; height: calc(var(--ground) - 3.4rem); margin-top: var(--drop); }
   .arena > .paused { position: absolute; top: 4rem; z-index: 3; }
   .arena h2 { font-size: 1.6rem; }
   /* A legendary drop lights up the whole page, over the panels beside the arena. */

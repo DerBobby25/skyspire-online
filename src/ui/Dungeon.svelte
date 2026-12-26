@@ -349,7 +349,7 @@
   .locked { border-style: dashed; }
   .locked > b, .locked > small { opacity: 0.55; }
   /* Ends just below the floor line: under the two headings in a fight, at the top of the stage in the lobby. */
-  .monster { position: relative; flex: none; height: calc(var(--ground) - 4.9rem); width: 100%; }
+  .monster { position: relative; flex: none; height: calc(var(--ground) - 4.9rem); width: 100%; margin-top: var(--drop); }
   .foe { position: absolute; inset: 0; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
   .foe :global(.figure) { filter: drop-shadow(0 8px 12px #0008); }
   .foe.big :global(.figure) { filter: drop-shadow(0 0 12px var(--gold)); }

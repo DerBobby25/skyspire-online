@@ -36,6 +36,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 :root {
   --stage: clamp(34rem, calc(100vh - 8.6rem), 52rem);
   --ground: calc(var(--stage) * 0.68);
+  /* Where the window has height to spare, gate and monsters stand this much lower, nearer to the middle. */
+  --drop: clamp(0rem, calc(100vh - 58rem), 9rem);
 }
 /* Tall screens have room to spare below the panels: the hero and what stands beside it grow into it. */
 :root {
@@ -43,7 +45,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   --room: clamp(0rem, calc(100vh - 62rem), 1.25rem);
   --grow: clamp(0rem, calc(100vh - 63.25rem), 9rem);
 }
-.groundline { position: absolute; top: var(--ground); left: 0; height: 0; }
+/* Its top is where the floor line would be without the drop, which says how large the arch is; its foot is the floor. */
+.groundline { position: absolute; top: var(--ground); left: 0; height: var(--drop); }
 @media (max-width: 1150px) {
-  :root { --stage: 34rem; }
+  :root { --stage: 34rem; --drop: 0rem; }
 }
