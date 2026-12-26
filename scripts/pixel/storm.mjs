@@ -1,5 +1,5 @@
 // The monsters of the Storm Heights (floors 51 to 60). Run with `node scripts/pixel/storm.mjs [preview.png]`.
-import { bolt, build, dome, gear, motes, plume, ramp, shadow, spike, wave } from './lib.mjs';
+import { bolt, build, dome, gear, motes, plume, ramp, shadow, spike, wave, pose } from './lib.mjs';
 
 const SLATE = ramp('#10101e', '#262844', '#3c4066', '#585e8c', '#7c84b4', '#aab4dc');
 const VIOLET = ramp('#180c30', '#341c62', '#543094', '#7a50c4', '#a884ec', '#dcc8ff');
@@ -16,7 +16,7 @@ const puff = (c, balls, f, colors = CLOUD) => balls.forEach(([x, y, r], i) => c.
 
 /** A woman of the winds with the wings of a bird. */
 function harpy(c, f) {
-  const flap = [16, 3, -14, 3][f], y = 64 - Math.round(flap * 0.3);
+  const flap = pose([16, 3, -14, 3], f), y = 64 - Math.round(flap * 0.3);
   shadow(c, 64, 122, 28);
   for (const dir of [-1, 1]) plume(c, 64 + dir * 9, y, dir, 43, flap, FEATHER, VIOLET);
   for (const [a, len] of [[78, 26], [90, 32], [102, 26]]) spike(c, 64, y + 24, a, len, 6, VIOLET, { tex: 0.3 });
@@ -33,11 +33,11 @@ function harpy(c, f) {
   c.poly([[50, y - 14], [52, y - 28], [64, y - 31], [76, y - 28], [78, y - 14], [70, y - 23], [64, y - 18], [56, y - 24]], VIOLET, { round: 4 });
   for (const [a, len] of [[232, 16], [258, 20], [290, 14]]) spike(c, 64 + (a - 260) * 0.2, y - 27, a, len, 4, FEATHER);
   for (const dir of [-1, 1]) {
-    c.eye(64 + dir * 6, y - 14, 3.6, '#ffe040', { shut: f === 3 });
+    c.eye(64 + dir * 6, y - 14, 3.6, '#ffe040', { shut: Math.floor(f) === 3 });
     c.line(64 + dir * 2, y - 18, 64 + dir * 11, y - 21, '#341c62');
   }
   c.poly([[60, y - 7], [68, y - 7], [64, y - 3]], DARK, { flat: 0.4 });
-  bolt(c, 18, 24, 30, 46, f === 1 ? 1 : 9, f === 1 ? '#fff6b0' : '#c8b0ff');
+  bolt(c, 18, 24, 30, 46, Math.floor(f) === 1 ? 1 : 9, Math.floor(f) === 1 ? '#fff6b0' : '#c8b0ff');
   motes(c, [[104, 30], [22, 96], [108, 100]], f, '#c8b0ff');
 }
 
@@ -64,7 +64,7 @@ function golem(c, f) {
   }
   c.poly([[49, 28 + b], [58, 22 + b], [70, 22 + b], [79, 28 + b], [76, 48 + b], [52, 48 + b]], SLATE, { round: 8, tex: 0.7, grain: 3 });
   c.poly([[52, 33 + b], [76, 33 + b], [74, 42 + b], [54, 42 + b]], DARK, { flat: 0.3 });
-  for (const x of [58, 70]) { c.glow(x, 37 + b, 6, '#ffe860', 0.8); c.ellipse(x, 37 + b, 3, f === 3 ? 0.8 : 2.6, GOLD, { edge: false, bias: 0.3 }); }
+  for (const x of [58, 70]) { c.glow(x, 37 + b, 6, '#ffe860', 0.8); c.ellipse(x, 37 + b, 3, Math.floor(f) === 3 ? 0.8 : 2.6, GOLD, { edge: false, bias: 0.3 }); }
   spike(c, 64, 24 + b, 270, 12, 4, GOLD);
   if (f % 2) bolt(c, 24, 34, 50, 26 + b, f); else bolt(c, 78, 26 + b, 108, 34, f);
 }
@@ -87,7 +87,7 @@ function stalker(c, f) {
   c.poly([[10, 76 + b], [30, 76 + b], [28, 84 + b + (f % 2) * 2], [14, 83 + b + (f % 2) * 2]], DARK, { flat: 0.3 });
   for (const x of [13, 19, 25]) { spike(c, x, 75 + b, 90, 5, 1.6, PALE); spike(c, x + 2, 84 + b, 270, 4, 1.4, PALE); }
   c.ellipse(7, 70 + b, 3, 2.6, DARK);
-  for (const x of [28, 44]) c.eye(x, 60 + b, 3.8, '#fff040', { pupil: false, shut: f === 3 });
+  for (const x of [28, 44]) c.eye(x, 60 + b, 3.8, '#fff040', { pupil: false, shut: Math.floor(f) === 3 });
   c.line(21, 54 + b, 33, 58 + b, '#10101e'); c.line(52, 55 + b, 40, 58 + b, '#10101e');
   for (const [x, a] of [[36, 245], [50, 290]]) c.tube([[x, 48 + b], [x + Math.cos((a * Math.PI) / 180) * 14, 36 + b], [x + 6, 32], [x + 2, 24 + b]], 4, 0.8, VIOLET);
   motes(c, [[10, 30], [100, 22], [118, 92]], f, '#c8b0ff');
@@ -110,7 +110,7 @@ function eye(c, f) {
     const a = (i / 10) * 6.283;
     c.tube([[64 + Math.cos(a) * 26, y + Math.sin(a) * 25], [64 + Math.cos(a + 0.2) * 22, y + Math.sin(a + 0.2) * 21], [64 + Math.cos(a) * 19, y + Math.sin(a) * 18], [64 + Math.cos(a + 0.1) * 16, y + Math.sin(a + 0.1) * 15]], 0.9, 0.5, ramp('#8a3a70', '#b04c8c', '#c870a8'), { edge: false, alpha: 200 });
   }
-  const look = [0, 2, 0, -2][f];
+  const look = pose([0, 2, 0, -2], f);
   c.ellipse(64 + look, y, 16, 16, VIOLET);
   c.ellipse(64 + look, y, 11, 11, GOLD, { edge: false, bias: 0.1 });
   c.ellipse(64 + look, y, 3.4, 9, DARK, { edge: false });
@@ -126,7 +126,7 @@ function eye(c, f) {
 
 /** A young roc: all down, beak and appetite. */
 function roc(c, f) {
-  const hop = [0, -4, -6, -2][f], flap = [-4, 8, 12, 2][f], y = 78 + hop;
+  const hop = pose([0, -4, -6, -2], f), flap = pose([-4, 8, 12, 2], f), y = 78 + hop;
   shadow(c, 64, 122, 40);
   for (const dir of [-1, 1]) plume(c, 64 + dir * 24, y + 2, dir, 34, flap, TAWNY, FEATHER);
   for (const x of [50, 78]) {
@@ -143,10 +143,10 @@ function roc(c, f) {
   for (const [x, a, len] of [[54, 240, 16], [62, 262, 23], [70, 285, 20], [78, 312, 14]]) spike(c, x, y - 41, a, len, 4, FEATHER);
   for (const dir of [-1, 1]) {
     c.ellipse(64 + dir * 13, y - 24, 10, 10, PALE);
-    c.eye(64 + dir * 13, y - 24, 7, '#ffa820', { shut: f === 3 });
+    c.eye(64 + dir * 13, y - 24, 7, '#ffa820', { shut: Math.floor(f) === 3 });
     c.tube([[64 + dir * 3, y - 31], [64 + dir * 10, y - 37], [64 + dir * 18, y - 37], [64 + dir * 26, y - 32]], 3.4, 2, TAWNY);
   }
-  const open = f === 1 || f === 2 ? 6 : 0;
+  const open = Math.floor(f) === 1 || Math.floor(f) === 2 ? 6 : 0;
   c.poly([[54, y - 15], [74, y - 15], [70, y - 4], [64, y + 2], [62, y - 5]], GOLD, { round: 6 });
   c.poly([[56, y - 3 + open], [72, y - 3 + open], [64, y + 8 + open]], GOLD, { round: 4, bias: -0.15 });
   if (open) c.poly([[57, y - 6], [71, y - 6], [64, y + 3]], DARK, { flat: 0.3 });
@@ -178,7 +178,7 @@ function shroom(c, f) {
     c.ellipse(x, y + squash, r, r * 0.75, GOLD, { bias: 0.1 });
   }
   for (const [x, a, len] of [[34, 240, 16], [64, 270, 18], [92, 300, 16]]) spike(c, x, 26 + squash + Math.abs(x - 64) * 0.2, a, len, 4, GOLD);
-  for (const x of [53, 75]) c.eye(x, 86 + squash, 5, '#fff040', { shut: f === 2 });
+  for (const x of [53, 75]) c.eye(x, 86 + squash, 5, '#fff040', { shut: Math.floor(f) === 2 });
   c.line(44, 77 + squash, 59, 81 + squash, '#24223a'); c.line(84, 77 + squash, 69, 81 + squash, '#24223a');
   c.poly([[52, 100 + squash], [57, 96 + squash], [61, 100 + squash], [66, 96 + squash], [70, 100 + squash], [76, 96 + squash], [72, 105 + squash], [56, 105 + squash]], DARK, { flat: 0.3 });
   bolt(c, 30, 30, 62, 14, f);
@@ -202,9 +202,10 @@ function sovereign(c, f) {
     gear(c, x, y, 13, 10, f * 9 + i * 7, GOLD);
     c.ellipse(x, y, 5, 5, VIOLET);
   }
-  const [x0, y0] = drum(f), [x1, y1] = drum(f + 1);
+  const strike = Math.floor(f);
+  const [x0, y0] = drum(strike), [x1, y1] = drum(strike + 1);
   bolt(c, x0, y0, x1, y1, f);
-  const [x2, y2] = drum((f + 3) % 6), [x3, y3] = drum(((f + 3) % 6) + 1);
+  const [x2, y2] = drum((strike + 3) % 6), [x3, y3] = drum(((strike + 3) % 6) + 1);
   bolt(c, x2, y2, x3, y3, f + 5);
   for (const dir of [-1, 1]) plume(c, cx + dir * 24, 74 + b, dir, 53, wave(f) * 12, FEATHER, VIOLET);
   // It rides a thundercloud.
@@ -238,7 +239,7 @@ function sovereign(c, f) {
   puff(c, [[cx - 17, 38 + b, 8], [cx + 17, 38 + b, 8], [cx - 6, 59 + b, 5], [cx + 6, 59 + b, 5]], f, PALE);
   for (const dir of [-1, 1]) {
     c.glow(cx + dir * 6.5, 45 + b, 6, '#c0f0ff', 0.8);
-    c.ellipse(cx + dir * 6.5, 45 + b, 3, f === 3 ? 0.8 : 2.2, PALE, { edge: false, flat: 1 });
+    c.ellipse(cx + dir * 6.5, 45 + b, 3, Math.floor(f) === 3 ? 0.8 : 2.2, PALE, { edge: false, flat: 1 });
     c.tube([[cx + dir * 1, 42 + b], [cx + dir * 6, 39], [cx + dir * 12, 37], [cx + dir * 19, 33 + b]], 2.6, 1, PALE);
   }
   c.line(cx, 46 + b, cx - 1, 52 + b, '#7a5070');

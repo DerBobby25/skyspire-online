@@ -34,7 +34,7 @@ function mummy(c, f) {
   for (let y = 26; y < 58; y += 6) c.line(49, y + b + 2, 79, y + b - 3, '#6c5c40');
   c.poly([[49, 36 + b], [79, 33 + b], [77, 44 + b], [52, 46 + b]], DARK, { flat: 0.2 });
   c.glow(58, 40 + b, 7, '#ffb020', 0.8); c.glow(72, 39 + b, 5, '#ffb020', 0.6);
-  c.eye(58, 40 + b, 3.8, '#ffc830', { pupil: false, shut: f === 3 });
+  c.eye(58, 40 + b, 3.8, '#ffc830', { pupil: false, shut: Math.floor(f) === 3 });
   c.ellipse(72, 39 + b, 1.6, 1.6, GOLD, { edge: false });
   // Arms held out, wrappings hanging.
   for (const dir of [-1, 1]) {
@@ -65,7 +65,7 @@ function cactus(c, f) {
   c.poly([[44, 116], [44, 40 + b], [48, 26 + b], [56, 20 + b + sway * 0.4], [72, 20 + b], [80, 26 + b], [84, 40 + b], [84, 116]], CACTUS, { round: 20, tex: 0.3, grain: 6 });
   for (const x of [52, 64, 76]) for (let y = 30; y < 112; y += 5) c.line(x, y + b, x, y + 2 + b, '#1c4a2c');
   needles([[46, 34 + b, 200], [82, 34 + b, -20], [45, 60 + b, 185], [83, 60 + b, -5], [45, 100, 165], [83, 100, 15], [52, 22 + b, 250], [76, 22 + b, 290]]);
-  for (const x of [54, 74]) c.eye(x, 54 + b, 5.2, '#ffe040', { shut: f === 3 });
+  for (const x of [54, 74]) c.eye(x, 54 + b, 5.2, '#ffe040', { shut: Math.floor(f) === 3 });
   c.line(46, 45 + b, 60, 50 + b, '#0a1e12'); c.line(82, 45 + b, 68, 50 + b, '#0a1e12');
   c.poly([[50, 68 + b], [78, 68 + b], [74, 80 + b], [54, 80 + b]], DARK, { flat: 0.3 });
   for (let x = 52; x < 76; x += 6) { spike(c, x + 2, 68 + b, 90, 5, 2.2, BONE); spike(c, x + 5, 80 + b, 270, 4, 2, BONE); }
@@ -94,10 +94,10 @@ function scorpion(c, f) {
   c.ellipse(64, 92 + b, 27, 17, SHELL, { tex: 0.45, grain: 3 });
   for (const y of [86, 94]) c.tube([[42, y + b], [52, y + 5], [76, y + 5], [86, y + b]], 0.9, 0.9, DARK, { edge: false, alpha: 170 });
   c.ellipse(64, 103 + b, 18, 12, SHELL, { tex: 0.4 });
-  for (const x of [57, 71]) c.eye(x, 101 + b, 3.6, '#ff5030', { pupil: false, shut: f === 3 });
+  for (const x of [57, 71]) c.eye(x, 101 + b, 3.6, '#ff5030', { pupil: false, shut: Math.floor(f) === 3 });
   for (const x of [52, 76]) c.ellipse(x, 98 + b, 1.6, 1.6, DARK, { edge: false });
   for (const dir of [-1, 1]) {
-    const snap = (f + (dir > 0 ? 2 : 0)) % 4 === 1 ? 1 : 6, lift = wave(f, dir) * 3, x = 64 + dir * 40, y = 82 + lift;
+    const snap = (Math.floor(f) + (dir > 0 ? 2 : 0)) % 4 === 1 ? 1 : 6, lift = wave(f, dir) * 3, x = 64 + dir * 40, y = 82 + lift;
     c.tube([[64 + dir * 16, 102 + b], [64 + dir * 36, 108], [64 + dir * 44, 100], [x, y + 8]], 5.5, 5, SHELL);
     c.ellipse(x, y, 12, 14, SHELL, { angle: dir * 18, tex: 0.4 });
     c.tube([[x + dir * 4, y - 8], [x + dir * (8 + snap), y - 20], [x + dir * snap, y - 28], [x - dir * 2, y - 28]], 6, 0.8, SHELL);
@@ -125,7 +125,7 @@ function viper(c, f) {
   for (const dir of [-1, 1]) { c.ellipse(55 + sway + dir * 20, 44 + b, 5, 6, DARK); c.ellipse(55 + sway + dir * 20, 44 + b, 2.4, 3, GOLD, { edge: false }); }
   c.ellipse(54 + sway, 36 + b, 17, 13, SCALE, { tex: 0.4, grain: 2, seed: 9 });
   for (const dir of [-1, 1]) {
-    c.eye(54 + sway + dir * 8, 33 + b, 4.4, '#ff6020', { shut: f === 3 });
+    c.eye(54 + sway + dir * 8, 33 + b, 4.4, '#ff6020', { shut: Math.floor(f) === 3 });
     c.line(54 + sway + dir * 2, 29 + b, 54 + sway + dir * 14, 26 + b, '#221808');
     spike(c, 54 + sway + dir * 11, 26 + b, 270 + dir * 30, 9, 3, BONE);
   }
@@ -164,7 +164,7 @@ function warden(c, f) {
   c.ellipse(64, 36 + b, 15, 15, STONE, { tex: 0.5 });
   c.poly([[56, 38 + b], [72, 38 + b], [68, 56 + b], [60, 56 + b]], STONE, { round: 6, tex: 0.5 });
   c.ellipse(64, 55 + b, 4, 3, DARK);
-  for (const dir of [-1, 1]) c.eye(64 + dir * 6.5, 35 + b, 3.4, '#40f0d0', { pupil: false, shut: f === 3 });
+  for (const dir of [-1, 1]) c.eye(64 + dir * 6.5, 35 + b, 3.4, '#40f0d0', { pupil: false, shut: Math.floor(f) === 3 });
   c.poly([[50, 27 + b], [78, 27 + b], [76, 31 + b], [52, 31 + b]], GOLD, { round: 2 });
   c.ellipse(64, 27 + b, 3, 3.4, ROSE);
   c.tube([[80, 62 + b], [94, 66], [96, 74], [104, 74 + b]], 6, 4.5, STONE, { tex: 0.6 });
@@ -193,14 +193,14 @@ function sunskull(c, f) {
     c.tube([[64 + dir * 40, y + 10], [64 + dir * 30, y + 12], [64 + dir * 32, y - 2], [64 + dir * 41, y - 3]], 4, 1, SAND);
     for (const [x, yy] of [[34, -22], [45, -18], [49, -5]]) c.line(64 + dir * x, y + yy - 4, 64 + dir * (x - 4), y + yy + 6, '#6e4c1e');
   }
-  const open = f % 2 ? 5 : 1;
+  const open = Math.floor(f) % 2 ? 5 : 1;
   c.poly([[52, y + 24 + open], [76, y + 24 + open], [70, y + 36 + open], [58, y + 36 + open]], BONE, { round: 5, bias: -0.15 });
   c.ellipse(64, y - 8, 25, 22, BONE, { tex: 0.35, grain: 4 });
   c.poly([[46, y], [82, y], [74, y + 27], [54, y + 27]], BONE, { round: 8, tex: 0.3 });
   for (const dir of [-1, 1]) {
     c.ellipse(64 + dir * 11, y - 4, 8, 8.5, DARK, { flat: 0.2 });
     c.glow(64 + dir * 11, y - 4, 9, '#40e8ff', 0.7);
-    c.ellipse(64 + dir * 11, y - 4, 2.6, f === 3 ? 0.8 : 3, GLASS, { edge: false, bias: 0.3 });
+    c.ellipse(64 + dir * 11, y - 4, 2.6, Math.floor(f) === 3 ? 0.8 : 3, GLASS, { edge: false, bias: 0.3 });
     spike(c, 64 + dir * 4, y + 14, 90, 6, 2.4, DARK);
   }
   for (let x = 55; x < 73; x += 5) c.line(x, y + 22, x, y + 28, '#80704e');
@@ -249,7 +249,7 @@ function pharaoh(c, f) {
   c.line(cx - 8, 36 + b, cx - 2, 60 + b, '#e8ffff', 120);
   for (const dir of [-1, 1]) {
     c.glow(cx + dir * 6.5, 44 + b, 7, '#fff0a0', 0.9);
-    c.ellipse(cx + dir * 6.5, 44 + b, 3.6, f === 3 ? 0.8 : 2.4, GOLD, { edge: false, bias: 0.3 });
+    c.ellipse(cx + dir * 6.5, 44 + b, 3.6, Math.floor(f) === 3 ? 0.8 : 2.4, GOLD, { edge: false, bias: 0.3 });
     c.line(cx + dir * 2, 40 + b, cx + dir * 12, 39 + b, '#16246a'); c.line(cx + dir * 10, 45 + b, cx + dir * 14, 48 + b, '#16246a');
   }
   c.line(cx, 46 + b, cx - 1, 52 + b, '#1c6c84');

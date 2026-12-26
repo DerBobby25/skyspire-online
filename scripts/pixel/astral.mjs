@@ -1,6 +1,6 @@
 // The monsters of the Astral Throne (floors 91 to 100) and Aethon, who waits at the top.
 // Run with `node scripts/pixel/astral.mjs [preview.png]`.
-import { bolt, build, crystal, dome, gear, motes, plume, ramp, shadow, spike, wave } from './lib.mjs';
+import { bolt, build, crystal, dome, gear, motes, plume, ramp, shadow, spike, wave, pose } from './lib.mjs';
 
 const LIGHT = ramp('#3a2810', '#a8884c', '#d0b470', '#f0dc9c', '#fff4cc', '#ffffff');
 const GOLD = ramp('#2a1800', '#7a5006', '#b88410', '#eab82c', '#ffe880', '#fffce0');
@@ -23,7 +23,7 @@ const halo = (c, x, y, rx, ry, colors = GOLD) => {
 
 /** A herald of the dawn: wings, a mask and no face behind it. */
 function seraph(c, f) {
-  const flap = [10, 2, -8, 2][f], y = 62 - Math.round(flap * 0.25);
+  const flap = pose([10, 2, -8, 2], f), y = 62 - Math.round(flap * 0.25);
   shadow(c, 64, 122, 24);
   c.glow(64, y, 58, '#ffe890', 0.28);
   for (const dir of [-1, 1]) {
@@ -35,7 +35,7 @@ function seraph(c, f) {
   c.ellipse(64, y + 10, 4, 5, STAR); c.glow(64, y + 10, 11, '#80d8ff', 0.7);
   c.ellipse(64, y - 16, 12, 14, PALE, { bias: 0.1 });
   c.poly([[52, y - 20], [64, y - 24], [76, y - 20], [72, y - 11], [64, y - 9], [56, y - 11]], GOLD, { round: 4 });
-  for (const x of [58, 70]) { c.glow(x, y - 16, 5, '#80d8ff', 0.8); c.ellipse(x, y - 16, 2.6, f === 3 ? 0.7 : 1.8, STAR, { edge: false, bias: 0.3 }); }
+  for (const x of [58, 70]) { c.glow(x, y - 16, 5, '#80d8ff', 0.8); c.ellipse(x, y - 16, 2.6, Math.floor(f) === 3 ? 0.7 : 1.8, STAR, { edge: false, bias: 0.3 }); }
   for (const a of [230, 250, 270, 290, 310]) spike(c, 64 + (a - 270) * 0.2, y - 27, a, a === 270 ? 14 : 9, 2.6, GOLD);
   halo(c, 64, y - 38, 17, 5);
   stars(c, [[14, 24], [112, 30], [22, 104], [108, 100]], f);
@@ -49,10 +49,10 @@ function wraith(c, f) {
   c.poly([[64, y - 30], [84, y - 18], [90, y + 14], [104 + s * 4, y + 44], [88, y + 38], [86 - s * 5, y + 62], [72, y + 44], [64 + s * 6, y + 64], [56, y + 44], [42 + s * 5, y + 60], [40, y + 38], [24 - s * 4, y + 44], [38, y + 14], [44, y - 18]], VOID, { round: 20, tex: 0.8, grain: 7 });
   for (let i = 0; i < 24; i++) {
     const x = 44 + ((i * 29) % 40), yy = y - 6 + ((i * 17) % 46);
-    if ((i + f) % 4) c.dot(x, yy, i % 5 ? '#d0f8ff' : '#ffe880');
+    if ((i + Math.floor(f)) % 4) c.dot(x, yy, i % 5 ? '#d0f8ff' : '#ffe880');
   }
   c.ellipse(64, y - 6, 17, 19, NIGHT, { flat: 0.3 });
-  for (const x of [57, 71]) { c.glow(x, y - 8, 8, '#80d8ff', 0.8); c.eye(x, y - 8, 4, '#d0f8ff', { pupil: false, shut: f === 3 }); }
+  for (const x of [57, 71]) { c.glow(x, y - 8, 8, '#80d8ff', 0.8); c.eye(x, y - 8, 4, '#d0f8ff', { pupil: false, shut: Math.floor(f) === 3 }); }
   for (const [x, a] of [[44, 225], [84, 315]]) spike(c, x, y - 16, a, 18, 5, VOID, { bias: 0.15 });
   for (const dir of [-1, 1]) {
     const hy = y + 20 + wave(f, dir * 1.7) * 5;
@@ -66,7 +66,7 @@ function wraith(c, f) {
 
 /** An eye from between the stars, ringed by lesser ones. */
 function watcher(c, f) {
-  const lift = Math.round(wave(f) * 3), y = 60 + lift, look = [-3, 0, 3, 0][f];
+  const lift = Math.round(wave(f) * 3), y = 60 + lift, look = pose([-3, 0, 3, 0], f);
   shadow(c, 64, 122, 28);
   c.glow(64, y, 60, '#b060ff', 0.25);
   for (let i = 0; i < 6; i++) {
@@ -107,7 +107,7 @@ function paragon(c, f) {
   // Helm, broken halo and a blade of starlight.
   c.poly([[51, 30 + b], [58, 20 + b], [70, 20 + b], [77, 30 + b], [76, 48 + b], [64, 56 + b], [52, 48 + b]], PALE, { round: 12 });
   c.poly([[55, 34 + b], [73, 34 + b], [67, 39 + b], [66, 50 + b], [62, 50 + b], [61, 39 + b]], NIGHT, { flat: 0.2 });
-  for (const x of [59, 69]) { c.glow(x, 36 + b, 5, '#80d8ff', 0.8); c.ellipse(x, 36 + b, 2, f === 3 ? 0.6 : 1.4, STAR, { edge: false, bias: 0.4 }); }
+  for (const x of [59, 69]) { c.glow(x, 36 + b, 5, '#80d8ff', 0.8); c.ellipse(x, 36 + b, 2, Math.floor(f) === 3 ? 0.6 : 1.4, STAR, { edge: false, bias: 0.4 }); }
   for (const dir of [-1, 1]) spike(c, 64 + dir * 11, 26 + b, 270 + dir * 40, 20, 4, GOLD);
   for (let a = -20; a < 230; a += 6) c.ellipse(64 + Math.cos((a * Math.PI) / 180) * 26, 30 + b + Math.sin((-a * Math.PI) / 180) * 24, 1.6, 1.6, GOLD, { edge: false });
   for (const dir of [-1, 1]) {
@@ -144,11 +144,11 @@ function comet(c, f) {
   for (const [x, y] of [[114, 54], [108, 86], [88, 99], [68, 101], [52, 92], [47, 76], [54, 66]]) { c.ellipse(x, y, 2.6, 2.6, STAR, { edge: false, bias: 0.3 }); c.glow(x, y, 6, '#80d8ff', 0.4); }
   c.ellipse(52, 46 + b, 19, 16, VOID, { tex: 0.4 });
   c.poly([[40, 42 + b], [14, 54 + b], [16, 60 + b], [42, 60 + b], [56, 52 + b]], VOID, { round: 6 });
-  const jaw = f % 2 ? 6 : 2;
+  const jaw = Math.floor(f) % 2 ? 6 : 2;
   c.poly([[20, 64 + b + jaw], [46, 62 + b], [44, 72 + b + jaw / 2], [26, 71 + b + jaw]], VOID, { round: 5 });
   c.poly([[17, 61 + b], [44, 61 + b], [42, 65 + b], [21, 64 + b + jaw]], STAR, { edge: false, flat: 0.9 });
   for (const x of [20, 28, 36]) { spike(c, x, 60 + b, 90, 6, 1.8, PALE); spike(c, x + 4, 66 + b + jaw, 270, 5, 1.6, PALE); }
-  c.eye(46, 45 + b, 5, '#ffe880', { shut: f === 3 });
+  c.eye(46, 45 + b, 5, '#ffe880', { shut: Math.floor(f) === 3 });
   c.tube([[38, 40 + b], [45, 37], [53, 38], [58, 43 + b]], 2.6, 1.4, GOLD);
   for (const [x, y, ex, ey] of [[56, 34, 80, 14], [66, 40, 96, 34]]) c.tube([[x, y + b], [x + 6, y - 10], [ex - 8, ey], [ex, ey + b]], 4.5, 0.6, GOLD);
   c.tube([[20, 52 + b], [6, 46], [4, 58], [8 + s * 3, 68]], 1.2, 0.6, STAR);
@@ -183,7 +183,7 @@ function rift(c, f) {
   }
   rock([[50, 20], [58, 12], [72, 12], [78, 22], [74, 36], [54, 36]], 0, b + drift(1), 20);
   c.poly([[55, 22 + b + drift(1)], [73, 22 + b + drift(1)], [70, 29 + b + drift(1)], [58, 29 + b + drift(1)]], NIGHT, { flat: 0.2 });
-  for (const x of [60, 68]) { c.glow(x, 25 + b + drift(1), 6, '#ff80e0', 0.8); c.ellipse(x, 25 + b + drift(1), 2.2, f === 3 ? 0.7 : 1.8, LIGHT, { edge: false, bias: 0.4 }); }
+  for (const x of [60, 68]) { c.glow(x, 25 + b + drift(1), 6, '#ff80e0', 0.8); c.ellipse(x, 25 + b + drift(1), 2.2, Math.floor(f) === 3 ? 0.7 : 1.8, LIGHT, { edge: false, bias: 0.4 }); }
   for (const [x, y, r, at] of [[18, 30, 5, 0], [110, 26, 4, 2], [14, 84, 3, 4], [114, 72, 5, 1]]) rock([[x - r, y], [x, y - r], [x + r, y + 1], [x - 1, y + r]], 0, drift(at), x);
 }
 
@@ -283,5 +283,5 @@ build('astral', [
   ['paragon', paragon, 128, 128],
   ['comet', comet, 128, 128],
   ['rift', rift, 128, 128],
-  ['aethon', aethon, 256, 224, 8],
+  ['aethon', aethon, 256, 224],
 ]);

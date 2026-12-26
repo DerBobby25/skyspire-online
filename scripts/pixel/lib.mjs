@@ -26,8 +26,8 @@ export function png(w, h, px) {
 // What the figures of several areas share.
 export const MOSS = ramp('#0c1f16', '#1d4a2c', '#2f6b37', '#549046', '#8ab85a');
 
-// A figure's time `f` runs from 0 to 4 once through its strip: whole numbers in a strip of four frames, halves as
-// well in one of eight. What switches rather than moves goes by Math.floor(f).
+// A figure has eight frames, and its time `f` runs from 0 to 4 through them in halves. What moves takes `f` as it
+// is; what switches, such as a blink or a flicker, goes by Math.floor(f).
 
 /** A swing from -1 to 1 over one strip. */
 export const wave = (f, at = 0) => Math.sin((f / 4) * Math.PI * 2 + at);
@@ -48,18 +48,18 @@ export const shadow = (c, x, y, rx) => c.ellipse(x, y, rx, 4, ramp('#04080a', '#
 const PAD = 12;
 
 /**
- * Draws each figure [name, painter, width, height, frames = 4] and writes its strip of frames to src/assets/monsters/<area>.
+ * Draws each figure [name, painter, width, height] and writes its strip of frames to src/assets/monsters/<area>.
  * With a file name on the command line it also writes a contact sheet there for looking at, enlarged; with a
  * figure's name after that, the frames of that one.
  */
 export function build(area, figures) {
-  const made = figures.map(([name, draw, width, height, count = 4]) => {
+  const made = figures.map(([name, draw, width, height]) => {
     const w = width + PAD * 2, h = height + PAD * 2;
-    const sheet = new Canvas(w * count, h);
-    const frames = Array.from({ length: count }, (_, f) => {
+    const sheet = new Canvas(w * FRAMES, h);
+    const frames = Array.from({ length: FRAMES }, (_, f) => {
       const c = new Canvas(width, height, PAD);
-      draw(c, (f * 4) / count);
-      for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * count + f * w) * 4);
+      draw(c, (f * 4) / FRAMES);
+      for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * FRAMES + f * w) * 4);
       return c;
     });
     writeFileSync(fileURLToPath(new URL(`../../src/assets/monsters/${area}/${name}.png`, import.meta.url)), png(sheet.w, sheet.h, sheet.px));
@@ -87,6 +87,7 @@ export function build(area, figures) {
 // Building blocks for the later areas.
 const DARK = ramp('#06060a', '#0a0a10', '#12121a');
 const rad = (a) => (a * Math.PI) / 180;
+const FRAMES = 8;
 
 /** The points of a half ellipse standing on the line `y`, for shells, caps and skulls. */
 export const dome = (cx, y, rx, ry, n = 22) => Array.from({ length: n + 1 }, (_, i) => [cx + Math.cos(Math.PI + (i / n) * Math.PI) * rx, y + Math.sin(Math.PI + (i / n) * Math.PI) * ry]);
@@ -149,7 +150,7 @@ export const gear = (c, x, y, r, teeth, turn, colors) => {
 export const bolt = (c, x0, y0, x1, y1, f, color = '#fff6b0') => {
   let px = x0, py = y0;
   for (let i = 1; i <= 5; i++) {
-    const t = i / 5, k = i === 5 ? 0 : (noise(i, f, x0 + y1) - 0.5) * 12;
+    const t = i / 5, k = i === 5 ? 0 : (noise(i, Math.floor(f), x0 + y1) - 0.5) * 12;
     const nx = x0 + (x1 - x0) * t + k, ny = y0 + (y1 - y0) * t - k * 0.4;
     c.line(px + 1, py, nx + 1, ny, color, 140);
     c.line(px, py, nx, ny, '#ffffff');

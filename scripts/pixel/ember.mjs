@@ -1,5 +1,5 @@
 // The monsters of the Ember Wastes (floors 31 to 40). Run with `node scripts/pixel/ember.mjs [preview.png]`.
-import { build, dome, flame, motes, ramp, shadow, spike, wave, wing } from './lib.mjs';
+import { build, dome, flame, motes, ramp, shadow, spike, wave, wing, pose } from './lib.mjs';
 
 const BASALT = ramp('#0c0808', '#201618', '#362628', '#503a38', '#705450', '#94746a');
 const ASH = ramp('#141212', '#34302e', '#524c48', '#746c66', '#9a9088', '#c4b8ac');
@@ -43,7 +43,7 @@ function hound(c, f) {
   c.glow(18, 80 + b, 12, '#ff8010', 0.5);
   for (const x of [12, 19, 26]) { spike(c, x, 76 + b, 90, 5, 1.8, BONE); spike(c, x + 3, 85 + b, 270, 4, 1.6, BONE); }
   c.ellipse(7, 70 + b, 3.6, 3, DARK);
-  c.eye(32, 64 + b, 4, '#ffd020', { shut: f === 3 }); c.eye(46, 65 + b, 3.4, '#ffd020', { shut: f === 3 });
+  c.eye(32, 64 + b, 4, '#ffd020', { shut: Math.floor(f) === 3 }); c.eye(46, 65 + b, 3.4, '#ffd020', { shut: Math.floor(f) === 3 });
   c.line(25, 57 + b, 37, 61 + b, '#080404'); c.line(52, 59 + b, 42, 62 + b, '#080404');
   motes(c, [[20, 30], [70, 22], [104, 30], [86, 46]], f, '#ff8020', '#ffe890');
 }
@@ -67,7 +67,7 @@ function crawler(c, f) {
   }
   c.ellipse(24, 100 + b, 17, 15, BASALT, { tex: 0.6, grain: 3, seed: 6 });
   c.poly(dome(25, 96 + b, 18, 16), ASH, { round: 9, tex: 0.9, grain: 3, seed: 8 });
-  for (const x of [15, 30]) c.eye(x, 100 + b, 4.6, '#ffb020', { shut: f === 3 });
+  for (const x of [15, 30]) c.eye(x, 100 + b, 4.6, '#ffb020', { shut: Math.floor(f) === 3 });
   for (const dir of [-1, 1]) {
     const open = wave(f, 1) * 2;
     c.tube([[22 + dir * 8, 110 + b], [22 + dir * (18 + open), 112], [22 + dir * (15 + open), 120], [22 + dir * 4, 118 + b]], 3.4, 0.8, BONE);
@@ -79,7 +79,7 @@ function crawler(c, f) {
 
 /** A grinning little devil holding a ball of fire. */
 function imp(c, f) {
-  const flap = [8, 2, -8, 2][f], lift = Math.round(wave(f, 3.14) * 3), y = 66 + lift;
+  const flap = pose([8, 2, -8, 2], f), lift = Math.round(wave(f, 3.14) * 3), y = 66 + lift;
   shadow(c, 64, 122, 24);
   for (const dir of [-1, 1]) wing(c, 64 + dir * 8, y - 4, dir, 44, flap, SHELL, IMP);
   c.tube([[68, y + 26], [96, y + 40], [70, y + 52], [96 + wave(f) * 4, y + 44]], 3.6, 1.2, IMP);
@@ -91,7 +91,7 @@ function imp(c, f) {
   for (const dir of [-1, 1]) {
     c.poly([[64 + dir * 17, y - 20], [64 + dir * 37, y - 24], [64 + dir * 18, y - 8]], IMP, { round: 4 });
     c.tube([[64 + dir * 11, y - 28], [64 + dir * 22, y - 34], [64 + dir * 22, y - 44], [64 + dir * 14, y - 48]], 4.6, 0.8, BONE);
-    c.eye(64 + dir * 9, y - 16, 5.4, '#ffd820', { shut: f === 2 });
+    c.eye(64 + dir * 9, y - 16, 5.4, '#ffd820', { shut: Math.floor(f) === 2 });
     c.line(64 + dir * 2, y - 20, 64 + dir * 17, y - 27, '#240406');
   }
   c.ellipse(64, y - 9, 2.6, 2, IMP, { bias: -0.2 });
@@ -128,7 +128,7 @@ function magmasnail(c, f) {
   for (const [x, y, at, base] of [[10, 44, 0, 14], [34, 40, 2, 28]]) {
     const k = wave(f, at) * 3;
     c.tube([[base - stretch, 64 + b], [(x + base) / 2, 56], [x + k, 52], [x + k, y + b]], 4, 2.6, BASALT);
-    c.eye(x + k, y + b, 4.4, '#ffb020', { shut: f === 2 && x < 20 });
+    c.eye(x + k, y + b, 4.4, '#ffb020', { shut: Math.floor(f) === 2 && x < 20 });
   }
   c.tube([[9 - stretch, 80 + b], [13, 85], [21, 85], [27 - stretch, 80 + b]], 1.4, 1.4, LAVA, { edge: false });
 }
@@ -141,7 +141,7 @@ function emberskull(c, f) {
   for (const [x, dy, w, h] of [[34, 10, 10, 40], [46, -6, 13, 52], [64, -12, 16, 60], [84, -4, 13, 50], [96, 12, 10, 36]]) flame(c, x, y + dy, w, h, f, x, FIRE);
   for (const [x, at] of [[50, 0], [64, 2], [78, 4]]) c.tube([[x, y + 30], [x + wave(f, at) * 8, y + 38], [x - wave(f, at) * 6, y + 44], [x + wave(f, at + 1) * 6, y + 52]], 7, 0.5, FIRE, { edge: false });
   for (const dir of [-1, 1]) c.tube([[64 + dir * 20, y - 14], [64 + dir * 44, y - 18], [64 + dir * 48, y - 34], [64 + dir * 36, y - 44]], 7, 1, BASALT, { tex: 0.4 });
-  const open = f % 2 ? 5 : 0;
+  const open = Math.floor(f) % 2 ? 5 : 0;
   c.poly([[46, y + 14 + open], [82, y + 14 + open], [76, y + 30 + open], [64, y + 34 + open], [52, y + 30 + open]], BONE, { round: 6, tex: 0.3, bias: -0.1 });
   for (let x = 52; x < 76; x += 6) spike(c, x + 2, y + 20 + open, 270, 6, 2.4, BONE);
   c.ellipse(64, y - 4, 26, 23, BONE, { tex: 0.35, grain: 4 });
@@ -180,9 +180,9 @@ function stinger(c, f) {
   for (let i = 3; i >= 0; i--) c.ellipse(50 + i * 14, 100 + b, 17 - i, 15 - i, SHELL, { tex: 0.6, grain: 3, seed: i });
   cracks(c, [[54, 92, 60, 104], [70, 90, 74, 102], [84, 92, 88, 102]], f);
   c.ellipse(36, 100 + b, 16, 13, SHELL, { tex: 0.5 });
-  for (const x of [28, 42]) c.eye(x, 98 + b, 3.6, '#ffb020', { pupil: false, shut: f === 3 });
+  for (const x of [28, 42]) c.eye(x, 98 + b, 3.6, '#ffb020', { pupil: false, shut: Math.floor(f) === 3 });
   for (const [x, y, dir] of [[32, 108, -1], [56, 116, 1]]) {
-    const snap = f === 1 ? 2 : 6, cx = x - 8, cy = y - 18 + (dir > 0 ? 8 : -6) + b;
+    const snap = Math.floor(f) === 1 ? 2 : 6, cx = x - 8, cy = y - 18 + (dir > 0 ? 8 : -6) + b;
     c.tube([[x + 14, y - 6], [x + 2, y - 2], [cx + 4, cy + 14], [cx, cy + 4]], 5, 4.5, SHELL);
     c.ellipse(cx, cy, 11, 9, SHELL, { angle: -20, tex: 0.5 });
     c.tube([[cx - 4, cy - 5], [cx - 14, cy - 10 - snap], [cx - 20, cy - 6 - snap], [cx - 22, cy - snap]], 5, 0.8, SHELL);

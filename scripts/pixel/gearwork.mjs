@@ -1,5 +1,5 @@
 // The monsters of the Gearwork Foundry (floors 81 to 90). Run with `node scripts/pixel/gearwork.mjs [preview.png]`.
-import { bolt, build, dome, flame, gear, ramp, shadow, spike, wave } from './lib.mjs';
+import { bolt, build, dome, flame, gear, ramp, shadow, spike, wave, pose } from './lib.mjs';
 
 const TIN = ramp('#10161e', '#2c3a4c', '#48607a', '#6a86a2', '#98b2c8', '#d0e2ee');
 const IRON = ramp('#08090c', '#181c24', '#2a3040', '#404a5e', '#5c6880');
@@ -28,7 +28,7 @@ function sentinel(c, f) {
   const b = Math.round(wave(f));
   shadow(c, 64, 122, 40);
   // The winding key.
-  const k = [14, 8, 3, 8][f];
+  const k = pose([14, 8, 3, 8], f);
   c.tube([[82, 70 + b], [94, 70], [100, 70], [106, 70 + b]], 3, 3, BRASS);
   for (const dir of [-1, 1]) c.ellipse(108, 70 + b + dir * (k * 0.6 + 2), 7, k * 0.6 + 2, BRASS);
   for (const x of [54, 76]) {
@@ -52,9 +52,9 @@ function sentinel(c, f) {
   c.poly(dome(64, 40 + b, 20, 22).concat([[84, 50 + b], [44, 50 + b]]), TIN, { round: 12, tex: 0.2 });
   c.poly([[42, 34 + b], [86, 34 + b], [86, 39 + b], [42, 39 + b]], BRASS, { round: 2 });
   c.poly([[50, 40 + b], [78, 40 + b], [76, 47 + b], [52, 47 + b]], DARK, { flat: 0.2 });
-  for (const x of [57, 71]) { c.glow(x, 43 + b, 6, '#ff5030', 0.8); c.ellipse(x, 43 + b, 2.6, f === 3 ? 0.8 : 2.4, EMBER, { edge: false, bias: 0.2 }); }
+  for (const x of [57, 71]) { c.glow(x, 43 + b, 6, '#ff5030', 0.8); c.ellipse(x, 43 + b, 2.6, Math.floor(f) === 3 ? 0.8 : 2.4, EMBER, { edge: false, bias: 0.2 }); }
   c.tube([[64, 19 + b], [64, 14], [64, 12], [64, 8 + b]], 1.6, 1.6, IRON);
-  c.ellipse(64, 7 + b, 4, 4, EMBER); c.glow(64, 7 + b, 9, '#ff8020', f % 2 ? 0.8 : 0.35);
+  c.ellipse(64, 7 + b, 4, 4, EMBER); c.glow(64, 7 + b, 9, '#ff8020', Math.floor(f) % 2 ? 0.8 : 0.35);
   rivets(c, [[50, 30 + b], [78, 30 + b]]);
 }
 
@@ -177,7 +177,7 @@ function clockhound(c, f) {
   c.tube([[52, 74 + b], [44, 70], [40, 68], [36, 66 + b]], 9, 8, IRON);
   c.poly([[22, 50 + b], [42, 48 + b], [50, 62 + b], [44, 76 + b], [22, 74 + b]], TIN, { round: 9 });
   c.poly([[24, 58 + b], [4, 64 + b], [5, 73 + b], [26, 74 + b]], TIN, { round: 5 });
-  const jaw = f % 2 ? 4 : 1;
+  const jaw = Math.floor(f) % 2 ? 4 : 1;
   c.poly([[8, 79 + b + jaw], [30, 78 + b], [28, 86 + b + jaw / 2], [12, 85 + b + jaw]], BRASS, { round: 4 });
   for (const x of [8, 14, 20]) spike(c, x + 1, 73 + b, 90, 5, 2, STEAM);
   c.ellipse(5, 66 + b, 3.6, 3.4, IRON);
@@ -193,7 +193,7 @@ function drone(c, f) {
   shadow(c, 64, 122, 28 - lift);
   // Propeller.
   c.tube([[64, y - 26], [64, y - 32], [64, y - 36], [64, y - 40]], 3, 3, IRON);
-  const w = [34, 18, 6, 18][f];
+  const w = pose([34, 18, 6, 18], f);
   for (const dir of [-1, 1]) c.poly([[64, y - 43], [64 + dir * w, y - 46], [64 + dir * (w + 4), y - 41], [64 + dir * w, y - 38], [64, y - 39]], TIN, { round: 3 });
   c.ellipse(64, y - 41, 4.5, 4.5, BRASS);
   for (const dir of [-1, 1]) {
@@ -207,7 +207,7 @@ function drone(c, f) {
   c.poly([[37, y - 14], [91, y - 14], [89, y - 9], [39, y - 9]], BRASS, { round: 2 });
   rivets(c, [[44, y + 16], [84, y + 16], [64, y + 24], [48, y - 18], [80, y - 18]]);
   lens(c, 64, y + 2, 16, f);
-  c.ellipse(64 + [-3, 0, 3, 0][f], y + 2, 2.6, 7, DARK, { edge: false });
+  c.ellipse(64 + pose([-3, 0, 3, 0], f), y + 2, 2.6, 7, DARK, { edge: false });
   flame(c, 64, y + 40, 5, -10 - (f % 2) * 4, f, 1, GLASS);
 }
 

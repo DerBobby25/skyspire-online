@@ -63,15 +63,15 @@ function thornling(c, f) {
   // Grin with thorn teeth.
   c.poly([[52, 60 + b], [64, 63 + b], [76, 60 + b], [70, 67 + b], [58, 67 + b]], MOUTH, { edge: false, flat: 0.3 });
   for (const x of [56, 61, 66, 71]) { c.dot(x, 62 + b, '#fffadc'); c.dot(x + 1, 62 + b, '#e4d8ae'); c.dot(x, 63 + b, '#e4d8ae'); }
-  c.eye(55, 49 + b, 4, '#ffe04a', { shut: f === 3 });
-  c.eye(73, 49 + b, 4, '#ffe04a', { shut: f === 3 });
+  c.eye(55, 49 + b, 4, '#ffe04a', { shut: Math.floor(f) === 3 });
+  c.eye(73, 49 + b, 4, '#ffe04a', { shut: Math.floor(f) === 3 });
   c.line(49, 41 + b, 60, 45 + b, '#0a200e'); c.line(79, 41 + b, 68, 45 + b, '#0a200e');
   motes(c, [[24, 50], [104, 40], [96, 104]], f, '#d0f27a');
 }
 
 /** A wild boar with a mossy back. */
 function boar(c, f) {
-  const b = Math.round(wave(f)), snort = wave(f, 1.4), paw = f === 1 ? -4 : 0;
+  const b = Math.round(wave(f)), snort = wave(f, 1.4), paw = Math.floor(f) === 1 ? -4 : 0;
   shadow(c, 66, 122, 50);
   // Far legs and tail.
   for (const x of [52, 98]) c.tube([[x, 92], [x + 4, 102], [x + 3, 110], [x + 3, 118]], 7, 4.5, FUR, { tex: 0.7, bias: -0.2 });
@@ -116,7 +116,7 @@ function boar(c, f) {
   c.eye(29, 79 + b, 3.4, '#ff7a2a', { pupil: false });
   c.tube([[20, 72 + b], [27, 71], [33, 74], [39, 78 + b]], 2.6, 1.6, FUR, { bias: 0.1 });
   // Breath.
-  if (f === 1 || f === 2) for (const [x, y, r] of [[2, 104, 3], [-1, 110, 4]]) c.glow(x + f * 2, y + f, r + f, '#e8f0e0', 0.5);
+  if (f === 1 || Math.floor(f) === 2) for (const [x, y, r] of [[2, 104, 3], [-1, 110, 4]]) c.glow(x + f * 2, y + f, r + f, '#e8f0e0', 0.5);
   for (const x of [8, 20, 108, 120, 34]) { c.line(x, 123, x - 2, 116, '#2f7a2a'); c.line(x + 2, 123, x + 4, 117, '#55a836'); }
 }
 
@@ -138,7 +138,7 @@ function wisp(c, f) {
   c.glow(64, cy - 2, 17, '#f4fff0', 0.7);
   // Face.
   for (const x of [55, 73]) {
-    c.ellipse(x, cy - 1, 4.5, f === 3 ? 1 : 6.5, ramp('#04140c', '#06180e', '#0c3020'), { edge: false });
+    c.ellipse(x, cy - 1, 4.5, Math.floor(f) === 3 ? 1 : 6.5, ramp('#04140c', '#06180e', '#0c3020'), { edge: false });
     if (f !== 3) { c.dot(x - 1, cy - 4, '#f4fff0'); c.dot(x - 2, cy - 4, '#f4fff0'); c.dot(x - 1, cy - 3, '#b8ffc0'); }
   }
   c.tube([[60, cy + 9], [62, cy + 12], [66, cy + 12], [68, cy + 9]], 1.1, 1.1, ramp('#06180e', '#06180e', '#0c3020'), { edge: false });
@@ -196,7 +196,7 @@ function toadstool(c, f) {
   }
   moss(c, [[34, 22 + squash, 6, 3], [86, 26 + squash, 5, 3]]);
   // Face under the brim.
-  for (const x of [53, 75]) c.eye(x, 82 + squash, 4.6, '#ffd03a', { shut: f === 2 });
+  for (const x of [53, 75]) c.eye(x, 82 + squash, 4.6, '#ffd03a', { shut: Math.floor(f) === 2 });
   c.tube([[44, 72 + squash], [50, 73], [56, 76], [61, 79 + squash]], 2.6, 2, BARK);
   c.tube([[84, 72 + squash], [78, 73], [72, 76], [67, 79 + squash]], 2.6, 2, BARK);
   c.poly([[52, 96 + squash], [58, 93 + squash], [70, 93 + squash], [76, 96 + squash], [72, 101 + squash], [56, 101 + squash]], MOUTH, { flat: 0.3 });
@@ -241,7 +241,7 @@ function weaver(c, f) {
   c.dot(64 - 4, cy + 41 + (f % 2) * 3, '#8fd24c'); c.dot(64 - 4, cy + 42 + (f % 2) * 3, '#d0f27a');
   // Many eyes.
   for (const [x, y, r] of [[56, 12, 4.4], [72, 12, 4.4], [49, 6, 2.4], [79, 6, 2.4], [60, 3, 2], [68, 3, 2]]) {
-    c.eye(x, cy + y, r, '#ff4a5a', { pupil: false, shut: f === 3 && r < 3 });
+    c.eye(x, cy + y, r, '#ff4a5a', { pupil: false, shut: Math.floor(f) === 3 && r < 3 });
   }
   motes(c, [[18, 40], [108, 30]], f, '#d0f27a');
 }
@@ -281,7 +281,7 @@ function snail(c, f) {
   for (const [x, y, at] of [[10, 40, 0], [34, 36, 2]]) {
     const k = wave(f, at) * 3;
     c.tube([[16 + (x > 20 ? 10 : 0) - stretch, 62 + b], [x + (x > 20 ? -2 : 4), 54], [x + k, 50], [x + k, y + b]], 4, 2.6, SLUG, { tex: 0.4 });
-    c.eye(x + k, y + b, 4.4, '#ffe04a', { shut: f === 2 && x < 20 });
+    c.eye(x + k, y + b, 4.4, '#ffe04a', { shut: Math.floor(f) === 2 && x < 20 });
   }
   c.tube([[9 - stretch, 78 + b], [13, 83], [21, 83], [27 - stretch, 78 + b]], 1.2, 1.2, MOUTH, { edge: false });
   for (const x of [5, 116, 126]) { c.line(x, 123, x - 2, 116, '#2f7a2a'); c.line(x + 2, 123, x + 4, 118, '#55a836'); }

@@ -14,6 +14,7 @@ export const RELEASES: Release[] = [
         heading: 'A new look',
         items: [
           'Every monster and boss has been redrawn in pixel art, the tower bosses and their ancient forms included.',
+          'Their animations have eight frames each, so wings, jaws and gears move smoothly.',
           'All ten areas have new, far more detailed scenery, and the dungeons and raids stand in a great hall.',
           'Your hero is new, larger and finer: they breathe and blink, and every piece of gear shows.',
           'Relics, their drop animations and what they do to your hero are pixel art too.',

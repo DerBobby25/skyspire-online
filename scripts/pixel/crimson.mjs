@@ -1,5 +1,5 @@
 // The monsters of the Crimson Court (floors 71 to 80). Run with `node scripts/pixel/crimson.mjs [preview.png]`.
-import { build, dome, flame, motes, ramp, shadow, spike, wave, wing } from './lib.mjs';
+import { build, dome, flame, motes, ramp, shadow, spike, wave, wing, pose } from './lib.mjs';
 
 const WAX = ramp('#2a2018', '#7c6c50', '#aa9a78', '#d8caa4', '#f8eecc');
 const SHADE = ramp('#08040c', '#1a0c24', '#2c1640', '#44245c', '#663c82');
@@ -26,7 +26,7 @@ function shade(c, f) {
     for (const a of [20, 55, 90]) spike(c, 64 + dir * 44, hy, dir > 0 ? a : 180 - a, 14, 2.4, SHADE, { bias: 0.15 });
   }
   c.ellipse(64, 56 + b, 17, 17, DARK, { flat: 0.3 });
-  for (const x of [57, 72]) { c.glow(x, 55 + b, 7, '#ff6a20', 0.7); c.eye(x, 55 + b, 3.6, '#ffb830', { pupil: false, shut: f === 3 }); }
+  for (const x of [57, 72]) { c.glow(x, 55 + b, 7, '#ff6a20', 0.7); c.eye(x, 55 + b, 3.6, '#ffb830', { pupil: false, shut: Math.floor(f) === 3 }); }
   c.tube([[55, 65 + b], [60, 70], [68, 70], [73, 65 + b]], 1.2, 1.2, FIRE, { edge: false });
   // Candle on its head, wax running down.
   c.ellipse(64, 42 + b, 15, 5, GOLD);
@@ -39,13 +39,13 @@ function shade(c, f) {
 
 /** A treasure chest with an appetite. */
 function chest(c, f) {
-  const open = [10, 20, 26, 16][f], lift = f === 2 ? -3 : 0, top = 74 - open + lift;
+  const open = pose([10, 20, 26, 16], f), lift = Math.floor(f) === 2 ? -3 : 0, top = 74 - open + lift;
   shadow(c, 64, 122, 50);
   for (const x of [30, 98]) c.tube([[x, 108 + lift], [x + (x > 64 ? 6 : -6), 112], [x, 118], [x + (x > 64 ? 8 : -8), 121]], 5, 3.5, FUR);
   // Inside.
   c.poly([[22, top + 4], [106, top + 4], [106, 84 + lift], [22, 84 + lift]], DARK, { flat: 0.3 });
   c.glow(64, 76 + lift, 26, '#c02038', 0.6);
-  for (const x of [50, 76]) { c.eye(x, top + 14, 5, '#ffd030', { shut: f === 3 }); }
+  for (const x of [50, 76]) { c.eye(x, top + 14, 5, '#ffd030', { shut: Math.floor(f) === 3 }); }
   // Lid.
   const lid = dome(64, top, 46, 30);
   c.poly(lid, WOOD, { round: 16, tex: 0.5, grain: 2 });
@@ -68,7 +68,7 @@ function chest(c, f) {
 
 /** A bat of the court with a ruffled collar. */
 function courtbat(c, f) {
-  const flap = [16, 2, -13, 2][f], y = 66 - flap * 0.35;
+  const flap = pose([16, 2, -13, 2], f), y = 66 - flap * 0.35;
   shadow(c, 64, 122, 26);
   for (const dir of [-1, 1]) wing(c, 64 + dir * 10, y - 4, dir, 52, flap, RED, FUR);
   c.ellipse(64, y + 10, 16, 21, FUR, { tex: 0.7, grain: 2 });
@@ -82,7 +82,7 @@ function courtbat(c, f) {
   for (const dir of [-1, 1]) {
     c.poly([[64 + dir * 5, y - 24], [64 + dir * 24, y - 46], [64 + dir * 18, y - 14]], FUR, { round: 5 });
     c.poly([[64 + dir * 10, y - 23], [64 + dir * 20, y - 38], [64 + dir * 16, y - 18]], RED, { edge: false, round: 3 });
-    c.eye(64 + dir * 7, y - 16, 4.2, '#ffd030', { shut: f === 3 });
+    c.eye(64 + dir * 7, y - 16, 4.2, '#ffd030', { shut: Math.floor(f) === 3 });
     c.line(64 + dir * 2, y - 20, 64 + dir * 13, y - 24, '#0e0408');
   }
   c.ellipse(64, y - 9, 3, 2.4, RED);
@@ -93,9 +93,9 @@ function courtbat(c, f) {
 
 /** An imp that drinks more than is good for it. */
 function bloodimp(c, f) {
-  const hop = [0, -3, -5, -2][f], y = 70 + hop, s = wave(f, 1);
+  const hop = pose([0, -3, -5, -2], f), y = 70 + hop, s = wave(f, 1);
   shadow(c, 64, 122, 30);
-  for (const dir of [-1, 1]) wing(c, 64 + dir * 10, y - 2, dir, 38, [4, 9, -3, 2][f], FUR, RED);
+  for (const dir of [-1, 1]) wing(c, 64 + dir * 10, y - 2, dir, 38, pose([4, 9, -3, 2], f), FUR, RED);
   c.tube([[70, y + 24], [100, y + 34], [110, y + 14], [98 + s * 3, y + 2]], 3.6, 1.4, RED);
   spike(c, 98 + s * 3, y + 3, 250, 13, 6, RED);
   for (const dir of [-1, 1]) {
@@ -108,7 +108,7 @@ function bloodimp(c, f) {
   for (const dir of [-1, 1]) {
     c.tube([[64 + dir * 13, y - 28], [64 + dir * 28, y - 32], [64 + dir * 30, y - 42], [64 + dir * 24, y - 50]], 5.5, 0.8, DARK, { bias: 0.3 });
     c.poly([[64 + dir * 19, y - 20], [64 + dir * 40, y - 20], [64 + dir * 20, y - 8]], RED, { round: 4 });
-    c.eye(64 + dir * 10, y - 17, 5.6, '#e8ff40', { shut: f === 2 });
+    c.eye(64 + dir * 10, y - 17, 5.6, '#e8ff40', { shut: Math.floor(f) === 2 });
     c.line(64 + dir * 2, y - 21, 64 + dir * 18, y - 28, '#220208');
   }
   c.poly([[47, y - 8], [56, y - 4], [72, y - 4], [81, y - 8], [73, y + 3], [55, y + 3]], DARK, { flat: 0.3 });
@@ -143,7 +143,7 @@ function guard(c, f) {
   c.tube([[64, 20 + b], [78, 2], [96, 14 + s * 3], [98 + s * 4, 34]], 8, 1.5, RED, { tex: 0.7, grain: 2 });
   c.poly([[50, 28 + b], [56, 19 + b], [72, 19 + b], [78, 28 + b], [77, 50 + b], [64, 56 + b], [51, 50 + b]], STEEL, { round: 12 });
   c.poly([[52, 33 + b], [76, 33 + b], [75, 39 + b], [53, 39 + b]], DARK, { flat: 0.2 });
-  for (const x of [58, 70]) { c.glow(x, 36 + b, 6, '#ff3040', 0.8); c.ellipse(x, 36 + b, 2.6, f === 3 ? 0.6 : 1.8, FIRE, { edge: false, bias: 0.2 }); }
+  for (const x of [58, 70]) { c.glow(x, 36 + b, 6, '#ff3040', 0.8); c.ellipse(x, 36 + b, 2.6, Math.floor(f) === 3 ? 0.6 : 1.8, FIRE, { edge: false, bias: 0.2 }); }
   c.line(64, 39 + b, 64, 53 + b, '#eab82c');
   for (const x of [56, 60, 68, 72]) c.line(x, 43 + b, x, 49 + b, '#16060c');
   c.tube([[50, 26 + b], [64, 21], [64, 21], [78, 26 + b]], 2.4, 2.4, GOLD);
@@ -165,7 +165,7 @@ function guard(c, f) {
 
 /** A portrait that watches you, and does not care to stay inside its frame. */
 function portrait(c, f) {
-  const lift = Math.round(wave(f) * 3), y = 60 + lift, look = [-2, 0, 2, 0][f];
+  const lift = Math.round(wave(f) * 3), y = 60 + lift, look = pose([-2, 0, 2, 0], f);
   shadow(c, 64, 122, 30);
   c.glow(64, y, 56, '#c02038', 0.18);
   c.poly([[30, y - 44], [98, y - 44], [98, y + 46], [30, y + 46]], GOLD, { round: 9, tex: 0.4, grain: 2 });
@@ -236,7 +236,7 @@ function countess(c, f) {
   c.poly([[cx - 16, 44 + b], [cx - 15, 28 + b], [cx, 24 + b], [cx + 15, 28 + b], [cx + 16, 44 + b], [cx + 9, 33 + b], [cx, 37 + b], [cx - 9, 33 + b]], HAIR, { round: 4 });
   for (const dir of [-1, 1]) {
     c.glow(cx + dir * 6.5, 43 + b, 6, '#ff2040', 0.7);
-    c.eye(cx + dir * 6.5, 43 + b, 3.6, '#ff3850', { shut: f === 3 });
+    c.eye(cx + dir * 6.5, 43 + b, 3.6, '#ff3850', { shut: Math.floor(f) === 3 });
     c.line(cx + dir * 2, 39 + b, cx + dir * 12, 36 + b, '#120c18'); c.line(cx + dir * 10, 43 + b, cx + dir * 14, 40 + b, '#120c18');
     c.ellipse(cx + dir * 14.5, 52 + b, 2, 3.4, RED, { bias: 0.2 });
   }

@@ -186,8 +186,8 @@ function jelly(c, f) {
     for (let i = 0; i < 3; i++) c.dot(64 + dx * (1 - i * 0.08), top + dy + i * 3, i ? '#aec6f4' : '#e6f2ff');
   }
   c.tube([[64 - w * 0.75, top - 4], [64 - w * 0.65, top - h * 0.75], [64 - w * 0.35, top - h * 0.95], [62, top - h + 3]], 1.6, 1.2, ramp('#ffffff', '#e6f2ff', '#ffffff'), { edge: false, alpha: 190 });
-  c.eye(52, top + 2, 3.4, '#aaffee', { pupil: false, shut: f === 3 });
-  c.eye(76, top + 2, 3.4, '#aaffee', { pupil: false, shut: f === 3 });
+  c.eye(52, top + 2, 3.4, '#aaffee', { pupil: false, shut: Math.floor(f) === 3 });
+  c.eye(76, top + 2, 3.4, '#aaffee', { pupil: false, shut: Math.floor(f) === 3 });
   bubbles(c, [[18, 60], [112, 84], [106, 30]], f);
 }
 
@@ -231,7 +231,7 @@ function turtle(c, f) {
   c.ellipse(21, 72 + nod, 15, 12, SKIN, { tex: 0.6, grain: 3, seed: 8 });
   c.poly([[10, 66 + nod], [3, 74 + nod], [4, 80 + nod], [9, 78 + nod], [22, 79 + nod], [22, 68 + nod]], BONE, { round: 4, tex: 0.4, bias: -0.1 });
   c.line(5, 78 + nod, 26, 79 + nod, '#14120a');
-  c.eye(20, 68 + nod, 3.2, '#ffc23a', { shut: f === 2 });
+  c.eye(20, 68 + nod, 3.2, '#ffc23a', { shut: Math.floor(f) === 2 });
   c.tube([[13, 63 + nod], [18, 61], [24, 62], [29, 66 + nod]], 2, 1.2, SKIN, { tex: 0.5 });
   c.dot(7, 72 + nod, '#14120a');
   moss(c, [[26, 62 + nod, 6, 2.5]]);
@@ -259,7 +259,7 @@ function toad(c, f) {
   c.tube([[34, 65 + b], [48, 75], [80, 75], [94, 65 + b]], 1.6, 1.6, BELLY, { edge: false });
   if (f === 2) c.tube([[70, 75 + b], [76, 84], [72, 92], [80, 96 + b]], 3, 4, PINK);
   for (const x of [43, 85]) {
-    c.eye(x, 43 + b, 6.5, '#ff9a2a', { pupil: false, shut: f === 3 });
+    c.eye(x, 43 + b, 6.5, '#ff9a2a', { pupil: false, shut: Math.floor(f) === 3 });
     if (f !== 3) for (let dx = -4; dx <= 4; dx++) { c.dot(x + dx, 43 + b, '#140c05'); if (Math.abs(dx) < 3) c.dot(x + dx, 44 + b, '#140c05'); }
     c.tube([[x - 12, 39 + b], [x - 6, 31], [x + 6, 31], [x + 12, 39 + b]], 3, 3, TOAD, { tex: 0.5 });
   }

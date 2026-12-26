@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { Canvas, bolt, crystal, flame, gear, png, ramp, spike, wave } from './lib.mjs';
+import { Canvas, bolt, crystal, flame, gear, png, ramp, spike, wave, pose } from './lib.mjs';
 
 const PAD = 12;
 const file = (name) => fileURLToPath(new URL(`../../src/assets/monsters/${name}.png`, import.meta.url));
@@ -94,7 +94,7 @@ function eyeOver(c, x, y, f) {
   c.glow(x, y, 20 + wave(f) * 2, '#ff2840', 0.45);
   c.poly([[x - 15, y], [x - 7, y - 7], [x, y - 9], [x + 7, y - 7], [x + 15, y], [x + 7, y + 7], [x, y + 9], [x - 7, y + 7]], RED, { round: 4, tex: 0 });
   c.poly([[x - 11, y], [x - 5, y - 5], [x + 5, y - 5], [x + 11, y], [x + 5, y + 5], [x - 5, y + 5]], ramp('#6c3410', '#e8b040', '#ffe890', '#fff8d0'), { round: 3, flat: 0.7, edge: false });
-  const look = [0, 1, 0, -1][f];
+  const look = pose([0, 1, 0, -1], f);
   for (let v = -4; v <= 4; v++) for (let u = -1; u <= 1; u++) if (Math.abs(v) < 4 || !u) c.set(x + look + u, y + v, [20, 2, 6]);
   c.dot(x + look - 2, y - 2, '#ffffff');
 }
@@ -129,18 +129,17 @@ const made = BOSSES.map((path, theme) => {
   const look = LOOKS[theme], skin = ramp(...look.skin);
   // The room around the boss for wings, wheel and eye; Aethon is larger to begin with.
   const aethon = theme === 9;
-  // Aethon's strip has eight frames, of which every other one is used here.
-  const count = aethon ? 8 : 4;
-  const source = read(path), fw = source.w / count, fh = source.h;
+  const source = read(path), fw = source.w / 8, fh = source.h;
   const width = aethon ? 340 : 296, height = aethon ? 244 : 214, ox = (width - (fw - PAD * 2)) / 2 - PAD, oy = height - (fh - PAD * 2) - PAD;
   const w = width + PAD * 2, h = height + PAD * 2;
-  const sheet = new Canvas(w * 4, h);
-  const solid = (x, y, f) => x >= 0 && y >= 0 && x < fw && y < fh && source.px[(y * source.w + f * (count / 4) * fw + x) * 4 + 3] > 200;
+  const sheet = new Canvas(w * 8, h);
+  const solid = (x, y, n) => x >= 0 && y >= 0 && x < fw && y < fh && source.px[(y * source.w + n * fw + x) * 4 + 3] > 200;
   // Where the figure's head is: the highest row that is wide near the middle.
   let top = 0;
   for (; top < fh; top++) { let n = 0; for (let x = fw / 2 - 26; x < fw / 2 + 26; x++) if (solid(x, top, 0)) n++; if (n > 5) break; }
   const ground = (aethon ? 216 : 170) + PAD + oy;
-  const frames = Array.from({ length: 4 }, (_, f) => {
+  const frames = Array.from({ length: 8 }, (_, n) => {
+    const f = n / 2;
     const c = new Canvas(width, height, PAD);
     const cx = width / 2, head = oy + top, chest = oy + PAD + (fh - PAD * 2) * 0.46;
     sun(c, cx, chest, aethon ? 108 : 90, f, look);
@@ -149,14 +148,14 @@ const made = BOSSES.map((path, theme) => {
     circle(c, cx, ground - 2, aethon ? 130 : 112, look, f, false);
     // A red fire along the outline of the figure.
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
-      if (solid(x, y, f)) continue;
-      const near = (r) => solid(x - r, y, f) || solid(x + r, y, f) || solid(x, y - r, f) || solid(x, y + r, f);
+      if (solid(x, y, n)) continue;
+      const near = (r) => solid(x - r, y, n) || solid(x + r, y, n) || solid(x, y - r, n) || solid(x, y + r, n);
       const d = near(1) ? 1 : near(2) ? 2 : near(3) || near(4) ? 3 : 0;
       if (d) c.set(ox + x, oy + y, [[255, 112, 120], [208, 36, 60], [138, 12, 40]][d - 1], [235, 190, 95][d - 1]);
     }
     // The figure itself, older and darker: shadows turn to blood, only what glows stays bright.
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
-      const i = (y * source.w + f * (count / 4) * fw + x) * 4, a = source.px[i + 3];
+      const i = (y * source.w + n * fw + x) * 4, a = source.px[i + 3];
       if (!a) continue;
       let [r, g, b] = source.px.subarray(i, i + 3);
       const light = (r * 0.3 + g * 0.55 + b * 0.15) / 255;
@@ -173,7 +172,7 @@ const made = BOSSES.map((path, theme) => {
       const rise = ((f + i) % 4) * 6, x = cx + Math.sin(i * 7.3) * width * 0.34, y = ground - 6 - (i % 5) * 11 - rise;
       c.glow(x, y, 3.5, look.rune, 0.6); c.dot(x, y, '#ffffff');
     }
-    for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * 4 + f * w) * 4);
+    for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * 8 + n * w) * 4);
     return c;
   });
   writeFileSync(file(`ancient/${theme}`), png(sheet.w, sheet.h, sheet.px));
