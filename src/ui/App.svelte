@@ -5,7 +5,7 @@
   import { play, setDrone, unlockSound } from './sound';
   import Settings from './Settings.svelte';
   import FpsCounter from './FpsCounter.svelte';
-  import { preloadFloor, preloadHalls } from './preload';
+  import { preloadFloor } from './preload';
   import { fps } from './fps.svelte';
   import { motion } from './motion.svelte';
   import Intro from './Intro.svelte';
@@ -46,6 +46,9 @@
   import Relics from './Relics.svelte';
   import SkillTree from './SkillTree.svelte';
   import Raids from './Raids.svelte';
+
+  /** Told once everything has been shown a first time. */
+  let { onready }: { onready: () => void } = $props();
 
   const STEP = 0.1;
   const MAX_CATCH_UP = 3600;
@@ -96,11 +99,6 @@
     [view.floor - 1, view.floor, view.floor + 1, view.highestFloor - (view.highestFloor % SUMMIT_EVERY)].filter((f) => f >= 1).join(),
   );
   $effect(() => floorsNear.split(',').forEach((f) => preloadFloor(Number(f))));
-  // The dungeons at the top of their list: the newest ones, and the one still locked.
-  let lobbyThemes = $derived(
-    [...unlockedTiers(view.highestFloor).slice(-5), nextTier(view.highestFloor)].map((tier) => floorInfo(tier).index).join(),
-  );
-  $effect(() => preloadHalls(lobbyThemes.split(',').map(Number)));
   let sealed = $derived(summit && !view.fight.isBoss);
   let enemyName = $derived(summit || view.fight.isBoss ? info.boss : info.enemy(view.fight.enemyIndex));
 
@@ -127,6 +125,25 @@
     tab !== 'dungeon' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
   );
   let tour = $state<ReturnType<typeof Tour>>();
+  // Behind the loading screen every tab is shown once. The browser needs a moment the first time it draws the effects
+  // of one, which would otherwise be felt as a stutter on the first visit.
+  let warming = $state(true);
+  onMount(() => {
+    const start = tab;
+    // A page nobody is looking at draws no frames, so there is a time limit as well.
+    const drawn = () => new Promise((done) => (requestAnimationFrame(() => requestAnimationFrame(done)), setTimeout(done, 500)));
+    void (async () => {
+      for (const next of ['dungeon', 'raids', 'skills', 'tower'] as const) {
+        if (document.hidden) break;
+        tab = next;
+        await drawn();
+      }
+      tab = start;
+      await drawn();
+      warming = false;
+      onready();
+    })();
+  });
   // The walkthrough comes before every other dialog: they all wait until it has been finished or skipped.
   const TOURED = 'skyspire-tour-seen';
   let toured = $state(localStorage.getItem(TOURED) === '1');
@@ -408,17 +425,19 @@
   });
 </script>
 
-<UpdateNotice
-  open={outdated && toured}
-  {incompatible}
-  onexport={exportSave}
-  onreset={reset}
-  onkeep={() =>
-    act((s) => {
-      s.appVersion = APP_VERSION;
-      saveGame(s);
-    })}
-/>
+{#if !warming}
+  <UpdateNotice
+    open={outdated && toured}
+    {incompatible}
+    onexport={exportSave}
+    onreset={reset}
+    onkeep={() =>
+      act((s) => {
+        s.appVersion = APP_VERSION;
+        saveGame(s);
+      })}
+  />
+{/if}
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
 
@@ -471,21 +490,23 @@
       <CurrencyPlate kind="souls" amount={String(view.dungeon.souls)} />
       <button aria-label="System log" title="System log" aria-pressed={showLog} class={["icon-button", { on: showLog }]} onclick={() => (showLog = !showLog)}><Icon name="page" size="1.45em" /></button>
       <Settings onexport={exportSave} onimport={importSave} onreset={reset} />
-      <Intro first={!toured} ontour={() => tour?.start()} />
-      <WhatsNew seen={newsSeen} held={outdated || !toured} onseen={sawNews} />
-      <HeroDialog
-        name={view.name}
-        held={outdated || !toured || newsSince(newsSeen, APP_VERSION).length > 0}
-        look={view.look}
-        gear={view.gear}
-        bind:editing={editingHero}
-        onsave={(name, look) =>
-          act((s) => {
-            s.name = name;
-            s.look = look;
-            saveGame(s);
-          })}
-      />
+      {#if !warming}
+  <Intro first={!toured} ontour={() => tour?.start()} />
+        <WhatsNew seen={newsSeen} held={outdated || !toured} onseen={sawNews} />
+        <HeroDialog
+          name={view.name}
+          held={outdated || !toured || newsSince(newsSeen, APP_VERSION).length > 0}
+          look={view.look}
+          gear={view.gear}
+          bind:editing={editingHero}
+          onsave={(name, look) =>
+            act((s) => {
+              s.name = name;
+              s.look = look;
+              saveGame(s);
+            })}
+        />
+      {/if}
     </div>
   </header>
 
@@ -655,7 +676,9 @@
 
 </main>
 
-<Tour bind:this={tour} bind:tab ondone={finishTour} />
+{#if !warming}
+  <Tour bind:this={tour} bind:tab ondone={finishTour} />
+{/if}
 {#if fps.shown}<FpsCounter />{/if}
 
 

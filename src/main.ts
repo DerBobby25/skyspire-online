@@ -13,7 +13,6 @@ void loadAll(loadGame(), (share) => {
   bar.style.setProperty('--share', String(share));
   bar.setAttribute('aria-valuenow', String(Math.round(share * 100)));
 }).then(() => {
-  // The game starts only now: nothing of it runs behind the loading screen.
-  mount(App, { target: document.getElementById('app')! });
-  screen.remove();
+  // The game starts only now, still behind the loading screen, which goes once every tab has been drawn.
+  mount(App, { target: document.getElementById('app')!, props: { onready: () => screen.remove() } });
 });

@@ -1,12 +1,16 @@
-// Fetches the pictures before they are shown. Without this the old scenery and monster stay on screen until the new
-// ones have arrived. All of them are fetched while the loading screen is up. Unpacking them all would take far more
-// memory than their download, so that happens only for what is likely to be shown next.
+// Gets everything ready before it is shown, so that nothing pops in or stutters on the first visit: behind the loading
+// screen all pictures are fetched and unpacked, and whatever is painted by the game itself is painted.
 import { floorInfo, isSummit } from '../game/floors';
 import type { GameState } from '../game/state';
-import dungeonHall from '../assets/scenery/dungeon-hall.png';
+import { RARITIES } from '../game/relics';
+import { RELIC_KINDS, type RelicKind } from '../game/relicNames';
 import { picturesOf } from './Backdrop.svelte';
+import { orbit } from './MonsterEffects.svelte';
 import { paintAhead } from './pixel/painter';
-import { ANCIENTS, sheetsOf } from './PixelMonster.svelte';
+import { dropArtOf } from './RelicDrop.svelte';
+import { iconOf } from './RelicIcon.svelte';
+import { loopOf } from './RelicSlot.svelte';
+import { sheetsOf } from './PixelMonster.svelte';
 
 const files = import.meta.glob<string>('../assets/*/**/*.png', { eager: true, query: '?url', import: 'default' });
 
@@ -37,6 +41,15 @@ function unpack(url: string): Promise<void> {
   });
 }
 
+/** The small relic pictures are painted on the spot, which takes a moment the first time each one shows. */
+function paintRelics(): void {
+  RARITIES.forEach((_, rarity) => {
+    dropArtOf(rarity);
+    if (rarity > 0) loopOf(rarity);
+    for (const kind of Object.keys(RELIC_KINDS) as RelicKind[]) iconOf(kind, rarity);
+  });
+}
+
 /**
  * Fetches every picture and the font, and paints the hero of `save`, telling how much of it is done. A picture that
  * fails does not hold up the game.
@@ -54,31 +67,17 @@ export function loadAll(save: GameState, onProgress: (share: number) => void): P
     });
   });
   waits.push(document.fonts.load("1em 'Jersey 10'").then(() => {}, () => {}));
+  paintRelics();
+  // Worked out here and not when the first summit boss appears.
+  orbit();
   waits.push(...paintAhead(save.gear, save.look, save.equipped));
   let arrived = 0;
   for (const wait of waits) void wait.then(() => onProgress(++arrived / waits.length));
-  return Promise.race([Promise.all(waits).then(() => {}), new Promise<void>((done) => setTimeout(done, PATIENCE))]);
+  return Promise.race([Promise.all(waits).then(() => Promise.all(Object.values(files).map((url) => unpack(url)))).then(() => {}), new Promise<void>((done) => setTimeout(done, PATIENCE))]);
 }
 
 export function preloadFloor(floor: number): void {
   const { index } = floorInfo(floor);
   const summit = isSummit(floor);
   for (const url of [...picturesOf(index, summit), ...sheetsOf(index, summit)]) void unpack(url);
-}
-
-const whenIdle = (run: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(run) : setTimeout(run, 200));
-
-/**
- * Unpacks what the dungeon and raid tabs show, one picture at a time while the browser has nothing else to do.
- * `themes` are those of the dungeons at the top of the list. Returns how to stop.
- */
-export function preloadHalls(themes: number[]): () => void {
-  const urls = [dungeonHall, ...themes.flatMap((theme) => [...picturesOf(theme, false), ANCIENTS[theme]!.href])];
-  let stopped = false;
-  const next = () => {
-    const url = urls.shift();
-    if (url && !stopped) void unpack(url).then(() => whenIdle(next));
-  };
-  whenIdle(next);
-  return () => (stopped = true);
 }

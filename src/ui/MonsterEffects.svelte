@@ -13,7 +13,7 @@
 
   /** The path as evenly spaced steps of a transform, worked out once. */
   let steps: Keyframe[] | undefined;
-  function orbit(): Keyframe[] {
+  export function orbit(): Keyframe[] {
     if (steps) return steps;
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', ORBIT);
