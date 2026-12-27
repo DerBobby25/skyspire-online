@@ -33,6 +33,7 @@
   import MonsterStage from './MonsterStage.svelte';
   import RelicDrop from './RelicDrop.svelte';
   import CurrencyPlate from './CurrencyPlate.svelte';
+  import wordmark from '../assets/loading/wordmark.png';
   import { APP_VERSION, isIncompatible, isOutdated } from '../game/version';
   import WhatsNew from './WhatsNew.svelte';
   import { sawNews } from './newsSeen';
@@ -533,7 +534,7 @@
 <main style:--theme={info.color} class={{ away: tab !== 'tower' }}>
   <header>
     <h1>
-      <Icon name="tower" size="1.3em" /> SKYSPIRE <span>ONLINE</span>
+      <img src={wordmark} alt="Skyspire" />
       <small class="version" title="Game version">v{APP_VERSION}</small>
     </h1>
     <nav>
@@ -782,9 +783,10 @@
   header > .tools { justify-self: end; }
   /* Level with the title, in the middle of the shaded strip. */
   header > nav, header > .tools { position: relative; top: -0.3rem; }
-  h1 { position: relative; top: -0.3rem; isolation: isolate; margin: 0; font-size: 1.4rem; letter-spacing: 0.25em; text-shadow: 0 2px 4px #000; }
+  h1 { position: relative; top: -0.3rem; isolation: isolate; margin: 0; font-size: 1.4rem; text-shadow: 0 2px 4px #000; display: flex; align-items: center; gap: 0.5rem; }
+  /* The painted name, its letters level with the tabs; the dot of the I stands out above them. */
+  h1 img { display: block; margin: -8px 0 -10px -4px; image-rendering: pixelated; }
   /* Reaches out to the page edges, past main's padding. */
-  h1 span { color: var(--accent); }
   h2 { margin: 0; font-size: 1.1rem; }
   h3 { margin: 0.5rem 0 0; font-size: 0.95rem; }
   small { color: var(--muted); }
@@ -917,7 +919,6 @@
   /* Six tabs leave no room for equal side columns: each part takes what it needs, and draws in. */
   @media (max-width: 1850px) {
     header { grid-template-columns: auto auto auto; justify-content: space-between; }
-    h1 { font-size: 1.15rem; letter-spacing: 0.15em; white-space: nowrap; }
     .tools { gap: 0.4rem; }
     nav button { padding-inline: 0.6rem; }
     nav .challenge { margin-left: 0.3rem; }
