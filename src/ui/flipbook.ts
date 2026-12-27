@@ -47,7 +47,7 @@ export const filmstrip = (frames: number, seconds: number, ahead = 0) => (node: 
 /** For `{@attach}`: the picture in an element bobs up by `rise` percent and back, in four hard steps each way. */
 export const bobbing = (seconds: number, rise: number, ahead = 0) => (node: HTMLElement) => {
   if (motion.level !== 'full' || reduced.matches) return;
-  const picture = node.querySelector<HTMLElement>(':scope > img');
+  const picture = node.querySelector<HTMLElement>(':scope > img:not(.level, .stats)');
   if (!picture) return;
   let shown = 0;
   const stop = every(stepped((seconds * 1000) / 4), (time) => {
