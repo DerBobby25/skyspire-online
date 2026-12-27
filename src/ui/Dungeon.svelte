@@ -6,19 +6,23 @@
     enterDungeon, enterRoom, nextTier, rest, runStats, unlockedTiers, upgradeBuff, useDungeonArt,
   } from '../game/dungeon';
   import { PLUS_POWER, buffDef, type OwnedBuff } from '../game/dungeonBuffs';
-  import { curseDef, describe } from '../game/dungeonEvents';
+  import { curseDef, describe, type Effect } from '../game/dungeonEvents';
   import { ARTS } from '../game/engine';
   import { skillDef } from '../game/skills';
   import { floorInfo } from '../game/floors';
   import { format, formatHp } from '../game/format';
   import type { GameState } from '../game/state';
   import Backdrop from './Backdrop.svelte';
+  import DungeonRoom from './DungeonRoom.svelte';
+  import { DEED_MS, EVENT_ROOMS, OPEN_MS, type Deed, type RoomKind, type Tone } from './gfx/rooms/scene';
+  import { motion } from './motion.svelte';
+  import { play } from './sound';
   import Bar from './Bar.svelte';
   import DamageNumbers from './DamageNumbers.svelte';
   import DungeonMap from './DungeonMap.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
   import Icon from './Icon.svelte';
-  import { BUFF_ICONS, CURSE_ICONS, EVENT_ICONS } from './icons';
+  import { BUFF_ICONS, CURSE_ICONS } from './icons';
   import MonsterSprite from './MonsterSprite.svelte';
 
   const graves = import.meta.glob<string>('../assets/graves/*.png', { eager: true, query: '?url', import: 'default' });
@@ -53,6 +57,56 @@
   };
   const label = (owned: OwnedBuff) => `${buffDef(owned.id)!.name}${owned.plus ? '+' : ''}`;
   const effect = (id: string, plus: boolean) => buffDef(id)!.text(plus ? PLUS_POWER : 1);
+
+  /** The choice being shown, before it takes effect. */
+  let deed = $state<Deed | null>(null);
+  let picked = $state('');
+
+  const moves = () => motion.level === 'full' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** Lets the room answer a choice, then carries it out. */
+  function decide(tone: Tone, change: (s: GameState) => unknown, which = '') {
+    if (deed && !deed.stay) return;
+    if (!moves()) return void act(change);
+    deed = { at: performance.now(), tone };
+    picked = which;
+    setTimeout(() => {
+      act(change);
+      deed = null;
+      picked = '';
+    }, DEED_MS);
+  }
+
+  /** Buying stays in the shop, so it happens at once. */
+  function purchase(index: number) {
+    act((s) => buyItem(s, index));
+    play('buy');
+    deed = null;
+    if (!moves()) return;
+    const bought = { at: performance.now(), tone: 'glint' as const, stay: true };
+    deed = bought;
+    setTimeout(() => {
+      if (deed?.at === bought.at) deed = null;
+    }, DEED_MS);
+  }
+
+  const isBad = (e: Effect) => e.type === 'curse' || (e.type === 'hp' && e.share < 0) || (e.type === 'glint' && e.amount < 0);
+  const toneOf = (effects: readonly Effect[]): Tone =>
+    effects.some((e) => e.type === 'curse') ? 'curse'
+      : effects.some((e) => e.type === 'hp' && e.share < 0) ? 'hurt'
+        : effects.some((e) => e.type === 'buff') ? 'buff'
+          : effects.some((e) => e.type === 'hp') ? 'heal'
+            : effects.length ? 'glint' : 'none';
+  const optionIcon = (effects: readonly Effect[]) => {
+    const gained = effects.find((e) => e.type === 'buff');
+    if (gained) return BUFF_ICONS[gained.id]!;
+    const curse = effects.find((e) => e.type === 'curse');
+    if (curse) return CURSE_ICONS[curse.id]!;
+    return ({ heal: 'heart', hurt: 'skull', glint: 'glint', none: 'gate', buff: 'chest', curse: 'skull' } as const)[toneOf(effects)];
+  };
+  const EVENT_COLOURS: Partial<Record<RoomKind, string>> = {
+    shrine: '#8af0ff', spring: '#9af0d0', crossing: '#c89aff', collapse: '#e8b88a', altar: '#ff7a80', stranger: '#e8d08a', smith: '#ffa86a', sealed: '#c8c8f0',
+  };
 
   function giveUp() {
     if (confirm('Give up this run? The dungeon goes on cooldown and you get nothing.')) act((s) => abandonRun(s, Date.now()));
@@ -114,8 +168,8 @@
   <div class="run">
     <div class="stage" data-stage>
       <i class="groundline" data-ground aria-hidden="true"></i>
-      <!-- The map carries its own title, so it can use the whole height. -->
-      {#if run.phase !== 'map'}
+      <!-- The map and the rooms carry their own titles, so they can use the whole height. -->
+      {#if run.phase === 'fight'}
         <h2><Icon name="gate" /> Floor {run.tier} dungeon · {info?.theme}</h2>
       {/if}
       {#if run.phase === 'map'}
@@ -133,87 +187,93 @@
           {enraged > 0 ? `Enraged! Damage ×${format(Math.pow(1 + DUNGEON.enragePerSecond, enraged))}` : `Enrages in ${Math.ceil(-enraged)}s`}
         </small>
       {:else if run.phase === 'reward'}
-        <h3>{room?.kind === 'elite' ? 'Choose a legendary buff' : 'Choose a buff'}</h3>
-        <span class={['emblem', { gold: room?.kind === 'elite' }]}><Icon name={room?.kind === 'elite' ? 'crown' : 'chest'} size="3.5rem" /></span>
-        <div class="cards">
-          {#each run.choices as id (id)}
-            <button class={['card', { legendary: buffDef(id)!.legendary }]} onclick={() => act((s) => chooseBuff(s, id))}>
-              <Icon name={BUFF_ICONS[id]!} size="2.4rem" />
-              <b>{buffDef(id)!.name}</b>
-              <span>{effect(id, false)}</span>
-            </button>
-          {/each}
-        </div>
-      {:else if run.phase === 'shop'}
-        <h3>Shop</h3>
-        <span class="emblem shop"><Icon name="bag" size="3.5rem" /></span>
-        <p class="glint"><Icon name="glint" /> {run.glint} Glint</p>
-        <div class="cards">
-          {#each run.shop as item, i}
-            <button class={['card', { legendary: buffDef(item.id)!.legendary }]} disabled={item.sold || run.glint < item.price} onclick={() => act((s) => buyItem(s, i))}>
-              <Icon name={BUFF_ICONS[item.id]!} size="2.4rem" />
-              <b>{buffDef(item.id)!.name}</b>
-              <span>{effect(item.id, false)}</span>
-              <span class="glint">{#if item.sold}Sold{:else}<Icon name="glint" /> {item.price}{/if}</span>
-            </button>
-          {/each}
-        </div>
-        <button onclick={() => act(leaveShop)}>Leave the shop</button>
-      {:else if run.phase === 'event' && run.event}
-        <h3>{run.event.title}</h3>
-        <span class="emblem event"><Icon name={EVENT_ICONS[run.event.title] ?? 'eye'} size="4.5rem" /></span>
-        <p class="story">{run.event.story}</p>
-        <div class="cards">
-          {#each run.event.options as option, i}
-            <button class="card" disabled={!canChoose(run, option.effects)} onclick={() => act((s) => chooseOption(s, i))}>
-              <b>{option.label}</b>
-              {#if option.hidden}
-                <span>{option.hidden}</span>
-              {:else}
-                {#each option.effects as e}
-                  <span class={e.type === 'curse' || (e.type === 'hp' && e.share < 0) || (e.type === 'glint' && e.amount < 0) ? 'bad' : 'up'}>{describe(e)}</span>
-                {:else}
-                  <span>Nothing happens.</span>
-                {/each}
-              {/if}
-            </button>
-          {/each}
-        </div>
-      {:else if run.phase === 'campfire'}
-        <h3>Campfire</h3>
-        <svg class="fire" viewBox="0 0 60 60" aria-hidden="true">
-          <path class="flame" d="M30 4c4 12 18 16 16 30-1 9-8 14-16 14s-15-5-16-14c-1-8 4-12 7-16 0 7 2 9 5 10 0-9-3-14 4-24z" fill="#f0893b" />
-          <path class="flame inner" d="M30 24c3 8 10 10 9 17-1 5-5 7-9 7s-9-3-9-8c0-4 2-6 4-8 0 3 1 4 3 5 0-5-1-8 2-13z" fill="#ffd35a" />
-          <path d="M8 46l44 12 M52 46L8 58" stroke="#8a5a3b" stroke-width="5" stroke-linecap="round" />
-        </svg>
-        <button class="card" onclick={() => act(rest)}>
-          <b>Rest</b>
-          <span>Heal to full HP</span>
-        </button>
-        <small>… or upgrade one buff:</small>
-        <div class="cards">
-          {#each run.buffs as owned, i}
-            {#if !owned.plus}
-              <button class={['card', { legendary: buffDef(owned.id)!.legendary }]} onclick={() => act((s) => upgradeBuff(s, i))}>
-                <Icon name={BUFF_ICONS[owned.id]!} size="2.4rem" />
-                <b>{label(owned)}+</b>
-                <span>{effect(owned.id, false)}</span>
-                <span class="up">→ {effect(owned.id, true)}</span>
+        {const elite = $derived(room?.kind === 'elite')}
+        <DungeonRoom kind={elite ? 'hoard' : 'treasure'} title={elite ? 'Elite hoard' : 'Spoils'} tone={elite ? '#ffd45a' : '#ffc98a'} {deed} delay={OPEN_MS}>
+          {#snippet head()}<p>{elite ? 'Choose a legendary buff' : 'Choose a buff'}</p>{/snippet}
+          <div class="cards">
+            {#each run!.choices as id (id)}
+              <button class={['card', { legendary: buffDef(id)!.legendary, picked: picked === id }]} onclick={() => decide('buff', (s) => chooseBuff(s, id), id)}>
+                <span class="medal"><Icon name={BUFF_ICONS[id]!} size="2.4rem" /></span>
+                <b>{buffDef(id)!.name}</b>
+                <span>{effect(id, false)}</span>
               </button>
-            {/if}
-          {/each}
-        </div>
+            {/each}
+          </div>
+        </DungeonRoom>
+      {:else if run.phase === 'shop'}
+        <DungeonRoom kind="shop" title="The Peddler" tone="#8ae0a8" {deed}>
+          {#snippet head()}<p class="glint"><Icon name="glint" /> {run!.glint} Glint</p>{/snippet}
+          <div class="cards">
+            {#each run!.shop as item, i}
+              <button class={['card', { legendary: buffDef(item.id)!.legendary, sold: item.sold }]} disabled={item.sold || run!.glint < item.price} onclick={() => purchase(i)}>
+                <span class="medal"><Icon name={BUFF_ICONS[item.id]!} size="2.4rem" /></span>
+                <b>{buffDef(item.id)!.name}</b>
+                <span>{effect(item.id, false)}</span>
+                <span class="price glint">{#if item.sold}Sold{:else}<Icon name="glint" /> {item.price}{/if}</span>
+              </button>
+            {/each}
+          </div>
+          <button class="onward" onclick={() => decide('none', leaveShop)}>Leave the shop</button>
+        </DungeonRoom>
+      {:else if run.phase === 'event' && run.event}
+        <DungeonRoom kind={EVENT_ROOMS[run.event.title] ?? 'sealed'} title={run.event.title} tone={EVENT_COLOURS[EVENT_ROOMS[run.event.title] ?? 'sealed']} {deed}>
+          {#snippet head()}<p class="story">{run!.event!.story}</p>{/snippet}
+          <div class="cards">
+            {#each run!.event!.options as option, i}
+              <button class={['card', { picked: picked === String(i) }]} disabled={!canChoose(run!, option.effects)} onclick={() => decide(toneOf(option.effects), (s) => chooseOption(s, i), String(i))}>
+                <span class="medal"><Icon name={optionIcon(option.effects)} size="2rem" /></span>
+                <b>{option.label}</b>
+                {#if option.hidden}
+                  <span>{option.hidden}</span>
+                {:else}
+                  {#each option.effects as e}
+                    <span class={isBad(e) ? 'bad' : 'up'}>{describe(e)}</span>
+                  {:else}
+                    <span>Nothing happens.</span>
+                  {/each}
+                {/if}
+              </button>
+            {/each}
+          </div>
+        </DungeonRoom>
+      {:else if run.phase === 'campfire'}
+        <DungeonRoom kind="camp" title="Campfire" tone="#ffb46a" {deed}>
+          {#snippet head()}<p>Rest, or work on one of your buffs.</p>{/snippet}
+          <button class={['card', 'rest', { picked: picked === 'rest' }]} onclick={() => decide('heal', rest, 'rest')}>
+            <span class="medal"><Icon name="heart" size="1.8rem" /></span>
+            <b>Rest</b>
+            <span>Heal to full HP</span>
+          </button>
+          {#if run!.buffs.some((owned) => !owned.plus)}
+            <div class="upgrades">
+              {#each run!.buffs as owned, i}
+                {#if !owned.plus}
+                  <button class={['card', 'tile', { legendary: buffDef(owned.id)!.legendary, picked: picked === owned.id }]} onclick={() => decide('buff', (s) => upgradeBuff(s, i), owned.id)}>
+                    <span class="medal"><Icon name={BUFF_ICONS[owned.id]!} size="1.8rem" /></span>
+                    <b>{label(owned)}+</b>
+                    <span class="up">→ {effect(owned.id, true)}</span>
+                  </button>
+                {/if}
+              {/each}
+            </div>
+          {/if}
+        </DungeonRoom>
       {:else if run.result}
-        <span class={['emblem', run.result.won ? 'gold' : 'bad-end']}><Icon name={run.result.won ? 'crown' : 'skull'} size="5rem" /></span>
-        <h3 class={run.result.won ? 'won' : 'lost'}>{run.result.won ? 'Dungeon cleared!' : 'Run failed'}</h3>
-        {#if run.result.won}
-          <p class="gain">+{format(run.result.coins)} coins</p>
-          <p class="gain">+{format(run.result.xp)} XP</p>
-          {#if run.result.first && soulOf(run.tier)}<p class="souls"><Icon name="soul" /> The soul of {soulOf(run.tier)!.boss} is yours</p>{/if}
-        {:else}
-          <p><small>You leave with nothing this time.</small></p>
-        {/if}
-        <button onclick={() => act(closeRun)}>Back to the dungeons</button>
+        <DungeonRoom kind={run.result.won ? 'victory' : 'defeat'} title={run.result.won ? 'Dungeon cleared!' : 'Run failed'} tone={run.result.won ? '#ffe08a' : '#ff7a7a'}>
+          {#if run!.result!.won}
+            <div class="note loot">
+              <p class="gain">+{format(run!.result!.coins)} coins</p>
+              <p class="gain">+{format(run!.result!.xp)} XP</p>
+              {#if run!.result!.first}
+                <p class="gain aether"><Icon name="aether" /> +{run!.tier} Aether</p>
+                {#if soulOf(run!.tier)}<p class="souls" style:color={soulOf(run!.tier)!.colour}><Icon name="soul" /> The soul of {soulOf(run!.tier)!.boss} is yours</p>{/if}
+              {/if}
+            </div>
+          {:else}
+            <p class="note">You leave with nothing this time.</p>
+          {/if}
+          <button class="onward" onclick={() => act(closeRun)}>Back to the dungeons</button>
+        </DungeonRoom>
       {/if}
     </div>
 
@@ -292,16 +352,6 @@
   .locked .scene { filter: grayscale(1) brightness(0.55); }
   .entry.locked .scene > svg { filter: brightness(0) !important; }
   .seal { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; color: #e8e2d6; filter: drop-shadow(0 2px 6px #000); }
-  .emblem { display: flex; justify-content: center; color: var(--muted); }
-  .emblem.gold { color: var(--gold); }
-  .emblem.shop { color: #6ee7a0; }
-  .emblem.event { color: #c79bff; }
-  .emblem.bad-end { color: #ff6b6b; }
-  .fire { width: 6rem; height: 6rem; align-self: center; filter: drop-shadow(0 0 16px #f0893b99); }
-  .flame { transform-origin: 30px 48px; animation: flicker 0.9s ease-in-out infinite alternate; }
-  .flame.inner { animation-duration: 0.55s; }
-  @keyframes flicker { to { transform: scale(0.92, 1.08) skewX(3deg); } }
-  @media (prefers-reduced-motion: reduce) { .flame { animation: none; } }
   .glint { color: #7fe7e0; font-weight: 600; }
   .notice { color: #7fe7e0; }
   .story { color: var(--muted); }
@@ -358,12 +408,33 @@
   /* The ancient boss reaches beyond its box with wings and horns. */
   .foe.ancient { padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
   .rage { color: #ff6b6b; font-weight: 600; }
-  .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
-  .card { display: flex; flex-direction: column; gap: 0.4rem; width: 12rem; min-height: 6rem; justify-content: center; align-items: center; align-self: center; }
-  .card span { color: var(--muted); font-size: 0.85rem; }
+  .cards { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 0.6rem; width: 100%; }
+  .card { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 8rem; max-width: 12rem; min-width: 0; min-height: 8rem; justify-content: flex-start; align-items: center; padding-block: 0.7rem; }
+  .card b { font-size: 1.15rem; font-weight: 400; }
+  .card span { color: #b8b4d0; font-size: 0.95rem; line-height: 1.2; }
+  .card .medal { display: grid; place-items: center; width: 3rem; height: 3rem; color: #e4d4ff; background: #0c0a1c; border: 3px solid #3c3268; box-shadow: inset 0 0 12px #6a4ac0aa; }
   .card .up { color: #6ee7a0; }
+  .card .bad { color: #ff8080; }
+  .card .price { margin-top: auto; font-size: 1.1rem; color: #7fe7e0; }
+  .card:hover:not(:disabled) .medal { border-color: #c8b0ff; }
+  /* Many buffs can be upgraded, so those and resting lie flat: the sign on the left, the words beside it. */
+  .upgrades { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; width: 100%; }
+  .card.tile, .card.rest { display: grid; grid-template-columns: auto 1fr; align-content: center; column-gap: 0.7rem; row-gap: 0.1rem; max-width: none; min-height: 0; padding: 0.3rem 0.5rem; text-align: left; justify-items: start; }
+  .tile .medal, .rest .medal { grid-row: span 2; align-self: center; width: 2.6rem; height: 2.6rem; }
+  .card.tile { flex: 0 1 14.5rem; }
+  .tile b { font-size: 1.05rem; }
+  .card.rest { flex: none; width: 18rem; border-color: #c87a30; }
+  .rest .medal { color: #ff8a90; }
+  .card.picked { outline: 3px solid #fff2a8; box-shadow: 0 0 24px #ffd45a; }
+  .card.sold { opacity: 0.45; }
   .legendary { border-color: var(--gold); }
   .legendary b { color: var(--gold); }
+  .legendary .medal { color: var(--gold); border-color: #8a6a1c; box-shadow: inset 0 0 14px #ffb020aa; }
+  .onward { padding-inline: 1.6rem; }
+  .loot { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+  .gain.aether { color: #7fe7e0; }
+  .stage p { font-size: 1.15rem; }
+  .story { max-width: 34rem; color: #e0dcf0 !important; }
   .giveup { margin-top: auto; }
   .hp { position: relative; }
   .arts { display: flex; justify-content: center; gap: 0.5rem; }
@@ -375,7 +446,5 @@
   .buff small { display: block; }
   .buff.legendary { border-color: var(--gold); }
   .buff b { display: block; font-size: 0.85rem; }
-  .won { color: #6ee7a0; font-size: 1.6rem; }
-  .lost { color: #ff6b6b; font-size: 1.6rem; }
   .gain { color: var(--gold); font-size: 1.2rem; }
 </style>
