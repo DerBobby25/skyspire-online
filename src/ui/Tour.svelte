@@ -3,7 +3,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
 
-  type Tab = 'tower' | 'dungeon' | 'skills' | 'raids';
+  type Tab = 'tower' | 'dungeon' | 'skills' | 'souls' | 'shop' | 'raids';
   interface Step {
     tab: Tab;
     /** The part of the page it is about. */
@@ -22,7 +22,7 @@
       text: [
         'Your hero fights on their own and earns XP and coins. Every level-up gives a skill point.',
         'Hover over a stat to see what it means. If you die, you respawn after 10 seconds.',
-        'Sword arts you have learned appear below. They fire on their own; clicking one first makes it 25% stronger.',
+        'Sword arts you have learned appear below. Click one to use it; with the upgrade from the Shop they also fire on their own.',
         'The pencil changes your name and looks.',
       ],
     },
@@ -32,7 +32,7 @@
       title: 'Floors and bosses',
       text: [
         'Defeat 10 monsters to find the boss room. You have 30 seconds to beat the boss, and winning opens the next floor.',
-        'Auto-advance challenges bosses for you. Turn it off to stay and farm. A defeat turns it off by itself, and dying to normal monsters sends you one floor down.',
+        'Auto-advance, sold in the Shop, challenges bosses for you. Turn it off to stay and farm. A defeat turns it off by itself, and dying to normal monsters sends you one floor down.',
         'Overkill: a hit much stronger than a fresh monster counts for several of them, up to 10.',
         'Enemies can block and evade too. Accuracy counters evasion.',
       ],
@@ -59,7 +59,7 @@
       text: [
         'Monsters sometimes drop relics, bosses much more often. Equip up to 5. Rarer ones have more and stronger effects and can give bonus skill ranks.',
         'Drag them around, Shift-click to equip or take off, Ctrl-click to sell, or drag them onto the shop.',
-        'Weaker rarities can be sold automatically. When the inventory is full, the weakest relic is sold.',
+        'With Auto-sell from the Shop, weaker rarities are sold at once. When the inventory is full, the weakest relic is sold.',
       ],
     },
     {
@@ -67,7 +67,7 @@
       target: '.tools',
       title: 'Currencies and tools',
       text: [
-        'Your coins and Boss Souls, then the system log and the settings.',
+        'Your coins and Aether, which you spend in the Shop, then the system log and the settings.',
         'Behind the gear button are the volume of each sound, and Export save and Import save to move your progress to another device.',
       ],
     },
@@ -94,7 +94,7 @@
       text: [
         'A dungeon opens at floor 10, then every 10 floors, and every 50 after floor 100. Each asks for more strength than the floor that opened it.',
         'Entering freezes your gear, skills and relics, and the tower pauses while you are inside.',
-        'The first clear gives a Boss Soul and leaves a grave behind. A beaten dungeon rests for 20 minutes.',
+        'The first clear claims the boss\'s soul, to offer in the Soul Offering tab, and leaves a grave behind. A beaten dungeon rests for 20 minutes.',
       ],
     },
     {

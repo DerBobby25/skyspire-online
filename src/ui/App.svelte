@@ -43,6 +43,11 @@
   import Fallen from './Fallen.svelte';
   import EnemyStats from './EnemyStats.svelte';
   import HeroStats from './HeroStats.svelte';
+  import SoulOffering from './SoulOffering.svelte';
+  import { flashOnUse } from './artFlash';
+  import Shop from './Shop.svelte';
+  import { aether } from '../game/engine';
+  import { offeredSouls, ownedSouls, soulSlots } from '../game/souls';
   import { flare, flash } from './flare';
   import { glide, paced } from './frames';
   import DamageNumbers, { showHits } from './DamageNumbers.svelte';
@@ -117,7 +122,7 @@
   let dungeonFigure = $state<HTMLDivElement>();
   let dungeonSprite = $state<HTMLDivElement>();
   // A run in progress is where the player left off.
-  let tab = $state<'tower' | 'dungeon' | 'skills' | 'raids'>(inDungeon(game) ? 'dungeon' : 'tower');
+  let tab = $state<'tower' | 'dungeon' | 'skills' | 'souls' | 'shop' | 'raids'>(inDungeon(game) ? 'dungeon' : 'tower');
   // The gate turns menacing while a boss is being fought.
   let bossFight = $derived(
     tab === 'tower'
@@ -125,7 +130,12 @@
       : tab === 'dungeon' && view.dungeon.run?.phase === 'fight' && currentRoom(view.dungeon.run)?.kind === 'boss',
   );
   // Behind the dungeon tab: the landscape of the run, or of the newest dungeon.
-  let walled = $derived(tab === 'raids' || tab === 'skills' || (tab === 'dungeon' && !view.dungeon.run));
+  /** How many more souls could be offered right now. */
+  let openPlaces = $derived.by(() => {
+    const owned = ownedSouls(view.dungeon.cleared).length;
+    return Math.min(owned, soulSlots(owned)) - offeredSouls(view.dungeon.cleared, view.dungeon.offered).length;
+  });
+  let walled = $derived(tab === 'raids' || tab === 'skills' || tab === 'souls' || tab === 'shop' || (tab === 'dungeon' && !view.dungeon.run));
   let scenery = $derived(
     tab !== 'dungeon' ? info : floorInfo(view.dungeon.run?.tier ?? unlockedTiers(view.highestFloor).at(-1) ?? nextTier(view.highestFloor)),
   );
@@ -150,7 +160,7 @@
     // A page nobody is looking at draws no frames, so there is a time limit as well.
     const drawn = () => new Promise((done) => (requestAnimationFrame(() => requestAnimationFrame(done)), setTimeout(done, 500)));
     void (async () => {
-      for (const next of ['dungeon', 'raids', 'skills', 'tower'] as const) {
+      for (const next of ['dungeon', 'raids', 'skills', 'souls', 'shop', 'tower'] as const) {
         if (document.hidden) break;
         tab = next;
         await drawn();
@@ -549,12 +559,19 @@
         <Icon name="hero" /> Skills
         {#if skillPoints(view) > 0}<span class="badge" title="Free skill points">{format(skillPoints(view))}</span>{/if}
       </button>
+      <button class={['soultab', { on: tab === 'souls' }]} aria-pressed={tab === 'souls'} onclick={() => (tab = 'souls')}>
+        <Icon name="soul" /> Soul Offering
+        {#if openPlaces > 0}<span class="badge" title="Souls that could be offered">{openPlaces}</span>{/if}
+      </button>
+      <button class={['shoptab', { on: tab === 'shop' }]} aria-pressed={tab === 'shop'} onclick={() => (tab = 'shop')}>
+        <Icon name="gem" /> Shop
+      </button>
       <button class={['challenge', { on: tab === 'dungeon' }]} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
       <button class={['raid', { on: tab === 'raids' }]} aria-pressed={tab === 'raids'} onclick={() => (tab = 'raids')}><Icon name="raid" /> Raids</button>
     </nav>
     <div class="tools">
       <CurrencyPlate kind="coins" amount={format(view.coins)} />
-      <CurrencyPlate kind="souls" amount={String(view.dungeon.souls)} />
+      <CurrencyPlate kind="aether" amount={String(aether(view))} />
       <button aria-label="System log" title="System log" aria-pressed={showLog} class={["icon-button", { on: showLog }]} onclick={() => (showLog = !showLog)}><Icon name="page" size="1.45em" /></button>
       <Settings onexport={exportSave} onimport={importSave} onreset={reset} />
       {#if !warming}
@@ -580,6 +597,18 @@
   {#if tab === 'skills'}
     <section class="page skills">
       <SkillTree {view} {act} />
+    </section>
+  {/if}
+
+  {#if tab === 'souls'}
+    <section class="page">
+      <SoulOffering {view} {act} />
+    </section>
+  {/if}
+
+  {#if tab === 'shop'}
+    <section class="page">
+      <Shop {view} {act} />
     </section>
   {/if}
 
@@ -626,14 +655,14 @@
       {#each artIds.filter((id) => hasArt(view, id)) as id (id)}
         {const left = $derived(view.arts[id].cooldown)}
         <div class="tile">
-          <button class="art" disabled={!artReady(view, id)} aria-label="{ARTS[id].name}, {left > 0 ? `ready in ${Math.ceil(left)} seconds` : 'ready'}" onclick={() => act((s) => useArt(s, id, true))}>
+          <button class="art" style:position="relative" {@attach flashOnUse(left)} disabled={!artReady(view, id)} aria-label="{ARTS[id].name}, {left > 0 ? `ready in ${Math.ceil(left)} seconds` : 'ready'}" onclick={() => act((s) => useArt(s, id))}>
             <SkillIcon {id} />
             <span class="cost">{left > 0 ? `${Math.ceil(left)}s` : 'Ready'}</span>
           </button>
           <div class="tip" role="tooltip">
             <b>{ARTS[id].name}</b>
             {skillDef(id)!.effect}.
-            <span>Cooldown {ARTS[id].cooldown}s. {view.autoArts ? 'It fires on its own; clicking first makes it 25% stronger.' : 'Click to use it, 25% stronger than on automatic.'}</span>
+            <span>Cooldown {ARTS[id].cooldown}s. {view.autoArts ? (id === 'wind' ? 'It fires on its own once none of its healing would be wasted.' : 'It fires on its own as soon as it is ready.') : 'Click to use it.'}</span>
           </div>
         </div>
       {:else}
@@ -641,10 +670,12 @@
       {/each}
     </div>
     {#if artIds.some((id) => hasArt(view, id))}
-      <label class="auto-arts">
-        <input type="checkbox" checked={view.autoArts} onchange={(e) => act((s) => (s.autoArts = e.currentTarget.checked))} />
-        Use sword arts automatically
-      </label>
+      {#if view.shop.owned.arts}
+        <label class="auto-arts">
+          <input type="checkbox" checked={view.autoArts} onchange={(e) => act((s) => (s.autoArts = e.currentTarget.checked))} />
+          Use sword arts automatically
+        </label>
+      {/if}
     {/if}
   </section>
 
@@ -667,7 +698,7 @@
     <div class={['mount', { floating: summit && view.fight.isBoss }]}>
       <div class="sway">
         <div bind:this={sprite} class={['foe', { boss: view.fight.isBoss, summit, sealed, dead: view.wait > 0 }]}>
-          <MonsterStage theme={info.index} index={view.fight.enemyIndex} rank={summit ? 'summit' : view.fight.isBoss ? 'boss' : 'monster'} view={summit ? [-4, -24, 128, 120] : [0, 0, 120, 100]} shadow={summit ? null : view.fight.isBoss ? { colour: info.color, drop: 0 } : { colour: '#0008', drop: 8 }} />
+          <MonsterStage burning={(view.fight.burn ?? 0) > 0 && view.wait <= 0} theme={info.index} index={view.fight.enemyIndex} rank={summit ? 'summit' : view.fight.isBoss ? 'boss' : 'monster'} view={summit ? [-4, -24, 128, 120] : [0, 0, 120, 100]} shadow={summit ? null : view.fight.isBoss ? { colour: info.color, drop: 0 } : { colour: '#0008', drop: 8 }} />
         </div>
       </div>
     </div>
@@ -697,6 +728,7 @@
         />
       {/if}
       <div class="row">
+        {#if view.shop.owned.advance}
         <label>
           <input type="checkbox" checked={view.autoBoss} onchange={(e) =>
               act((s) => {
@@ -707,6 +739,9 @@
           Auto-advance
           {#if view.bossCooldown > 0 && view.autoBoss}<small>(retry in {Math.ceil(view.bossCooldown)}s)</small>{/if}
         </label>
+        {:else}
+          <small>Auto-advance is sold in the Shop.</small>
+        {/if}
         <button disabled={!canChallengeBoss(view)} onclick={() => act(challengeBoss)}>Challenge {info.boss}</button>
       </div>
     {:else}
@@ -897,8 +932,8 @@
   @media (min-width: 1700px) {
     main { grid-template-columns: minmax(20rem, calc(23.5rem + var(--grow) * 0.65)) minmax(23rem, calc(28rem + var(--grow) * 0.65)) minmax(24rem, 1fr) 6rem; }
   }
-  /* Four tabs leave no room for equal side columns: each part takes what it needs, and draws in. */
-  @media (max-width: 1500px) {
+  /* Six tabs leave no room for equal side columns: each part takes what it needs, and draws in. */
+  @media (max-width: 1850px) {
     header { grid-template-columns: auto auto auto; justify-content: space-between; }
     h1 { font-size: 1.15rem; letter-spacing: 0.15em; white-space: nowrap; }
     .tools { gap: 0.4rem; }
@@ -906,7 +941,7 @@
     nav .challenge { margin-left: 0.3rem; }
   }
   /* Narrower still: the tabs get a row of their own. */
-  @media (max-width: 1250px) {
+  @media (max-width: 1500px) {
     header { grid-template-columns: auto auto; }
     nav { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
     header > nav { top: 0; }

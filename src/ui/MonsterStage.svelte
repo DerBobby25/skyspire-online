@@ -2,12 +2,19 @@
      lower edge of the space given. The parent decides on that space. -->
 <script lang="ts">
   import { marginOf, monsterScene, type Monster } from './gfx/monster/scene';
+  import { burningScene } from './gfx/souls/scene';
   import { stage } from './gfx/stage';
 
-  let { theme, index, rank = 'monster', view, shadow }: Monster = $props();
+  let { theme, index, rank = 'monster', view, shadow, burning = false }: Monster & { burning?: boolean } = $props();
 
   let margin = $derived(marginOf(rank));
-  const scene = (time: number, width: number) => monsterScene({ theme, index, rank, view, shadow }, time, width);
+  const scene = (time: number, width: number, height: number) => {
+    const sprites = monsterScene({ theme, index, rank, view, shadow }, time, width);
+    if (!burning) return sprites;
+    // The canvas reaches past the box of the figure by the margins.
+    const w = width / (1 + margin.side * 2), h = height / (1 + margin.top + margin.bottom);
+    return [...sprites, ...burningScene(time, w * margin.side, h * margin.top, w, h)];
+  };
 </script>
 
 <div class="room">

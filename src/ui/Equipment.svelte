@@ -1,8 +1,9 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { buyGear, buyMaxGear, gearCost, gearUnlocked } from '../game/engine';
+  import { buyGear, buyMaxGear, gearCost, gearUnlocked, toggleAutoBuy } from '../game/engine';
   import { format } from '../game/format';
   import { GEAR, MILESTONE, gearName } from '../game/gear';
+  import { AUTOBUY_SECONDS } from '../game/shop';
   import type { GameState } from '../game/state';
   import GearIcon from './GearIcon.svelte';
 
@@ -11,7 +12,13 @@
 </script>
 
 <div class="row">
-  <h3><Icon name="anvil" /> Equipment <small>Shift-click buys 10</small></h3>
+  <h3><Icon name="anvil" /> Equipment {#if !view.shop.owned.autobuy}<small>Shift-click buys 10</small>{/if}</h3>
+  {#if view.shop.owned.autobuy}
+    <label class="auto">
+      <input type="checkbox" checked={!view.shop.paused} onchange={(e) => act((s) => (s.shop.paused = !e.currentTarget.checked))} />
+      Auto-buy every {AUTOBUY_SECONDS[view.shop.owned.autobuy]}s
+    </label>
+  {/if}
   <button onclick={() => act(buyMaxGear)}>Buy max</button>
 </div>
 
@@ -36,6 +43,9 @@
           </span>
         </span>
       </button>
+      {#if view.shop.owned.autobuy && unlocked}
+        <input type="checkbox" aria-label="Auto-buy {item.slot}" title="Auto-buy {item.slot}" checked={!view.shop.skipped.includes(item.id)} onchange={() => act((s) => toggleAutoBuy(s, item.id))} />
+      {/if}
       <div class={['tip', { end: i % COLUMNS === COLUMNS - 1 }]} role="tooltip">
         <b>{unlocked ? `${gearName(item.id, level)} +${level}` : item.slot}</b>
         {item.effect} per upgrade
@@ -54,8 +64,10 @@
   h3 { margin: 0; font-size: 0.95rem; }
   h3 small { font-weight: normal; margin-left: 0.5rem; }
   small { color: var(--muted); }
+  .auto { display: flex; align-items: center; gap: 0.3rem; margin-inline: auto; font-size: 0.85rem; cursor: pointer; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
   .tile { position: relative; }
+  .tile > input { position: absolute; top: 4px; right: 4px; margin: 0; z-index: 2; cursor: pointer; }
   .tile > button { width: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; text-align: left; }
   .name { flex: 1; min-width: 0; line-height: 1.2; }
   .name b { display: block; }

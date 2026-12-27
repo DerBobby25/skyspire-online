@@ -3,6 +3,7 @@ import { BALANCE } from './balance';
 import { hpMultiplier, powerMultiplier, shieldBlock } from './gear';
 import { bonusRanks, relicTotals } from './relics';
 import { skillDef, type Factor, type Mod } from './skills';
+import { offeredSouls, soulPower } from './souls';
 import type { GameState } from './state';
 
 /** What the learned skills and the ranks from relics add up to. */
@@ -25,17 +26,20 @@ function skillTotals(s: GameState) {
 export function computeStats(s: GameState) {
   const { add, times } = skillTotals(s);
   const relic = relicTotals(s.equipped);
+  const soul = soulPower(offeredSouls(s.dungeon.cleared, s.dungeon.offered));
   const percent = (value: number) => 1 + value / 100;
   const speed = (1 + 0.01 * s.gear.boots + relic.speed / 100) * (1 + add('speed')) * times('speed');
   return {
     attack: powerMultiplier(s.gear.blade)
       .times(5 + 2 * (s.level - 1))
       .times((1 + add('attack')) * times('attack'))
-      .times(percent(relic.attack)),
+      .times(percent(relic.attack))
+      .times(1 + soul.glassAttack),
     maxHp: hpMultiplier(s.gear.coat)
       .times(60 + 12 * (s.level - 1))
       .times((1 + add('hp')) * times('hp'))
-      .times(percent(relic.hp)),
+      .times(percent(relic.hp))
+      .times(1 - soul.glassHp),
     attackInterval: BALANCE.heroAttackInterval / speed / (s.haste > 0 ? 2 : 1),
     critChance: Math.min(1, 0.05 + add('crit') + relic.critChance / 100),
     critMultiplier: 1.5 + add('critDamage') + 0.03 * s.gear.ring + relic.critDamage / 100,
@@ -51,7 +55,7 @@ export function computeStats(s: GameState) {
     xpMultiplier: (1 + 0.02 * s.gear.journal) * (1 + add('xp')) * times('xp') * percent(relic.xp),
     killsNeeded: Math.max(1, Math.ceil((BALANCE.killsPerFloor - Math.floor(add('kills'))) * times('kills'))),
     costMultiplier: (1 - add('cost')) * times('cost'),
-    overkillCap: BALANCE.maxOverkill + add('overkill'),
+    overkillCap: Math.round((BALANCE.maxOverkill + add('overkill')) * (1 + soul.undertow)),
     /** Attacks cannot miss. */
     sureHit: add('sureHit') > 0,
     /** Extra damage, as shares: against bosses, below 35% HP, on unhurt enemies, while below half HP, on every 5th hit. */
@@ -61,14 +65,16 @@ export function computeStats(s: GameState) {
     lastStand: add('lastStand'),
     rhythm: add('rhythm'),
     /** Share of the attack struck back when hit. */
-    counter: add('counter'),
+    counter: add('counter') + soul.thorns,
     /** Share of max HP healed by every hit that lands. */
     leech: add('leech'),
     /** Share of max HP a killing blow leaves behind, once per fight. 0 for none. */
     revive: add('revive'),
     /** Added to Second Wind's healing. */
     artHeal: add('artHeal'),
-    cooldownFactor: 1 - add('cooldown'),
+    cooldownFactor: (1 - add('cooldown')) * (1 - soul.overclock),
+    /** What the offered souls do beyond the numbers above. */
+    soul,
     bossTime: add('bossTime'),
     dropFactor: 1 + add('drop'),
   };

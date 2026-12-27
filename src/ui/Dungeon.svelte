@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { flashOnUse } from './artFlash';
+  import { soulOf } from '../game/souls';
   import {
     DUNGEON, enrageAfter, abandonRun, buyItem, canChoose, canEnter, chooseBuff, chooseOption, leaveShop, closeRun, cooldownLeft, currentRoom, difficultyFloor, dungeonArtReady,
     enterDungeon, enterRoom, nextTier, rest, runStats, unlockedTiers, upgradeBuff, useDungeonArt,
@@ -81,7 +83,7 @@
   </div>
   <small>
     Entering freezes your gear, skills and relics, and the tower pauses. HP carries over from room to room and only
-    regenerates during fights. Buffs last for one run. The first clear of each dungeon gives a Boss Soul.
+    regenerates during fights. Buffs last for one run. The first clear of each dungeon up to floor 100 claims its boss's soul.
   </small>
   <div class="list">
     <div class="entry locked" data-still>
@@ -99,7 +101,7 @@
         <b>Floor {tier} dungeon · {floorInfo(tier).theme}</b>
         <small>Boss: Ancient {floorInfo(tier).boss}</small>
         <small>Recommended strength: floor {difficultyFloor(tier) + DUNGEON.recommendedExtra}</small>
-        <small>{view.dungeon.cleared.includes(tier) ? '✔ Cleared' : 'First clear: Boss Soul and a bigger reward'}</small>
+        <small>{view.dungeon.cleared.includes(tier) ? '✔ Cleared' : tier <= 100 ? 'First clear: the boss\'s soul and a bigger reward' : 'First clear: a bigger reward'}</small>
         <button disabled={!canEnter(view, tier, now)} onclick={() => act((s) => enterDungeon(s, tier, Date.now()))}>
           {left ? `Ready in ${clock(left)}` : 'Enter'}
         </button>
@@ -122,7 +124,7 @@
         <h3>{enemyName}</h3>
         <div class="monster" style:--theme={info!.color}>
           <div bind:this={sprite} class={['foe', { big: room?.kind !== 'monster', ancient: room?.kind === 'boss' }]}>
-            <MonsterStage theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'ancient' : room?.kind === 'elite' ? 'elite' : 'monster'} view={room?.kind === 'boss' ? [-4, -20, 128, 116] : [0, 0, 120, 100]} shadow={room?.kind === 'monster' ? { colour: '#0008', drop: 8 } : { colour: '#ffd166', drop: 0 }} />
+            <MonsterStage burning={(run.fight.burn ?? 0) > 0 && run.fight.enemyHp.gt(0)} theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'ancient' : room?.kind === 'elite' ? 'elite' : 'monster'} view={room?.kind === 'boss' ? [-4, -20, 128, 116] : [0, 0, 120, 100]} shadow={room?.kind === 'monster' ? { colour: '#0008', drop: 8 } : { colour: '#ffd166', drop: 0 }} />
           </div>
           <DamageNumbers target="enemy" />
         </div>
@@ -207,7 +209,7 @@
         {#if run.result.won}
           <p class="gain">+{format(run.result.coins)} coins</p>
           <p class="gain">+{format(run.result.xp)} XP</p>
-          {#if run.result.first}<p class="souls"><Icon name="soul" /> +1 Boss Soul</p>{/if}
+          {#if run.result.first && soulOf(run.tier)}<p class="souls"><Icon name="soul" /> The soul of {soulOf(run.tier)!.boss} is yours</p>{/if}
         {:else}
           <p><small>You leave with nothing this time.</small></p>
         {/if}
@@ -233,10 +235,12 @@
             {const left = $derived(run!.fight!.arts[id].cooldown)}
             <button
               class="art"
+              style:position="relative"
+              {@attach flashOnUse(left)}
               disabled={!dungeonArtReady(run, id)}
-              title="{ARTS[id].name}: {skillDef(id)!.effect}. Cooldown {ARTS[id].cooldown}s. {view.autoArts ? 'It fires on its own; clicking first makes it 25% stronger.' : 'Click to use it, 25% stronger than on automatic.'}"
+              title="{ARTS[id].name}: {skillDef(id)!.effect}. Cooldown {ARTS[id].cooldown}s. {view.autoArts ? (id === 'wind' ? 'It fires on its own once none of its healing would be wasted.' : 'It fires on its own as soon as it is ready.') : 'Click to use it.'}"
               aria-label="{ARTS[id].name}"
-              onclick={() => act((s) => useDungeonArt(s, id, true, Date.now()))}
+              onclick={() => act((s) => useDungeonArt(s, id, Date.now()))}
             >
               <SkillIcon {id} />
               <span>{left > 0 ? `${Math.ceil(left)}s` : 'Ready'}</span>
@@ -244,7 +248,7 @@
           {/each}
         </div>
       {/if}
-      {#if run.hero.arts.length}
+      {#if run.hero.arts.length && view.shop.owned.arts}
         <label class="auto-arts">
           <input type="checkbox" checked={view.autoArts} onchange={(e) => act((s) => (s.autoArts = e.currentTarget.checked))} />
           Use sword arts automatically

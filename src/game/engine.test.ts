@@ -80,6 +80,7 @@ describe('engine', () => {
     const s = newGame();
     s.highestFloor = s.floor = 40;
     s.gear.coat = 200; // survives, but does far too little damage
+    s.autoBoss = true;
     s.exploration = BALANCE.killsPerFloor;
     play(s, BALANCE.bossTimeLimit + 1);
     expect(s.highestFloor).toBe(40);
@@ -112,6 +113,7 @@ describe('block, evasion and accuracy', () => {
   it('shows misses in a fight', () => {
     const s = newGame();
     s.highestFloor = s.floor = 400; // enemies evade often up here
+    s.autoBoss = true; // a summit: only its lord is there to fight
     s.gear.coat = 1000;
     s.fight.enemyHp = new Decimal('1e30');
     play(s, 4);
@@ -248,6 +250,7 @@ describe('relics', () => {
   it('survives saving and loading', () => {
     const s = newGame();
     collectRelic(s, relic(3, 12));
+    s.shop.owned.autosell = 1;
     s.autoSell = 1;
     const loaded = deserialize(serialize(s));
     expect(loaded.equipped).toEqual(s.equipped);
@@ -322,14 +325,15 @@ describe('skills', () => {
   it('fires sword arts automatically and on click', () => {
     const s = newGame();
     s.level = 10;
+    s.autoArts = true;
     s.fight.enemyHp = new Decimal(1e9);
     learn(s, 'edge', 3);
     learn(s, 'cleave');
-    play(s, BALANCE.artAutoDelay + 0.5);
+    play(s, 0.1);
     expect(s.arts.cleave.cooldown).toBeGreaterThan(0);
     s.arts.cleave.cooldown = 0;
     const before = s.fight.enemyHp;
-    useArt(s, 'cleave', true);
+    useArt(s, 'cleave');
     expect(s.fight.enemyHp.lt(before)).toBe(true);
   });
 });
@@ -393,13 +397,14 @@ describe('automatic sword arts', () => {
     expect(ready(false).arts.cleave.cooldown).toBe(0);
   });
 
-  it('keep the switch in the save, and have it on for older saves', () => {
+  it('keep the switch in the save, and lose it without having bought it', () => {
     const s = newGame();
+    s.autoArts = true;
+    expect(deserialize(serialize(s)).autoArts).toBe(false);
+    s.shop.owned.arts = 1;
+    expect(deserialize(serialize(s)).autoArts).toBe(true);
     s.autoArts = false;
     expect(deserialize(serialize(s)).autoArts).toBe(false);
-    const old = JSON.parse(serialize(s));
-    delete old.autoArts;
-    expect(deserialize(JSON.stringify(old)).autoArts).toBe(true);
   });
 });
 

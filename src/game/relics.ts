@@ -50,6 +50,8 @@ export interface Relic {
 
 export const RELIC_SLOTS = 5;
 export const INVENTORY_SIZE = 30;
+/** With every place bought in the shop. */
+export const INVENTORY_MAX = INVENTORY_SIZE + 3 * 5;
 export const DROP_CHANCE = 0.01;
 export const BOSS_DROP_CHANCE = 0.5;
 const LEVEL_SPREAD = 3;
@@ -116,6 +118,28 @@ export function rollRelic(id: number, floor: number, boss: boolean, random = Mat
     ? choose(theme ? theme.skills : RELIC_SKILLS, random)
     : undefined;
   return { id, rarity, level, kind, name: relicName(kind, rarity, theme, random), effects, skill };
+}
+
+/** A stat the relic does not have yet. */
+function newStat(relic: Relic, random: () => number): RelicStat {
+  const free = (Object.keys(RELIC_STATS) as RelicStat[]).filter((stat) => !relic.effects.some((e) => e.stat === stat));
+  return choose(free, random);
+}
+const newRoll = (random: () => number): number => Math.round((0.85 + random() * 0.3) * 100) / 100;
+
+/** The relic with its effect at `index` replaced by another one. */
+export function rerolled(relic: Relic, index: number, random = Math.random): Relic {
+  const effect = { stat: newStat(relic, random), roll: newRoll(random) };
+  return { ...relic, effects: relic.effects.map((old, i) => (i === index ? effect : old)) };
+}
+
+/** The relic one rarity higher, with the effects and the skill that brings. */
+export function promoted(relic: Relic, random = Math.random): Relic {
+  const rarity = relic.rarity + 1;
+  const next = { ...relic, rarity, effects: [...relic.effects] };
+  while (next.effects.length < RARITIES[rarity]!.effects) next.effects.push({ stat: newStat(next, random), roll: newRoll(random) });
+  if (RARITIES[rarity]!.skillRanks && !next.skill) next.skill = choose(RELIC_SKILLS, random);
+  return next;
 }
 
 /** Summed effects of the equipped relics. */

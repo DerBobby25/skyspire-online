@@ -121,7 +121,7 @@
         : `${hit.kind === 'heal' ? '+' : hit.target === 'hero' ? '−' : ''}${formatRate(hit.amount)}`;
       const strong = hit.crit && hit.kind === 'damage';
       (strong ? crits : plain)(words, `${hit.target} ${hit.kind}${strong ? ' crit' : ''}`, 35 + Math.random() * 30, (count++ * 0.618) % 1,
-        strong ? 'crit' : hit.kind === 'damage' ? 'hit' : 'soft');
+        strong ? 'crit' : hit.kind === 'damage' || hit.kind === 'burn' ? 'hit' : 'soft');
     };
     layers[target].add(show);
     return () => {
@@ -149,6 +149,7 @@
   .layer :global(.hero) { bottom: calc(34% + var(--y) * 16%); font-size: 2.1rem; color: #ff4054; }
   /* A critical hit: much bigger, gold, on a deep orange edge. */
   .layer :global(.enemy.crit) { font-size: 3.2rem; color: #ffd23c; text-shadow: 0 0.1em 0 #d0520c, 0 0.19em 0 #0a0612; z-index: 2; }
+  .layer :global(.enemy.burn) { color: #ff8a2a; z-index: 1; }
   .layer :global(.hero.heal) { color: #52f08f; }
   .layer :global(.miss) { color: #c4d0ee; font-size: 1.7rem; }
   .layer :global(.enemy.overkill) { bottom: 60%; font-size: 1.7rem; letter-spacing: 0.1em; color: #ff8a3d; }
