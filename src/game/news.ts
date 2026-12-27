@@ -11,35 +11,52 @@ export const RELEASES: Release[] = [
     title: 'The Dungeoneering Update',
     sections: [
       {
-        heading: 'Boss Souls',
+        heading: 'Dungeons, repainted from gate to grave',
         items: [
-          'The bosses of the dungeons up to floor 100 now each leave a soul of their own, with a power of its own.',
-          'Offer them in the new Soul Offering tab: one with your first soul, a second with four souls and a third with eight.',
-          'Souls of dungeons you have already cleared are yours right away.',
+          'Pick your dungeon at its gate: it fills the screen, with the boss waiting behind it, the strength it asks for and what you stand to win.',
+          'All gates stand in a row below. Scroll through them with your mouse wheel.',
+          'Every room is a place of its own now: chests open on your spoils, the peddler tips their hat, the campfire crackles and each event has its own painted scene.',
+          'Victory and defeat end a run with a scene of their own, too.',
         ],
       },
       {
-        heading: 'Aether and the Shop',
+        heading: 'Boss Souls: take their power',
         items: [
-          'The first clear of every dungeon gives Aether, as much as its floor. Dungeons you have already cleared count too.',
-          'In the new Shop you can reroll a relic\'s effects, raise its level or make it rarer, up to Legendary.',
-          'It also sells comforts: Auto-advance, automatic sword arts, Auto-sell, Auto-buy for equipment, a bigger inventory and soul sets.',
-          'Auto-advance, automatic sword arts and Auto-sell have to be bought there now, also in older saves.',
+          'Every dungeon boss up to floor 100 now leaves behind a soul with a unique power: strike back with Thorns, freeze foes with Frostbite, set them ablaze with Wildfire and more.',
+          'Offer souls in the new Soul Offering tab to use their powers. You start with one place, get a second with four souls and a third with eight.',
+          'Already cleared some dungeons? Their souls are waiting for you.',
+        ],
+      },
+      {
+        heading: 'Aether and the new Shop',
+        items: [
+          'The first clear of every dungeon pays out Aether: the deeper the dungeon, the more you get. Past clears count too.',
+          'Reforge your favourite relics: reroll an effect, lift them to your current level or make them rarer, up to Legendary.',
+          'Buy comforts that play for you: Auto-advance, automatic sword arts, Auto-sell and Auto-buy for your equipment. Or make room with a bigger inventory and save your soul sets.',
+          'Heads up: Auto-advance, automatic sword arts and Auto-sell are now bought in the Shop, also in older saves.',
         ],
       },
       {
         heading: 'Sword arts',
         items: [
-          'Automatic sword arts fire the moment they are ready, and are as strong as clicked ones.',
-          'Automatic Second Wind waits until none of its healing would be wasted.',
-          'A sword art\'s button lights up when it goes off.',
+          'Every sword art now hits at full strength, whether you click it or it fires on its own.',
+          'Automatic arts fire the moment they are ready. Second Wind waits until none of its healing would be wasted.',
+          'An art\'s button lights up when it goes off, so you see it happen.',
+        ],
+      },
+      {
+        heading: 'A new way into the game',
+        items: [
+          'A new loading screen shows the road to the Spire, and the dungeon entrance beside it.',
+          'News, save notices and creating your hero now happen there, before the game starts. Nothing fights while you read.',
+          'The sparkle button now holds the notes of every update, newest first.',
         ],
       },
       {
         heading: 'Easier to use',
         items: [
           'Relic tiles are larger again on small windows, and the inventory scrolls on its own.',
-          'The field for selling relics in the tower is now called Sell.',
+          'The field for selling relics in the tower is now called Sell, so it is not mistaken for the Shop.',
         ],
       },
     ],
