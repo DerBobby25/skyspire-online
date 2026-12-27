@@ -45,6 +45,10 @@ const GOLD = ['#7a4e0c', '#e8b83c', '#fff0a0'];
 const panel = frame(20, 2, [[EDGE, EDGE], ['#6d7cae', '#333d66'], ['#46527e', '#262e50'], [EDGE, EDGE], ['#0a0f1e', '#1d2645']], '#121a31e6');
 rivets(panel, 2, GOLD);
 write('panel', panel);
+
+// The tower's boxes for the hero, the equipment and the relics: the hall behind them shows through a little more.
+const sheer = frame(20, 2, [[EDGE, EDGE], ['#6d7cae', '#333d66'], ['#46527e', '#262e50'], [EDGE, EDGE], ['#0a0f1e', '#1d2645']], '#121a31b3');
+write('sheer', sheer);
 // The same with a middle that lets much more through, for large areas over a landscape.
 const glass = frame(20, 2, [[EDGE, EDGE], ['#6d7cae', '#333d66'], ['#46527e', '#262e50'], [EDGE, EDGE], ['#0a0f1ea0', '#1d2645a0']], '#070b1788');
 rivets(glass, 2, GOLD);

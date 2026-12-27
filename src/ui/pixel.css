@@ -7,6 +7,8 @@
   background: none; border: 1px solid transparent; border-radius: 0;
   border-image: url('../assets/ui/panel.png') 6 fill / 18px; image-rendering: pixelated;
 }
+/* The tower's three boxes beside the fight let more of the hall through. */
+#app :is(.panel.profile, .panel.gear, .panel.relics) { border-image-source: url('../assets/ui/sheer.png'); }
 #app .lobby > .panel { border-image-source: url('../assets/ui/glass.png'); }
 #app .lobby .entry { background: none; border: 1px solid transparent; border-radius: 0; border-image: url('../assets/ui/glass.png') 6 fill / 12px; }
 /* The window into the skill tree. */

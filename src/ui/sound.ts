@@ -334,6 +334,14 @@ const SOUNDS = {
     for (const f of [523, 784, 1047, 1319, 1568, 2093]) tone('triangle', f, f * 1.002, 2.4, 0.14, 2.35);
     tone('sine', 65, 40, 1.4, 0.7, 2.35);
   },
+  // A boss steps up: a dull thud and two short, low calls, the second a half step down. Short and held back, since
+  // with Auto-advance it is heard often.
+  arrive: () => {
+    tone('sine', 95, 38, 0.3, 0.55);
+    noise('lowpass', 400, 0.18, 0.35);
+    dread(output, 110, 0.05, 0.22, 0.2, 900, 0.02);
+    dread(output, 103.8, 0.26, 0.45, 0.24, 800, 0.03);
+  },
   boss: () => notes([523, 659, 784, 1047], 0.1, 'square', 0.2),
   // The shockwave of a summit boss: an otherworldly chord that swells past and echoes away.
   wave: () => {
