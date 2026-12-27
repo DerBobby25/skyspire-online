@@ -135,7 +135,7 @@ export function newGame(): GameState {
     fight: newFight(1),
     dungeon: newDungeonProgress(),
     shop: newShop(),
-    log: ['Link established. Welcome to Skyspire Online.'],
+    log: ['Link established. Welcome to Skyspire.'],
     hits: [],
   };
 }

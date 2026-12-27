@@ -99,12 +99,10 @@
 /* The pencil beside the hero's name. */
 #app button.edit { display: flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; line-height: 1; font-size: 0.7rem; }
 
-/* The logo hangs on a sign from the top left corner of the page, framed like the panels, its right end a stair. */
+/* The name hangs on a sign from the top left corner of the page, painted as it is shown (scripts/pixel/logo.mjs). */
 #app header h1::before {
-  content: ''; position: absolute; z-index: -1; left: -1.5rem; right: -4rem; top: calc(50% - 1.8rem); height: 72px; box-sizing: border-box;
-  border-style: solid; border-color: transparent; border-width: 0 64px 0 24px;
-  border-image: url('../assets/ui/logo.png') 0 32 0 12 fill / 0 64px 0 24px; image-rendering: pixelated;
-  filter: drop-shadow(0 3px 6px #000a);
+  content: ''; position: absolute; z-index: -1; left: -1.5rem; top: calc(50% - 37px); width: 300px; height: 80px;
+  background: url('../assets/ui/logo.png'); image-rendering: pixelated; filter: drop-shadow(0 3px 6px #000a);
 }
 
 /* A golden marker points up at the open tab from below; its filled plate says the same. */

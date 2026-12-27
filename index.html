@@ -5,10 +5,11 @@
     <!-- What the loading screen is made of comes before anything else: it stays dark until all of it is there. -->
     <link rel="preload" href="/node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high" />
     <link rel="preload" href="/src/assets/loading/road.png" as="image" fetchpriority="high" />
+    <link rel="preload" href="/src/assets/loading/wordmark.png" as="image" fetchpriority="high" />
     <link rel="preload" href="/src/assets/loading/clouds.png" as="image" fetchpriority="high" />
     <link rel="preload" href="/src/assets/loading/torch.png" as="image" fetchpriority="high" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Skyspire Online</title>
+    <title>Skyspire</title>
     <style>
       @font-face { font-family: 'Jersey 10'; src: url('/node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2'); font-display: block; }
       #loading { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: #070a1c; color: #e8ecf8; font: 1.4rem 'Jersey 10', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.14em; }
@@ -34,8 +35,9 @@
       #loading .mote { width: 0.3%; aspect-ratio: 1; top: 83%; background: #e080d0; animation: rise 3.6s linear infinite; opacity: 0; }
       @keyframes rise { 15% { opacity: 0.9; } to { transform: translateY(-2200%); opacity: 0; } }
       #loading .words { position: absolute; left: 6vw; top: 9vh; display: flex; flex-direction: column; gap: 1.4rem; }
-      #loading h1 { margin: 0; font: inherit; font-size: min(7.5vw, 14vh); line-height: 0.82; letter-spacing: 0.08em; text-shadow: 0 0.07em 0 #0a0616, 0 0 0.4em #000a; }
-      #loading h1 span { display: block; color: #5ad1ff; }
+      #loading h1 { margin: 0; filter: drop-shadow(0 6px 16px #000a); }
+      /* A whole multiple of the painting, so that all its pixels are the same size. */
+      #loading h1 img { display: block; width: 376px; width: max(376px, round(down, min(33vw, 70vh), 188px)); height: auto; image-rendering: pixelated; }
       #loading [role='progressbar'] { width: min(26rem, 38vw); height: 1.1rem; padding: 3px; border: 3px solid #c8b8f0; background: #0a0616; box-shadow: 0 0 0 3px #0a0616; }
       /* Glides in the animation settings "full" and "reduced"; in "minimal" it jumps. */
       #loading [role='progressbar']::before { content: ''; display: block; height: 100%; background: linear-gradient(#a8ecff, #5ad1ff 45%, #2c8ab8); transform-origin: left; transform: scaleX(var(--share, 0)); transition: transform 0.2s linear; }
@@ -71,7 +73,7 @@
         <i class="mote" style="left: 84.6%; animation-delay: -2.4s"></i>
       </div>
       <div class="words">
-        <h1>SKYSPIRE <span>ONLINE</span></h1>
+        <h1><img src="/src/assets/loading/wordmark.png" alt="Skyspire" /></h1>
         <div role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
         <div class="told">Loading… <output>0%</output></div>
       </div>
