@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { glide } from './frames';
   import { untrack } from 'svelte';
   import { motion } from './motion.svelte';
 
@@ -35,14 +36,15 @@
     if (!trailing) return;
     trailing.style.transform = slid(target);
     if (from <= target) return;
-    run = trailing.animate([{ transform: slid(from) }, { transform: slid(target) }], {
+    const drain = trailing.animate([{ transform: slid(from) }, { transform: slid(target) }], {
       delay: HOLD * 1000,
       duration: Math.sqrt((from - target) / (PULL / 2)) * 1000,
       // Exactly a steadily growing speed.
       easing: 'cubic-bezier(0.333, 0, 0.667, 0.333)',
       fill: 'backwards',
     });
-    run.currentTime = performance.now() - began;
+    drain.currentTime = performance.now() - began;
+    run = glide(drain);
   }
 
   /** How long a hit shows as white and as a jolt of the bar. */
@@ -75,10 +77,10 @@
       if (next < target) {
         lost = { from: next, size: target - next };
         blink(lost);
-        if (motion.level === 'full') bar.animate(
+        if (motion.level === 'full') glide(bar.animate(
           [{ transform: 'none' }, { transform: 'translate(-6px, 2px)' }, { transform: 'translate(5px, -2px)' }, { transform: 'translate(-3px, 1px)' }, { transform: 'none' }],
           { duration: (IMPACT_FRAMES * 1000) / 60 },
-        );
+        ));
       }
       if (next === target) return;
       // A trail that had come to rest starts afresh; one still on its way goes on as it was.

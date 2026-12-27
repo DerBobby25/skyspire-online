@@ -44,7 +44,7 @@
   import EnemyStats from './EnemyStats.svelte';
   import HeroStats from './HeroStats.svelte';
   import { flare, flash } from './flare';
-  import { paced } from './frames';
+  import { glide, paced } from './frames';
   import DamageNumbers, { showHits } from './DamageNumbers.svelte';
   import { die, DEATH_MS } from './death';
   import Decimal from 'break_infinity.js';
@@ -196,7 +196,7 @@
     // movements at once, or both in one, would have to be worked out on every frame.
     flinch?.cancel();
     glare?.cancel();
-    flinch = foe?.animate(
+    const jerk = foe?.animate(
       [
         { transform: 'none' },
         { transform: `translateX(${-x}px)` },
@@ -207,10 +207,11 @@
       ],
       timing,
     );
+    flinch = jerk && glide(jerk);
     if (motion.level === 'full') {
       const bright = `brightness(${fresh ? (heavy ? 1.35 : 2) : crit ? (heavy ? 1.2 : 1.45) : heavy ? 1.1 : 1.3})`;
       const inner = foe.firstElementChild;
-      glare = inner?.animate([{ filter: 'none' }, { filter: bright, offset: 0.2 }, { filter: 'none' }], timing);
+      glare = inner ? glide(inner.animate([{ filter: 'none' }, { filter: bright, offset: 0.2 }, { filter: 'none' }], timing)) : undefined;
     }
   }
 
@@ -222,7 +223,7 @@
     if (stillness() || !hero?.checkVisibility()) return;
     // A new hit ends the last jolt: two at once would have to be worked out on every frame.
     jolt?.cancel();
-    jolt = hero.animate(
+    jolt = glide(hero.animate(
       [
         { transform: 'none' },
         { transform: 'translateX(-7px) rotate(-4deg)', filter: tint('brightness(1.4) sepia(1) hue-rotate(-50deg) saturate(4)') },
@@ -231,7 +232,7 @@
         { transform: 'none' },
       ],
       { duration: 240, easing: 'ease-out' },
-    );
+    ));
   }
 
   const monster = (s: GameState) => `${s.floor}-${s.fight.enemyIndex}-${s.fight.isBoss}`;

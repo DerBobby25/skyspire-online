@@ -4,6 +4,7 @@
   // and no script runs while a number is on its way.
   import { formatRate } from '../game/format';
   import type { HitEvent } from '../game/state';
+  import { glide } from './frames';
   import { motion } from './motion.svelte';
 
   type Target = HitEvent['target'];
@@ -94,9 +95,9 @@
       span.style.left = `${x}%`;
       span.style.setProperty('--y', String(y));
       const [frames, duration] = flight(way, next % 2 ? 4 : -4);
-      item.running = [span.animate(frames, { duration })];
+      item.running = [glide(span.animate(frames, { duration }))];
       if (item.white && way === 'crit' && motion.level === 'full' && !calm.matches) {
-        item.running.push(item.white.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: 220 }));
+        item.running.push(glide(item.white.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: 220 })));
       }
     };
   }
