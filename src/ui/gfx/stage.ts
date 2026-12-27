@@ -31,30 +31,37 @@ export const stage = (scene: (time: number, width: number, height: number) => Sp
   // What the card held is gone when it comes back.
   const forgotten = () => (last = '');
   canvas.addEventListener('webglcontextrestored', forgotten);
+  const seen = () => canvas.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true } as CheckVisibilityOptions);
+  /** False if the canvas is not to be seen. */
   const show = (time: number) => {
     // Nothing is worked out for what is not seen.
-    if (!canvas.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true } as CheckVisibilityOptions)) return;
+    if (!seen()) return false;
     const width = canvas.clientWidth, height = canvas.clientHeight;
-    if (!width || !height) return;
+    if (!width || !height) return false;
     const sprites = scene(time, width, height);
     // Painted anew only when the list differs from the last one: most figures change ten times a second or less.
     const now = `${width} ${height} ${devicePixelRatio} ${JSON.stringify(sprites, (key, value) => (key === 'image' ? identify(value) : value))}`;
-    if (now === last) return;
-    last = now;
-    painter.paint(sprites, width, height, devicePixelRatio);
+    if (now !== last) {
+      last = now;
+      painter.paint(sprites, width, height, devicePixelRatio);
+    }
+    return true;
   };
-  // Frames are asked for only while things move: asking alone already costs time on each one.
+  // Frames are asked for only while things move and are seen: asking alone already costs time on each one.
   const run = (time: number) => {
     frame = stands() ? 0 : requestAnimationFrame(run);
     if (!frame || time - drawn < LEAST) return;
     drawn = time;
-    show(time);
+    if (show(time)) return;
+    cancelAnimationFrame(frame);
+    frame = 0;
   };
   frame = requestAnimationFrame(run);
-  // Standing still, a look ten times a second is enough.
-  const stop = every(100, (time) => {
-    if (stands()) show(time);
-    else frame ||= requestAnimationFrame(run);
+  // Standing still, a look ten times a second is enough. Out of sight, the shared clock watches for its return.
+  const stop = every(50, (time) => {
+    if (stands()) {
+      if (time % 100 === 0) show(time);
+    } else if (!frame && show(time)) frame = requestAnimationFrame(run);
   });
   return () => {
     canvas.removeEventListener('repaint', repaint);

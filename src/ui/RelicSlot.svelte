@@ -16,7 +16,7 @@
   import { RARITIES, type Relic } from '../game/relics';
   import RelicIcon from './RelicIcon.svelte';
   import RelicMark from './RelicMark.svelte';
-  import { SLOT_FPS, SLOT_SIZE } from './pixel/relicArt';
+  import { SLOT_FPS } from './pixel/relicArt';
 
   let {
     relic, label, onpick, ondrag, ondropped, onhover,

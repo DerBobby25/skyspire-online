@@ -79,8 +79,6 @@ export const BIOMES: Biome[] = [
   { gate: THRONE, wall: '#0b0618', joint: '#ffe3a0', floor: [262, 34, 11], gap: '#c99b3b', trim: '#e8c56a', shade: '#4a3670', sky: ['#05020f', '#3b1d6e'] },
 ];
 
-export const pathOf = (points: Point[]) => `M${points.map(([x, y]) => `${x} ${y}`).join('L')}`;
-
 /** `count` places spread along the gate, each with the direction pointing out of it. */
 export function along(points: Point[], count: number) {
   const lengths = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i]![0], y - points[i]![1]));
