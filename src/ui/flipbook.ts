@@ -28,12 +28,12 @@ export const flipbook = (frames: number, seconds: number, width: number) => (nod
  * The same for a strip of pictures in the page itself: an element `frames` times as wide as what it shows. A CSS
  * animation has the whole picture around it put together anew on every screen frame, even between two steps.
  */
-export const filmstrip = (frames: number, seconds: number) => (node: HTMLElement) => {
-  if (reduced.matches) return;
+export const filmstrip = (frames: number, seconds: number, ahead = 0) => (node: HTMLElement) => {
+  if (motion.level === 'minimal' || reduced.matches) return;
   const each = stepped((seconds * 1000) / frames);
   let shown = 0;
   const stop = every(each, (time) => {
-    const frame = Math.floor(time / each) % frames;
+    const frame = Math.floor((time + ahead) / each) % frames;
     // What is hidden stands still.
     if (frame === shown || node.closest('.asleep')) return;
     node.style.transform = `translateX(${-(shown = frame) * (100 / frames)}%)`;
@@ -41,5 +41,24 @@ export const filmstrip = (frames: number, seconds: number) => (node: HTMLElement
   return () => {
     stop();
     node.style.transform = '';
+  };
+};
+
+/** For `{@attach}`: the picture in an element bobs up by `rise` percent and back, in four hard steps each way. */
+export const bobbing = (seconds: number, rise: number, ahead = 0) => (node: HTMLElement) => {
+  if (motion.level !== 'full' || reduced.matches) return;
+  const picture = node.querySelector<HTMLElement>(':scope > img:not(.level, .stats)');
+  if (!picture) return;
+  let shown = 0;
+  const stop = every(stepped((seconds * 1000) / 4), (time) => {
+    const round = (time + ahead) / (seconds * 1000), part = round % 1;
+    const step = Math.floor((Math.floor(round) % 2 ? 1 - part : part) * 4);
+    if (step === shown || node.closest('.asleep')) return;
+    // The relic sits a little high to begin with.
+    picture.style.translate = `0 ${-6 - ((rise - 6) * (shown = step)) / 4}%`;
+  });
+  return () => {
+    stop();
+    picture.style.translate = '';
   };
 };

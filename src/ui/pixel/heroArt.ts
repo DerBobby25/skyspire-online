@@ -10,7 +10,6 @@ export const HERO_PAD = 10;
 /** The part of the canvas that is given room on screen: blade and hair reach beyond the 100 by 140 of the drawing. */
 export const HERO_VIEW = '-10 -9 120 150';
 
-type Points = [number, number][];
 
 /** Frames of the idle loop and how many of them a second. */
 export const HERO_FRAMES = 16;

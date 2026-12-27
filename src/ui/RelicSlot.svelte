@@ -12,10 +12,11 @@
 
 <script lang="ts">
   import { format } from '../game/format';
+  import { bobbing, filmstrip } from './flipbook';
   import { RARITIES, type Relic } from '../game/relics';
   import RelicIcon from './RelicIcon.svelte';
-  import RelicMark from './RelicMark.svelte';
-  import { SLOT_FPS, SLOT_SIZE } from './pixel/relicArt';
+  import { levelPicture, marksPicture, PAD } from './slotPictures';
+  import { SLOT_FPS } from './pixel/relicArt';
 
   let {
     relic, label, onpick, ondrag, ondropped, onhover,
@@ -30,6 +31,13 @@
 
   let over = $state(false);
 
+  /** Keeps neighbouring relics out of step. */
+  let ahead = $derived(relic ? (relic.id % 17) * 430 : 0);
+  /** The two rarest also bob, a few hard steps up and down. */
+  let level = $derived(relic && levelPicture(format(relic.level)));
+  let marks = $derived(relic && marksPicture(relic.effects.map((effect) => effect.stat), relic.skill, relic.rarity === 5));
+  let bob = $derived(relic && relic.rarity >= 4 ? (relic.rarity === 4 ? 2.6 : 2.2) : 0);
+
   // The loop behind a rarer relic is the same for all of its rarity, so it is painted only once.
   let fx = $derived(relic && relic.rarity > 0 ? loopOf(relic.rarity) : '');
 </script>
@@ -37,7 +45,6 @@
 <button
   class={['slot', relic && `rarity-${relic.rarity}`, { filled: relic, over }]}
   style:--rarity={relic ? RARITIES[relic.rarity]!.color : null}
-  style:--offset={relic ? `${-(relic.id % 17) * 0.43}s` : null}
   aria-label={relic ? `${label}: ${relic.name}, level ${relic.level}` : `${label}: empty`}
   draggable={relic ? 'true' : 'false'}
   onclick={onpick}
@@ -62,23 +69,19 @@
   onpointerleave={() => onhover(null)}
   onfocus={(e) => relic && onhover(relic.id, e.currentTarget)}
   onblur={() => onhover(null)}
+  {@attach bob ? bobbing(bob, 16, ahead) : null}
 >
   {#if relic}
     {#if fx}
       <!-- What makes rarer relics stand out; it all lies behind the relic itself. -->
       <span class="fx" aria-hidden="true">
-        <img src={fx} alt="" draggable="false" style:width="{SLOT_FRAMES * 100}%" style:animation="slot-fx {SLOT_FRAMES / SLOT_FPS}s steps({SLOT_FRAMES}) var(--offset) infinite" />
+        <img src={fx} alt="" draggable="false" style:width="{SLOT_FRAMES * 100}%" {@attach filmstrip(SLOT_FRAMES, SLOT_FRAMES / SLOT_FPS, ahead)} />
       </span>
     {/if}
-    <span class="level">{format(relic.level)}</span>
+    <img class="level" src={level!.url} alt="" draggable="false" style:width="{level!.width}px" style:height="{level!.height}px" style:margin="{-PAD}px" />
     <RelicIcon kind={relic.kind} rarity={relic.rarity} />
     <!-- What the relic changes; a granted skill comes last, in green. -->
-    <span class="stats">
-      {#each relic.effects as effect (effect.stat)}
-        <RelicMark stat={effect.stat} />
-      {/each}
-      {#if relic.skill}<RelicMark skill={relic.skill} />{/if}
-    </span>
+    <img class="stats" src={marks!.url} alt="" draggable="false" style:width="{marks!.width}px" style:height="{marks!.height}px" style:margin="{-PAD}px" />
   {/if}
 </button>
 
@@ -94,22 +97,15 @@
   }
   .filled:hover:not(:disabled) { border-color: var(--rarity); filter: brightness(1.35); }
   /* The relic itself sits a little high, to leave the bottom row to the icons. */
-  .slot > :global(img) { width: 66%; height: 66%; translate: 0 -6%; }
-  .stats { --mark: 0.85rem; position: absolute; right: 2px; bottom: 2px; display: flex; gap: 1px; pointer-events: none; color: #e6ecff; filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 1px #000); }
-  .rarity-5 .stats { --mark: 0.72rem; gap: 0; }
+  .slot > :global(img:not(.level, .stats)) { width: 66%; height: 66%; translate: 0 -6%; }
+  /* The level and the signs are pictures; their margin takes back the room left for their shadows. */
+  .stats { position: absolute; right: 2px; bottom: 2px; pointer-events: none; }
   .slot.rarity-5 { border-color: #fff; background: #1a1030; }
-  .level { position: absolute; top: 1px; left: 4px; font-size: 0.9rem; line-height: 1.2; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; }
+  .level { position: absolute; top: 1px; left: 4px; pointer-events: none; }
   .over { outline: 2px solid var(--accent); }
 
-  /* The loop of pixel pictures behind the relic. --offset keeps neighbouring relics out of step. */
+  /* The loop of pixel pictures behind the relic. It is moved by a script on the shared clock: a CSS animation has the
+     page put together anew on every screen frame, even between two steps. */
   .fx { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
   .fx img { display: block; max-width: none; height: 100%; image-rendering: pixelated; }
-  @keyframes -global-slot-fx { to { transform: translateX(-100%); } }
-  /* The two rarest also bob, a few hard steps up and down. */
-  .rarity-4 > :global(img) { animation: float 2.6s var(--offset) steps(4) infinite alternate; }
-  .rarity-5 > :global(img) { animation: float 2.2s var(--offset) steps(4) infinite alternate; }
-  @keyframes float { to { translate: 0 -16%; } }
-  @media (prefers-reduced-motion: reduce) {
-    .fx img, .rarity-4 > :global(img), .rarity-5 > :global(img) { animation: none !important; }
-  }
 </style>

@@ -7,6 +7,27 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.3.0',
+    title: 'The performance update',
+    sections: [
+      {
+        heading: 'Much smoother',
+        items: [
+          'Monsters, heroes, backgrounds and effects are now drawn by your graphics card. Fights run far smoother, especially the Summit Lord.',
+          'Deaths, level-ups and a full relic inventory no longer cost as many frames.',
+        ],
+      },
+      {
+        heading: 'Settings',
+        items: [
+          'New frame limit: 30, 60, 120, 240 or unlimited.',
+          'The FPS counter is a little larger and follows the frame limit.',
+          'If your browser\'s hardware acceleration is off, the game now tells you and switches to minimal animations.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.2.0',
     title: 'The pixel art update',
     sections: [

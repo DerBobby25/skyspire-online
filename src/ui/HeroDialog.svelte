@@ -6,7 +6,7 @@
   import type { GearId } from '../game/gear';
   import { FACES, HAIRSTYLES, HAIR_COLORS, LOOK_SIZES, SKINS, type Look } from '../game/look';
   import { NAME_LENGTH } from '../game/state';
-  import HeroPortrait from './HeroPortrait.svelte';
+  import HeroAvatar from './HeroAvatar.svelte';
 
   let { name, held, look, gear, editing = $bindable(), onsave }: {
     name: string;
@@ -59,7 +59,7 @@
     <h2 id="hero-title">{required ? 'Who are you, climber?' : 'Change your hero'}</h2>
     <div class="columns">
       <div class="preview">
-        <HeroPortrait {gear} look={draft} />
+        <HeroAvatar {gear} look={draft} plain />
       </div>
       <div class="options">
         <!-- svelte-ignore a11y_autofocus -->

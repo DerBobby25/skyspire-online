@@ -1,6 +1,8 @@
 <!-- The gear button: everything there is to set, animations, the frame rate, sound and the save. -->
 <script lang="ts">
-  import { fps, setFpsShown } from './fps.svelte';
+  import { fps, LIMITS, setFpsLimit, setFpsShown, type Limit } from './fps.svelte';
+  import { limitStyles } from './frames';
+  import { gpu, overrule } from './gfx/gpu';
   import { MOTIONS, motion, setMotion } from './motion.svelte';
   import { CHANNELS, play, setSoundOn, setVolume, soundSettings, soundVolumes, type Channel, type Sound } from './sound';
 
@@ -12,6 +14,11 @@
   let settings = $state(soundSettings());
   let volumes = $state(soundVolumes());
   let dialog: HTMLDialogElement;
+
+  function limit(to: Limit) {
+    setFpsLimit(to);
+    limitStyles();
+  }
 
   function toggle(channel: Channel, on: boolean) {
     settings[channel] = on;
@@ -46,10 +53,23 @@
         <h3>Animations</h3>
         <div class="levels" role="group" aria-label="Animations">
           {#each MOTIONS as level (level.id)}
-            <button class={{ on: motion.level === level.id }} aria-pressed={motion.level === level.id} onclick={() => setMotion(level.id)}>{level.name}</button>
+            <button class={{ on: motion.level === level.id }} aria-pressed={motion.level === level.id} disabled={!gpu.on} onclick={() => setMotion(level.id)}>{level.name}</button>
           {/each}
         </div>
         <small>{MOTIONS.find((m) => m.id === motion.level)!.text}</small>
+        {#if !gpu.on}
+          <small>Hardware acceleration is off in your browser, so only Minimal is available. Turn it on there and restart the browser.</small>
+          <button onclick={() => overrule(true)} title="The game may run very slowly">Try the effects anyway</button>
+        {:else if gpu.overruled}
+          <small>No graphics card was found, the effects are forced on.</small>
+          <button onclick={() => overrule(false)}>Stop forcing them</button>
+        {/if}
+        <b>Frame limit</b>
+        <div class="levels limits" role="group" aria-label="Frame limit">
+          {#each LIMITS as rate (rate)}
+            <button class={{ on: fps.limit === rate }} aria-pressed={fps.limit === rate} onclick={() => limit(rate)}>{rate || 'Unlimited'}</button>
+          {/each}
+        </div>
         <label>
           <input type="checkbox" checked={fps.shown} onchange={(e) => setFpsShown(e.currentTarget.checked)} />
           <span><b>Show FPS</b><small>Frames per second, in the bottom left corner.</small></span>
@@ -114,5 +134,6 @@
   .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
   .levels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
   .levels .on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .limits { grid-template-columns: repeat(4, 1fr) auto; }
   .danger { color: #ff6b7d; border-color: #c2455a; }
 </style>
