@@ -43,6 +43,7 @@
   import Fallen from './Fallen.svelte';
   import EnemyStats from './EnemyStats.svelte';
   import HeroStats from './HeroStats.svelte';
+  import { flare, flash } from './flare';
   import DamageNumbers, { showHits } from './DamageNumbers.svelte';
   import { die, DEATH_MS } from './death';
   import Decimal from 'break_infinity.js';
@@ -594,7 +595,7 @@
   <section class={['panel', 'profile', { shake: view.respawn > 0 }]}>
     {#if view.respawn > 0}<Fallen left={view.respawn} total={BALANCE.respawnTime} />{/if}
     {#key levelFlash}
-      {#if levelFlash}<div class="levelup frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>{/if}
+      {#if levelFlash}<div class="levelup frame" aria-hidden="true" {@attach flare}></div>{/if}
     {/key}
     <div class="figure">
       <!-- What happens to the hero shows on the hero: damage and healing numbers, and the jolt. -->
@@ -615,7 +616,7 @@
     <div class="stage">
       <Bar value={view.xp.div(xpToNext(view.level)).toNumber()} color="#3b6fd4" label="XP {format(view.xp)} / {format(xpToNext(view.level))}" />
       {#key levelFlash}
-        {#if levelFlash}<div class="levelup bright" aria-hidden="true"></div>{/if}
+        {#if levelFlash}<div class="levelup bright" aria-hidden="true" {@attach flash}></div>{/if}
       {/key}
     </div>
     <div class="arts" role="group" aria-label="Sword arts">
@@ -804,41 +805,10 @@
   .panel { background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
   .stage { position: relative; }
   .profile { position: relative; }
-  .levelup {
-    position: absolute; inset: -1px; pointer-events: none; border-radius: inherit;
-    border: 2px solid var(--accent); box-shadow: 0 0 22px var(--accent), inset 0 0 22px #5ad1ff66;
-    animation: levelup 1.2s ease-out forwards;
-  }
-  /* Blending it with what is under it, as "screen", would cost a good part of the frame rate. */
-  .levelup.bright { border-radius: 4px; background: #bdeeff80; }
-  /* Around the panel the light is four narrow strips, its top, bottom and sides: one layer as large as the panel would
-     have all of it blended on every frame, though only its rim is lit. */
-  .levelup.frame { border: 0; box-shadow: none; animation: none; }
-  .frame i { position: absolute; animation: levelup 1.2s ease-out forwards; will-change: opacity; }
-  .frame i:nth-child(-n + 2) {
-    left: -22px; right: -22px; height: 46px;
-    background:
-      radial-gradient(circle 22px at 100% 22px, var(--corner)) left / 22px 100% no-repeat,
-      radial-gradient(circle 22px at 0 22px, var(--corner)) right / 22px 100% no-repeat,
-      linear-gradient(var(--rim)) center / calc(100% - 44px) 100% no-repeat;
-  }
-  .frame i:nth-child(1) { top: -22px; }
-  .frame i:nth-child(2) { bottom: -22px; scale: 1 -1; }
-  .frame i:nth-child(n + 3) { top: 24px; bottom: 24px; width: 46px; background: linear-gradient(90deg, var(--rim)); }
-  .frame i:nth-child(3) { left: -22px; }
-  .frame i:nth-child(4) { right: -22px; scale: -1 1; }
-  /* From 22px outside the panel's edge to 24px inside: the glow, the bright line and the fainter glow within. */
-  .frame {
-    --rim: #5ad1ff00, #5ad1ff12 6px, #5ad1ff29 11px, #5ad1ff52 17px, #5ad1ff80 22px, var(--accent) 22px 24px, #5ad1ff33 24px, #5ad1ff21 29px, #5ad1ff0f 35px, #5ad1ff00 46px;
-    --corner: #5ad1ff80, #5ad1ff52 5px, #5ad1ff29 11px, #5ad1ff12 16px, #5ad1ff00 22px;
-  }
-  @keyframes levelup {
-    0% { opacity: 0; }
-    15% { opacity: 1; }
-    35% { opacity: 0.35; }
-    55% { opacity: 1; }
-    100% { opacity: 0; }
-  }
+  /* Blinked by flare.ts. Hard edges only: a soft glow costs far more to mix. */
+  .levelup { position: absolute; pointer-events: none; opacity: 0; }
+  .levelup.frame { inset: -1px; border: 3px solid var(--accent); box-shadow: 0 0 0 3px #5ad1ff59, inset 0 0 0 3px #5ad1ff59; }
+  .levelup.bright { inset: 0; border-radius: 4px; background: #bdeeff80; }
   .shake { animation: shake 0.5s; }
   @keyframes shake {
     20%, 60% { transform: translateX(-10px); }
