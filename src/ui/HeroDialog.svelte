@@ -1,6 +1,6 @@
 <!--
   Who the hero is: name, face and hair. It opens by itself while the save has no name (a new game, or
-  one from before names) and can be reopened later to change things.
+  one from before names), before the game starts, and can be reopened later to change things.
 -->
 <script lang="ts">
   import type { GearId } from '../game/gear';
@@ -8,10 +8,8 @@
   import { NAME_LENGTH } from '../game/state';
   import HeroAvatar from './HeroAvatar.svelte';
 
-  let { name, held, look, gear, editing = $bindable(), onsave }: {
+  let { name, look, gear, editing = $bindable(), onsave }: {
     name: string;
-    /** Another dialog comes first, so this one does not open by itself yet. */
-    held: boolean;
     look: Look;
     gear: Record<GearId, number>;
     editing: boolean;
@@ -23,7 +21,7 @@
   let draft = $state<Look>({ skin: 0, face: 0, hair: 0, hairColor: 0 });
 
   /** A hero without a name has to be made before the game goes on. */
-  let required = $derived(!name && !held);
+  let required = $derived(!name);
   let wanted = $derived(required || editing);
 
   $effect(() => {

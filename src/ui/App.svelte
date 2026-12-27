@@ -34,9 +34,8 @@
   import RelicDrop from './RelicDrop.svelte';
   import CurrencyPlate from './CurrencyPlate.svelte';
   import { APP_VERSION, isIncompatible, isOutdated } from '../game/version';
-  import UpdateNotice from './UpdateNotice.svelte';
   import WhatsNew from './WhatsNew.svelte';
-  import { newsSince } from '../game/news';
+  import { sawNews } from './newsSeen';
   import SummitSky from './SummitSky.svelte';
   import Backdrop from './Backdrop.svelte';
   import TowerRail from './TowerRail.svelte';
@@ -64,30 +63,6 @@
   const STEP = 0.1;
   const MAX_CATCH_UP = 3600;
 
-  // Which news the player has had. Kept apart from the save and settled before loading, which moves the save
-  // on to this version whether or not the news has been read.
-  const NEWS_SEEN = 'skyspire-news-seen';
-  function lastNews(): string {
-    const stored = localStorage.getItem(NEWS_SEEN);
-    if (stored !== null) return stored;
-    let played = APP_VERSION;
-    try {
-      const save = localStorage.getItem('skyspire-save');
-      // Saves from before versions have none; someone new has nothing to catch up on.
-      if (save) played = String(JSON.parse(save).appVersion ?? '');
-    } catch {
-      // A damaged save is dealt with by loading it.
-    }
-    localStorage.setItem(NEWS_SEEN, played);
-    return played;
-  }
-  let newsSeen = $state(lastNews());
-
-  function sawNews() {
-    newsSeen = APP_VERSION;
-    localStorage.setItem(NEWS_SEEN, APP_VERSION);
-  }
-
   let game: GameState = loadGame();
   // The engine mutates `game`; the UI reads a fresh copy after each change.
   const copy = (): GameState => {
@@ -97,9 +72,6 @@
   };
   let view = $state.raw(copy());
 
-  /** An old save waits for the player's decision before anything else is asked. */
-  let outdated = $derived(isOutdated(view.appVersion));
-  let incompatible = $derived(isIncompatible(view.appVersion));
   let info = $derived(floorInfo(view.floor));
   let stats = $derived(computeStats(view));
   /** A hundredth floor, and whether the hero still stands before its closed gate. */
@@ -171,7 +143,7 @@
       onready();
     })();
   });
-  // The walkthrough comes before every other dialog: they all wait until it has been finished or skipped.
+  // What has to be settled first was settled before the game started (see Prelude.svelte); then comes the walkthrough.
   const TOURED = 'skyspire-tour-seen';
   let toured = $state(localStorage.getItem(TOURED) === '1');
 
@@ -440,6 +412,20 @@
     view = copy();
   }
 
+  /** Set once the page is about to be loaded anew. */
+  let leaving = false;
+
+  /**
+   * Back to the start, for a save that has something to settle before the game. The page is left as it is until it is
+   * gone: shown the new save, it would already ask those things over the running game.
+   */
+  function restart(next: GameState) {
+    leaving = true;
+    game = next;
+    saveGame(game);
+    location.reload();
+  }
+
   function exportSave() {
     prompt('Copy your save:', btoa(serialize(game)));
   }
@@ -451,6 +437,7 @@
       const loaded = deserialize(atob(text.trim()));
       // Refused before it replaces anything: the current progress stays.
       if (isIncompatible(loaded.appVersion)) alert('That save is from an older version and is not compatible with this one.');
+      else if (!loaded.name || isOutdated(loaded.appVersion)) restart(loaded);
       else replace(loaded);
     } catch {
       alert('That save could not be read.');
@@ -461,7 +448,7 @@
     if (!confirm('Delete all progress and start over?')) return;
     // Someone starting over meets everything as it is.
     sawNews();
-    replace(newGame());
+    restart(newGame());
   }
 
   onMount(() => {
@@ -471,7 +458,7 @@
     const stopLoop = every(100, () => {
       const now = performance.now();
       // Nothing happens while the player reads or fills in a dialog.
-      if (document.querySelector('dialog[open]')) {
+      if (leaving || document.querySelector('dialog[open]')) {
         last = now;
         return;
       }
@@ -504,20 +491,6 @@
 
 {#if !warming && toured}
   <GpuNotice />
-{/if}
-
-{#if !warming}
-  <UpdateNotice
-    open={outdated && toured}
-    {incompatible}
-    onexport={exportSave}
-    onreset={reset}
-    onkeep={() =>
-      act((s) => {
-        s.appVersion = APP_VERSION;
-        saveGame(s);
-      })}
-  />
 {/if}
 
 <svelte:window onpointerdown={unlockSound} onkeydown={unlockSound} />
@@ -564,7 +537,7 @@
         {#if openPlaces > 0}<span class="badge" title="Souls that could be offered">{openPlaces}</span>{/if}
       </button>
       <button class={['shoptab', { on: tab === 'shop' }]} aria-pressed={tab === 'shop'} onclick={() => (tab = 'shop')}>
-        <Icon name="gem" /> Shop
+        <Icon name="aether" /> Shop
       </button>
       <button class={['challenge', { on: tab === 'dungeon' }]} aria-pressed={tab === 'dungeon'} onclick={() => (tab = 'dungeon')}><Icon name="gate" /> Dungeon</button>
       <button class={['raid', { on: tab === 'raids' }]} aria-pressed={tab === 'raids'} onclick={() => (tab = 'raids')}><Icon name="raid" /> Raids</button>
@@ -576,10 +549,9 @@
       <Settings onexport={exportSave} onimport={importSave} onreset={reset} />
       {#if !warming}
   <Intro first={!toured} ontour={() => tour?.start()} />
-        <WhatsNew seen={newsSeen} held={outdated || !toured} onseen={sawNews} />
+        <WhatsNew seen={APP_VERSION} onseen={sawNews} />
         <HeroDialog
           name={view.name}
-          held={outdated || !toured || newsSince(newsSeen, APP_VERSION).length > 0}
           look={view.look}
           gear={view.gear}
           bind:editing={editingHero}
