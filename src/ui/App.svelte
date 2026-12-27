@@ -341,7 +341,17 @@
   let arrival = $state(0);
   let facingSummit = game.fight.isBoss && isSummit(game.floor);
 
+  /** Whether a boss other than a summit's stands before the hero, in the tower and in a dungeon. */
+  const towerBoss = (s: GameState) => s.fight.isBoss && !isSummit(s.floor);
+  const dungeonBoss = ({ dungeon: { run } }: GameState) => run?.phase === 'fight' && currentRoom(run)?.kind === 'boss';
+  let facingBoss = towerBoss(game);
+  let facingDungeonBoss = dungeonBoss(game);
+
   function watchFight() {
+    // A summit's lord has an arrival of its own, further down.
+    if ((towerBoss(game) && !facingBoss) || (dungeonBoss(game) && !facingDungeonBoss)) play('arrive');
+    facingBoss = towerBoss(game);
+    facingDungeonBoss = dungeonBoss(game);
     const summoned = game.fight.isBoss && isSummit(game.floor);
     if (summoned && !facingSummit) {
       play('summit');
