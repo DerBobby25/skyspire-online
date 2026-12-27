@@ -12,10 +12,10 @@ export const still = () => motion.level === 'minimal' || reduced.matches;
 
 /**
  * For `{@attach}` on a canvas: `scene` is asked for what to show at a time, in CSS pixels of the canvas, up to sixty
- * times a second while things move. It is only painted when something in it has changed. A page may only use the card
+ * times a second while things move, or with `glide` on every screen frame. It is only painted when something in it has changed. A page may only use the card
  * for so many canvases at once: a `plain` one does without, and so does a `picture`, which also never moves.
  */
-export const stage = (scene: (time: number, width: number, height: number) => Sprite[], kind?: 'picture' | 'plain') => (canvas: HTMLCanvasElement) => {
+export const stage = (scene: (time: number, width: number, height: number) => Sprite[], kind?: 'picture' | 'plain', glide = false) => (canvas: HTMLCanvasElement) => {
   // A canvas keeps the kind of context it first had, so the choice is made once.
   const painter = (!kind && gpu.on && webglPainter(canvas)) || flatPainter(canvas);
   const stands = () => kind === 'picture' || still();
@@ -54,7 +54,7 @@ export const stage = (scene: (time: number, width: number, height: number) => Sp
   const run = (time: number) => {
     if (stands() || !show(time)) sleep();
   };
-  const wake = () => (leave ??= eachFrame(run));
+  const wake = () => (leave ??= eachFrame(run, glide));
   wake();
   // Standing still, a look ten times a second is enough. Out of sight, the shared clock watches for its return.
   const stop = every(50, (time) => {

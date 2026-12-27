@@ -73,7 +73,7 @@
 </script>
 
 <div class={['backdrop', { preview }]} bind:this={box} aria-hidden="true">
-  <canvas {@attach stage(scene, preview ? 'picture' : undefined)}></canvas>
+  <canvas {@attach stage(scene, preview ? 'picture' : undefined, true)}></canvas>
 </div>
 
 <style>

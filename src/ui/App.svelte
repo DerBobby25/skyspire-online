@@ -196,7 +196,7 @@
     // movements at once, or both in one, would have to be worked out on every frame.
     flinch?.cancel();
     glare?.cancel();
-    flinch = paced(foe?.animate(
+    flinch = foe?.animate(
       [
         { transform: 'none' },
         { transform: `translateX(${-x}px)` },
@@ -206,11 +206,11 @@
         { transform: 'none' },
       ],
       timing,
-    ));
+    );
     if (motion.level === 'full') {
       const bright = `brightness(${fresh ? (heavy ? 1.35 : 2) : crit ? (heavy ? 1.2 : 1.45) : heavy ? 1.1 : 1.3})`;
       const inner = foe.firstElementChild;
-      glare = inner ? paced(inner.animate([{ filter: 'none' }, { filter: bright, offset: 0.2 }, { filter: 'none' }], timing)) : undefined;
+      glare = inner?.animate([{ filter: 'none' }, { filter: bright, offset: 0.2 }, { filter: 'none' }], timing);
     }
   }
 
@@ -222,7 +222,7 @@
     if (stillness() || !hero?.checkVisibility()) return;
     // A new hit ends the last jolt: two at once would have to be worked out on every frame.
     jolt?.cancel();
-    jolt = paced(hero.animate(
+    jolt = hero.animate(
       [
         { transform: 'none' },
         { transform: 'translateX(-7px) rotate(-4deg)', filter: tint('brightness(1.4) sepia(1) hue-rotate(-50deg) saturate(4)') },
@@ -231,7 +231,7 @@
         { transform: 'none' },
       ],
       { duration: 240, easing: 'ease-out' },
-    ));
+    );
   }
 
   const monster = (s: GameState) => `${s.floor}-${s.fight.enemyIndex}-${s.fight.isBoss}`;
