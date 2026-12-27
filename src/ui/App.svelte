@@ -44,6 +44,7 @@
   import EnemyStats from './EnemyStats.svelte';
   import HeroStats from './HeroStats.svelte';
   import { flare, flash } from './flare';
+  import { paced } from './frames';
   import DamageNumbers, { showHits } from './DamageNumbers.svelte';
   import { die, DEATH_MS } from './death';
   import Decimal from 'break_infinity.js';
@@ -195,7 +196,7 @@
     // movements at once, or both in one, would have to be worked out on every frame.
     flinch?.cancel();
     glare?.cancel();
-    flinch = foe?.animate(
+    flinch = paced(foe?.animate(
       [
         { transform: 'none' },
         { transform: `translateX(${-x}px)` },
@@ -205,10 +206,11 @@
         { transform: 'none' },
       ],
       timing,
-    );
+    ));
     if (motion.level === 'full') {
       const bright = `brightness(${fresh ? (heavy ? 1.35 : 2) : crit ? (heavy ? 1.2 : 1.45) : heavy ? 1.1 : 1.3})`;
-      glare = foe?.firstElementChild?.animate([{ filter: 'none' }, { filter: bright, offset: 0.2 }, { filter: 'none' }], timing);
+      const inner = foe.firstElementChild;
+      glare = inner ? paced(inner.animate([{ filter: 'none' }, { filter: bright, offset: 0.2 }, { filter: 'none' }], timing)) : undefined;
     }
   }
 
@@ -220,7 +222,7 @@
     if (stillness() || !hero?.checkVisibility()) return;
     // A new hit ends the last jolt: two at once would have to be worked out on every frame.
     jolt?.cancel();
-    jolt = hero.animate(
+    jolt = paced(hero.animate(
       [
         { transform: 'none' },
         { transform: 'translateX(-7px) rotate(-4deg)', filter: tint('brightness(1.4) sepia(1) hue-rotate(-50deg) saturate(4)') },
@@ -229,7 +231,7 @@
         { transform: 'none' },
       ],
       { duration: 240, easing: 'ease-out' },
-    );
+    ));
   }
 
   const monster = (s: GameState) => `${s.floor}-${s.fight.enemyIndex}-${s.fight.isBoss}`;
@@ -261,7 +263,7 @@
     }
     if (stillness() || !sprite?.checkVisibility()) return;
     // The next one appears as the beaten one is nearly gone.
-    sprite.animate(dying ? [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dying ? DEATH_MS + 100 : 300, easing: 'ease-in' });
+    paced(sprite.animate(dying ? [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dying ? DEATH_MS + 100 : 300, easing: 'ease-in' }));
   }
 
   /** A won dungeon fight stays on screen for a moment, so that the enemy is seen to fall. */
@@ -365,11 +367,11 @@
       fanfareEnds = performance.now() + FANFARE;
       arrival += 1;
       attacks = 0;
-      if (!stillness()) {
-        sprite?.animate(
+      if (sprite && !stillness()) {
+        paced(sprite.animate(
           [{ opacity: 0, transform: 'scale(0.2)', filter: 'brightness(8)' }, { opacity: 0, transform: 'scale(0.2)', offset: 0.35 }, { opacity: 1, transform: 'scale(1.15)', filter: 'brightness(3)', offset: 0.8 }, { transform: 'none' }],
           { duration: 2000, easing: 'ease-out' },
-        );
+        ));
       }
     }
     if (!summoned) arrival = 0;

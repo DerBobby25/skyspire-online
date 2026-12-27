@@ -1,5 +1,6 @@
 // The death of a beaten monster. The fight goes on at once, so what dies is a still copy of the monster laid over
 // the one that follows; the game itself does not wait.
+import { eachFrame, paced } from './frames';
 import { bezier } from './gfx/bezier';
 import { motion } from './motion.svelte';
 
@@ -29,7 +30,7 @@ export function die(foe: HTMLElement): void {
   // It collapses onto the floor. Only what the graphics card can animate by itself: cutting the figure off at the
   // floor instead would have it drawn anew on every frame.
   const sunk = { opacity: 0, transform: 'translateY(4%) scale(1.15, 0.35)' };
-  const run = ghost.animate(
+  const run = paced(ghost.animate(
     full
       ? [
           { transform: 'none', filter: 'brightness(5)' },
@@ -39,7 +40,7 @@ export function die(foe: HTMLElement): void {
         ]
       : [{ opacity: 1, transform: 'none' }, sunk],
     { duration: DEATH_MS, easing: 'ease-in', fill: 'forwards' },
-  );
+  ));
   run.onfinish = run.oncancel = () => ghost.remove();
   if (full) burst(ghost);
 }
@@ -49,12 +50,11 @@ const out = bezier(0, 0, 0.58, 1), into = bezier(0.42, 0, 1, 1);
 /** The canvas the splinters are painted on, and where on it they start. */
 const FIELD = { width: 520, height: 300, x: 260, y: 200 };
 let field: HTMLCanvasElement | undefined;
-let flying = 0;
+let landed: (() => void) | undefined;
 
 /**
- * Square splinters flying off the middle of the figure and falling. They move sixty times a second, like the rest of
- * the figures: an animation of the browser's moves them on every screen frame, and on fast screens that made the frame
- * rate drop with every death.
+ * Square splinters flying off the middle of the figure and falling, painted on one canvas. An element of its own for
+ * each, moved by the browser, made the frame rate drop with every death.
  */
 function burst(ghost: HTMLElement): void {
   if (!field) {
@@ -63,7 +63,7 @@ function burst(ghost: HTMLElement): void {
   }
   const canvas = field;
   ghost.after(canvas);
-  cancelAnimationFrame(flying);
+  landed?.();
   const ratio = devicePixelRatio;
   canvas.width = Math.round(FIELD.width * ratio);
   canvas.height = Math.round(FIELD.height * ratio);
@@ -73,13 +73,12 @@ function burst(ghost: HTMLElement): void {
     return { x: Math.cos(angle) * reach * 1.4, y: Math.sin(angle) * reach, size: i % 3 ? 8 : 12, colour: i % 2 ? '#fff' : '#ffd45a' };
   });
   const began = performance.now();
-  let drawn = 0;
   const fly = (now: number) => {
     const t = Math.max(0, now - began) / (DEATH_MS + 100);
-    if (t >= 1) return canvas.remove();
-    flying = requestAnimationFrame(fly);
-    if (now - drawn < 1000 / 60 - 2) return;
-    drawn = now;
+    if (t >= 1) {
+      landed?.();
+      return canvas.remove();
+    }
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.clearRect(0, 0, FIELD.width, FIELD.height);
     // Up and out, slowing down; then falling, faster and faster, and fading.
@@ -94,5 +93,6 @@ function burst(ghost: HTMLElement): void {
       c.fillRect(x, y, shard.size, shard.size);
     }
   };
+  landed = eachFrame(fly);
   fly(began);
 }
