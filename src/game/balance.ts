@@ -1,12 +1,13 @@
+import { memo } from './memo';
 import Decimal from 'break_infinity.js';
-import { isSummit } from './floors';
+import { FLOORS_PER_THEME, isSummit } from './floors';
 
 /** Tuning numbers for combat and floors. Equipment is in gear.ts, skills in skills.ts. */
 export const BALANCE = {
   heroAttackInterval: 1 / 1.5,
   enemyAttackInterval: 1,
   /** Most monsters a single hit can count for. */
-  maxOverkill: 10,
+  maxOverkill: 7,
   /** Pause after the boss timer runs out. */
   defeatDelay: 3,
   /** Pause after the hero dies. */
@@ -38,7 +39,7 @@ export const BALANCE = {
   bossTimeLimit: 30,
   bossRetryDelay: 30,
   enemyHpBase: 34,
-  enemyHpGrowth: 1.19,
+  enemyHpGrowth: 1.2,
   /** Extra HP of the tower's normal monsters. Bosses and dungeons are measured without it. */
   monsterHpFactor: 1.15,
   enemyDamageGrowth: 1.145,
@@ -47,7 +48,7 @@ export const BALANCE = {
   bossHpFactorStart: 7,
   bossHpFactorStep: 3,
   bossHpFactor: 12,
-  bossDamageFactor: 2.3,
+  bossDamageFactor: 1.9,
   bossRewardFactor: 10,
   /** A summit boss compared to a normal boss of the same floor. */
   summitHpFactor: 6.42,
@@ -57,19 +58,55 @@ export const BALANCE = {
   summitRepeatReward: 1,
   /** How much stronger a sword art is than its plain numbers, clicked or not. */
   artPower: 1.25,
+  killCoinsBase: 2,
+  killCoinsGrowth: 1.16,
+  killXpBase: 4,
+  /** XP from a level to the next: `xpBase * level ^ xpExponent`. */
+  xpBase: 10,
+  xpExponent: 1.6,
+  enemyDamageBase: 3,
+  /** The hero without anything on: a base plus a step per level. */
+  attackBase: 5,
+  attackPerLevel: 1.4,
+  hpBase: 60,
+  hpPerLevel: 8,
+  /** What a level of blade, coat and shield multiplies by, and what every milestone adds on top. */
+  bladeGrowth: 1.08,
+  coatGrowth: 1.067,
+  shieldGrowth: 1.195,
+  milestoneFactor: 2,
+  /** Crescent Cleave against a boss, as a share of what it does to monsters. */
+  cleaveBossShare: 0.25,
+  /** The boss that ends a theme, every tenth floor, compared with the others. */
+  themeBossHp: 1.4,
+  themeBossDamage: 1.1,
+  /** Bosses and dungeon enemies hit this much harder with every floor between the two, compounding. */
+  bossRamp: 1.008,
+  bossRampFrom: 10,
+  bossRampUntil: 150,
+  /** Against bosses: the share of regeneration and of healing by hits that is left, and the most attacks that miss. */
+  bossHealShare: 0.7,
+  bossMaxMiss: 0.53,
 };
 
-export const enemyMaxHp = (floor: number): Decimal => Decimal.pow(BALANCE.enemyHpGrowth, floor - 1).times(BALANCE.enemyHpBase);
+export const enemyMaxHp: (floor: number) => Decimal = memo(
+  () => BALANCE.enemyHpGrowth * 1e6 + BALANCE.enemyHpBase,
+  (floor) => Decimal.pow(BALANCE.enemyHpGrowth, floor - 1).times(BALANCE.enemyHpBase),
+);
 export const monsterMaxHp = (floor: number): Decimal => enemyMaxHp(floor).times(BALANCE.monsterHpFactor);
+const themeBoss = (floor: number): boolean => floor % FLOORS_PER_THEME === 0 && !isSummit(floor);
 export const bossMaxHp = (floor: number): Decimal =>
   enemyMaxHp(floor).times(
     Math.min(BALANCE.bossHpFactor, BALANCE.bossHpFactorStart + BALANCE.bossHpFactorStep * (floor - 1)) *
-      (isSummit(floor) ? BALANCE.summitHpFactor : 1),
+      (isSummit(floor) ? BALANCE.summitHpFactor : themeBoss(floor) ? BALANCE.themeBossHp : 1),
   );
+/** What the depth of the Spire adds to the blows of bosses and of everything in a dungeon. */
+export const bossRamp = (floor: number): number =>
+  BALANCE.bossRamp ** Math.max(0, Math.min(floor, BALANCE.bossRampUntil) - BALANCE.bossRampFrom);
 export const bossTimeLimit = (floor: number): number =>
   BALANCE.bossTimeLimit * (isSummit(floor) ? BALANCE.summitTimeFactor : 1);
 export const bossDamageFactor = (floor: number): number =>
-  BALANCE.bossDamageFactor * (isSummit(floor) ? BALANCE.summitDamageFactor : 1);
+  BALANCE.bossDamageFactor * bossRamp(floor) * (isSummit(floor) ? BALANCE.summitDamageFactor : themeBoss(floor) ? BALANCE.themeBossDamage : 1);
 /** Block value of an enemy, a growing share of its HP so it stays relevant. */
 export const enemyBlock = (floor: number): Decimal =>
   enemyMaxHp(floor).times(
@@ -93,8 +130,17 @@ export const afterBlock = (damage: Decimal, block: Decimal): Decimal =>
 export const healPerSecond = (maxHp: Decimal, share: number): Decimal =>
   maxHp.times(share * Math.min(1, Decimal.pow(maxHp.div(BALANCE.regenFullUpTo), -BALANCE.regenFalloff).toNumber()));
 
-export const enemyDamage = (floor: number): Decimal => Decimal.pow(BALANCE.enemyDamageGrowth, floor - 1).times(3);
-export const killCoins = (floor: number): Decimal => Decimal.pow(1.15, floor - 1).times(2);
-export const killXp = (floor: number): Decimal => Decimal.pow(BALANCE.killXpGrowth, floor - 1).times(4);
+export const enemyDamage: (floor: number) => Decimal = memo(
+  () => BALANCE.enemyDamageGrowth * 1e6 + BALANCE.enemyDamageBase,
+  (floor) => Decimal.pow(BALANCE.enemyDamageGrowth, floor - 1).times(BALANCE.enemyDamageBase),
+);
+export const killCoins: (floor: number) => Decimal = memo(
+  () => BALANCE.killCoinsGrowth * 1e6 + BALANCE.killCoinsBase,
+  (floor) => Decimal.pow(BALANCE.killCoinsGrowth, floor - 1).times(BALANCE.killCoinsBase),
+);
+export const killXp: (floor: number) => Decimal = memo(
+  () => BALANCE.killXpGrowth * 1e6 + BALANCE.killXpBase,
+  (floor) => Decimal.pow(BALANCE.killXpGrowth, floor - 1).times(BALANCE.killXpBase),
+);
 
-export const xpToNext = (level: number): Decimal => new Decimal(10 * Math.pow(level, 1.5));
+export const xpToNext = (level: number): Decimal => new Decimal(BALANCE.xpBase * Math.pow(level, BALANCE.xpExponent));

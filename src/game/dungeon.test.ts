@@ -1,14 +1,12 @@
+import { computeStats } from './stats';
 import { describe, expect, it } from 'vitest';
 import Decimal from 'break_infinity.js';
-import { reward,
-  abandonRun, buyItem, canChoose, canEnter, chooseBuff, chooseOption, leaveShop, closeRun, difficultyFloor, dungeonTick, enterDungeon, enterRoom, inDungeon,
-  reachable, rest, runStats, unlockedTiers, upgradeBuff, DUNGEON,
-} from './dungeon';
-import { gainXp } from './engine';
+import { reward, abandonRun, buyItem, canChoose, canEnter, chooseBuff, chooseOption, leaveShop, closeRun, difficultyFloor, dungeonTick, enterDungeon, enterRoom, inDungeon, reachable, rest, runStats, unlockedTiers, upgradeBuff, DUNGEON } from './dungeon';
+import { gainXp, challengeBoss } from './engine';
 import { EVENTS, rollShop } from './dungeonEvents';
 import { ROOM_GAP, generateMap, MAP_ROWS, paths } from './dungeonMap';
 import { deserialize, serialize } from './save';
-import { newGame, type GameState } from './state';
+import { newGame, type GameState, newFight } from './state';
 
 function ready(): GameState {
   const s = newGame();
@@ -73,7 +71,7 @@ describe('dungeons', () => {
     }
   });
 
-  it('gives a strong hero no more than 25 level-ups for a first clear', () => {
+  it('gives a strong hero no more than its level-ups for a first clear', () => {
     const s = ready();
     s.level = 40;
     enterDungeon(s, 10, 0);
@@ -81,7 +79,7 @@ describe('dungeons', () => {
     run.hero.attack = run.hero.attack.times(1e9);
     const xp = reward(run, true, s.level).xp;
     gainXp(s, xp);
-    expect(s.level).toBe(65);
+    expect(s.level).toBe(40 + DUNGEON.first.levels);
   });
 
   it('rewards the first clear with a soul and less after that', () => {
@@ -178,5 +176,39 @@ describe('dungeons', () => {
     expect(loaded.hp.toNumber()).toBeCloseTo(s.dungeon.run!.hp.toNumber(), 8);
     expect(loaded.fight!.enemyHp.eq(s.dungeon.run!.fight!.enemyHp)).toBe(true);
     expect(loaded.hero.attack.eq(s.dungeon.run!.hero.attack)).toBe(true);
+  });
+});
+
+describe('no way around a boss fight', () => {
+  const fighting = () => {
+    const s = newGame();
+    s.highestFloor = s.floor = 25;
+    s.exploration = 999;
+    challengeBoss(s);
+    return s;
+  };
+
+  it('keeps the dungeons shut while a boss is fought', () => {
+    const s = fighting();
+    expect(s.fight.isBoss).toBe(true);
+    enterDungeon(s, 10, 0);
+    expect(s.dungeon.run).toBeNull();
+  });
+
+  it('changes nothing by reloading', () => {
+    const s = fighting();
+    s.fight.enemyHp = s.fight.enemyMaxHp.times(0.25);
+    s.fight.timeLeft = 7;
+    s.heroHp = computeStats(s).maxHp.times(0.5);
+    s.arts.cleave = { cooldown: 5 };
+    const loaded = deserialize(serialize(s));
+    expect(loaded.fight.isBoss).toBe(true);
+    expect(loaded.fight.timeLeft).toBe(7);
+    expect(loaded.fight.enemyHp.div(loaded.fight.enemyMaxHp).toNumber()).toBeCloseTo(0.25);
+    expect(loaded.heroHp.div(computeStats(loaded).maxHp).toNumber()).toBeCloseTo(0.5);
+    expect(loaded.arts.cleave.cooldown).toBe(5);
+    loaded.fight = newFight(25);
+    loaded.bossCooldown = 3;
+    expect(deserialize(serialize(loaded)).bossCooldown).toBe(3);
   });
 });

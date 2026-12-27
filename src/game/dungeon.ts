@@ -2,7 +2,7 @@
 import { BURN_TICK, BURN_TICKS, soulOf, type SoulPower } from './souls';
 import Decimal from 'break_infinity.js';
 import {
-  BALANCE, afterBlock, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
+  BALANCE, afterBlock, bossRamp, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
 import { offerBuffs, power, buffDef, type OwnedBuff } from './dungeonBuffs';
 import { GLINT, describe, rollEvent, rollShop, type DungeonEvent, type Effect, type ShopItem } from './dungeonEvents';
 import { generateMap, type Room, type RoomKind } from './dungeonMap';
@@ -14,15 +14,15 @@ import { computeStats } from './stats';
 export const DUNGEON = {
   cooldownMs: 20 * 60 * 1000,
   /** What a victory is worth: coins as seconds of farming, XP as level-ups at most. */
-  first: { coinSeconds: 3 * 60, xpSeconds: 30 * 60, levels: 25 },
-  repeat: { coinSeconds: 60, xpSeconds: 10 * 60, levels: 8 },
+  first: { coinSeconds: 3 * 60, xpSeconds: 30 * 60, levels: 7 },
+  repeat: { coinSeconds: 60, xpSeconds: 10 * 60, levels: 2 },
   /** After this many seconds an enemy hits harder and harder. The boss, which lasts longer, is more patient. */
   enrageAfter: 80,
   bossEnrageAfter: 120,
   enragePerSecond: 0.1,
   /** Enemy strength relative to a tower monster of the dungeon's floor. */
-  hp: { monster: 12, elite: 25, boss: 72 },
-  damage: { monster: 1.65, elite: 2.64, boss: 4.1 },
+  hp: { monster: 12, elite: 25, boss: 55 },
+  damage: { monster: 1.8, elite: 2.1, boss: 2.9 },
   /** Every row deeper, enemies gain this much, compounding, to keep up with the buffs collected on the way. */
   hpPerRow: 1.08,
   damagePerRow: 1.045,
@@ -60,6 +60,8 @@ export interface Hero {
   accuracy: number;
   damageTaken: number;
   regen: number;
+  /** Missing in runs started before relics could ward. */
+  bossWard?: number;
   cleaveMultiplier: number;
   coinMultiplier: Decimal;
   xpMultiplier: number;
@@ -165,7 +167,8 @@ export const cooldownLeft = (s: GameState, tier: number, now: number): number =>
   Math.max(0, (s.dungeon.readyAt[tier] ?? 0) - now);
 
 export function canEnter(s: GameState, tier: number, now: number): boolean {
-  return !inDungeon(s) && unlockedTiers(s.highestFloor).includes(tier) && cooldownLeft(s, tier, now) === 0;
+  // Not while a boss is fought: it would wait, wounded, until the dungeon is over.
+  return !inDungeon(s) && !s.fight.isBoss && unlockedTiers(s.highestFloor).includes(tier) && cooldownLeft(s, tier, now) === 0;
 }
 
 function snapshot(s: GameState): Hero {
@@ -182,6 +185,7 @@ function snapshot(s: GameState): Hero {
     accuracy: stats.accuracy,
     damageTaken: stats.damageTaken,
     regen: stats.regen,
+    bossWard: stats.bossWard,
     cleaveMultiplier: stats.cleaveMultiplier,
     sureHit: stats.sureHit,
     bossDamage: stats.bossDamage,
@@ -367,8 +371,9 @@ function strike(s: GameState, run: Run, damage: Decimal, now: number): boolean {
   if (fight.landed % 5 === 0) damage = damage.times(1 + (stats.rhythm ?? 0));
   const soul = stats.soul;
   if (soul && fight.landed % 5 === 0) damage = damage.times(soul.chain);
-  if (stats.leech) heal(s, run, stats.maxHp.times(stats.leech), false);
-  if (crit && soul?.blood) heal(s, run, stats.maxHp.times(soul.blood), false);
+  const healing = currentRoom(run)!.kind === 'boss' ? BALANCE.bossHealShare : 1;
+  if (stats.leech) heal(s, run, stats.maxHp.times(stats.leech * healing), false);
+  if (crit && soul?.blood) heal(s, run, stats.maxHp.times(soul.blood * healing), false);
   if (crit && soul?.burn) fight.burn = BURN_TICKS;
   if (soul?.freezeEvery && fight.landed % soul.freezeEvery === 0) fight.enemyTimer -= BALANCE.enemyAttackInterval;
   damage = afterBlock(damage, enemyBlock(floor));
@@ -481,7 +486,7 @@ export function useDungeonArt(s: GameState, id: ArtId, now: number): void {
   fight.arts[id] = { cooldown: ARTS[id].cooldown * (stats.cooldownFactor ?? 1) };
   if (id === 'wind') heal(s, run, stats.maxHp.times(windShare(stats.artHeal ?? 0)), true);
   if (id === 'rush') fight.haste = 6 * bonus;
-  if (id === 'cleave') strike(s, run, stats.attack.times(stats.cleaveMultiplier * bonus), now);
+  if (id === 'cleave') strike(s, run, stats.attack.times(stats.cleaveMultiplier * bonus * (currentRoom(run)!.kind === 'boss' ? BALANCE.cleaveBossShare : 1)), now);
 }
 
 /** Advances the current dungeon fight by `dt` seconds. HP only regenerates here. */
@@ -490,7 +495,8 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
   if (!run || run.phase !== 'fight') return;
   const fight = run.fight!;
   const { maxHp, regen, artHeal } = runStats(run);
-  run.hp = Decimal.min(maxHp, run.hp.plus(healPerSecond(maxHp, regen).times(dt)));
+  const bossRoom = currentRoom(run)!.kind === 'boss';
+  if (!run.hp.eq(maxHp)) run.hp = Decimal.min(maxHp, run.hp.plus(healPerSecond(maxHp, regen).times(dt * (bossRoom ? BALANCE.bossHealShare : 1))));
   fight.elapsed += dt;
   fight.haste = Math.max(0, fight.haste - dt);
 
@@ -526,7 +532,7 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
   if (fight.enemyTimer < BALANCE.enemyAttackInterval) return;
   fight.enemyTimer -= BALANCE.enemyAttackInterval;
   // Dodge is a second, independent chance on top of evasion.
-  const evade = missChance(stats.evasion, enemyAccuracy(floor));
+  const evade = Math.min(bossRoom ? BALANCE.bossMaxMiss : 1, missChance(stats.evasion, enemyAccuracy(floor)));
   run.enemyMissMeter += evade + (1 - evade) * stats.dodge;
   if (run.enemyMissMeter >= 1) {
     run.enemyMissMeter -= 1;
@@ -535,8 +541,8 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
   }
   const { kind, row } = currentRoom(run)!;
   const enrage = Math.pow(1 + DUNGEON.enragePerSecond, Math.max(0, fight.elapsed - enrageAfter(kind, run.tier)));
-  const raw = enemyDamage(floor).times(DUNGEON.damage[kind as keyof typeof DUNGEON.damage] * depthFactor(row).damage * tierScale(run.tier).damage * enrage);
-  const damage = afterBlock(raw, stats.block).times(stats.damageTaken);
+  const raw = enemyDamage(floor).times(DUNGEON.damage[kind as keyof typeof DUNGEON.damage] * depthFactor(row).damage * tierScale(run.tier).damage * enrage * bossRamp(floor));
+  const damage = afterBlock(raw, stats.block).times(stats.damageTaken * (bossRoom ? (stats.bossWard ?? 1) : 1));
   run.hp = run.hp.minus(damage);
   addHit(s, 'hero', damage);
   if (run.hp.lte(0) && stats.revive && !fight.saved) {

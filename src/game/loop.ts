@@ -1,0 +1,15 @@
+/** The one step of the game, shared by the page and the simulation. */
+import { dungeonTick, inDungeon } from './dungeon';
+import { tick } from './engine';
+import type { GameState } from './state';
+
+/** Seconds per step. */
+export const STEP = 0.1;
+/** The most seconds a tab that was away catches up on. */
+export const MAX_CATCH_UP = 3600;
+
+/** The tower stands still during a dungeon run. */
+export function advance(s: GameState, dt: number, now: number): void {
+  if (inDungeon(s)) dungeonTick(s, dt, now);
+  else tick(s, dt);
+}

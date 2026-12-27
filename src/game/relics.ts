@@ -18,7 +18,7 @@ export const MYTHIC = 5;
 
 export type RelicStat =
   | 'attack' | 'hp' | 'block' | 'coins' | 'xp'
-  | 'critChance' | 'critDamage' | 'speed' | 'evasion' | 'accuracy';
+  | 'critChance' | 'critDamage' | 'speed' | 'evasion' | 'accuracy' | 'regen' | 'ward';
 
 /** Value of one effect at power 1: `scale * level ^ exponent`. */
 export const RELIC_STATS: Record<RelicStat, { label: string; percent: boolean; scale: number; exponent: number }> = {
@@ -32,6 +32,8 @@ export const RELIC_STATS: Record<RelicStat, { label: string; percent: boolean; s
   speed: { label: 'attack speed', percent: true, scale: 0.04, exponent: 0.92 },
   evasion: { label: 'evasion', percent: false, scale: 0.12, exponent: 0.92 },
   accuracy: { label: 'accuracy', percent: false, scale: 0.12, exponent: 0.92 },
+  regen: { label: 'HP regen per second', percent: true, scale: 0.002, exponent: 1 },
+  ward: { label: 'boss resistance', percent: true, scale: 0.25, exponent: 0.92 },
 };
 
 export interface Relic {

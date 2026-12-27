@@ -1,0 +1,17 @@
+[
+  {"label":"Normal, casual: hours to floor 100","metric":"hours","floor":100,"who":{"persona":"normal","behaviour":"casual"},"min":2.5,"max":3.5,"weight":5},
+  {"label":"Thinker takes this share of the normal player's time","metric":"hours","floor":100,"who":{"persona":"thinker","behaviour":"casual"},"against":{"persona":"normal","behaviour":"casual"},"min":0.6,"max":0.8,"weight":2},
+  {"label":"Wild takes this share of the normal player's time","metric":"hours","floor":100,"who":{"persona":"wild","behaviour":"casual"},"against":{"persona":"normal","behaviour":"casual"},"min":1.05,"max":1.5,"weight":2},
+  {"label":"Min-maxer takes this share of the thinker's time","metric":"hours","floor":100,"who":{"persona":"minmax"},"against":{"persona":"thinker","behaviour":"active"},"min":0.82,"max":0.93},
+  {"label":"Bug abuser takes this share of the min-maxer's time","metric":"hours","floor":100,"who":{"persona":"abuser"},"against":{"persona":"minmax"},"min":0.95},
+  {"label":"Active is not several times faster than casual","metric":"hours","floor":100,"who":{"persona":"normal","behaviour":"active"},"against":{"persona":"normal","behaviour":"casual"},"min":0.6,"max":1},
+  {"label":"Wild players who never get on","metric":"stuck","who":{"persona":"wild"},"max":0},
+  {"label":"HP a boss costs the normal player","metric":"lost","who":{"persona":"normal","behaviour":"active"},"min":0.4,"max":0.55,"weight":2},
+  {"label":"HP a boss costs the rusher","metric":"lost","who":{"persona":"normal","behaviour":"rusher"},"min":0.65,"max":0.9,"weight":1.5},
+  {"label":"HP a boss costs the farmer","metric":"lost","who":{"persona":"normal","behaviour":"farmer"},"min":0.15,"max":0.35,"weight":1.5},
+  {"label":"HP an old boss (15 floors back) costs","metric":"old","who":{"persona":"normal"},"max":0.1},
+  {"label":"Boss fights over within two seconds","metric":"instant","who":{"persona":"normal"},"max":0.05},
+  {"label":"Normal players who stop getting on","metric":"stuck","who":{"persona":"normal","behaviour":"casual"},"max":0,"weight":4},
+  {"label":"A theme boss floor takes this many times as long as others","metric":"wall","who":{"persona":"normal","behaviour":"active"},"min":2,"max":8},
+  {"label":"Dungeon runs the normal player wins","metric":"dungeonWins","who":{"persona":"normal","behaviour":"active"},"min":0.5,"max":0.85}
+]

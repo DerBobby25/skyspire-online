@@ -217,7 +217,7 @@ const bridge = (
 
 export const SKILLS: SkillDef[] = [
   skill('blade', 'edge', 'small', 'Honed Edge', '+5% attack', 10, 1, [], at(90, 120), { attack: 0.05 }),
-  skill('blade', 'cleave', 'art', 'Art: Crescent Cleave', 'A heavy strike worth 6 attacks', 1, 3, ['edge'], at(90, 225), {}, { art: 'cleave' }),
+  skill('blade', 'cleave', 'art', 'Art: Crescent Cleave', 'A heavy strike worth 6 attacks, far less against bosses', 1, 3, ['edge'], at(90, 225), {}, { art: 'cleave' }),
   skill('blade', 'mastery', 'small', 'Cleave Mastery', '+20% Cleave damage', 10, 1, ['cleave'], at(90, 320), { cleave: 0.2 }),
   skill('guard', 'vigor', 'small', 'Vigor', '+5% max HP and +2% attack', 10, 1, [], at(210, 120), { hp: 0.05, attack: 0.02 }),
   skill('guard', 'wind', 'art', 'Art: Second Wind', 'Heals 35% HP when hurt', 1, 3, ['vigor'], at(210, 225), {}, { art: 'wind' }),

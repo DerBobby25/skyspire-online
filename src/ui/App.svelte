@@ -19,8 +19,9 @@
   import { BALANCE, bossTimeLimit, xpToNext } from '../game/balance';
   import {
     ARTS, artReady, bossUnlocked, canChallengeBoss, challengeBoss,
-    goToFloor, hasArt, tick, useArt, skillPoints } from '../game/engine';
-  import { currentRoom, dungeonTick, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
+    goToFloor, hasArt, useArt, skillPoints } from '../game/engine';
+  import { currentRoom, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
+  import { advance, MAX_CATCH_UP, STEP } from '../game/loop';
   import Dungeon from './Dungeon.svelte';
   import { floorInfo, isSummit, SUMMIT_EVERY } from '../game/floors';
   import { format, formatHp } from '../game/format';
@@ -61,8 +62,6 @@
   /** Told once everything has been shown a first time. */
   let { onready }: { onready: () => void } = $props();
 
-  const STEP = 0.1;
-  const MAX_CATCH_UP = 3600;
 
   let game: GameState = loadGame();
   // The engine mutates `game`; the UI reads a fresh copy after each change.
@@ -477,9 +476,7 @@
       pending = Math.min(MAX_CATCH_UP, pending + (now - last) / 1000);
       last = now;
       while (pending >= STEP) {
-        // The tower stands still during a dungeon run.
-        if (inDungeon(game)) dungeonTick(game, STEP, Date.now());
-        else tick(game, STEP);
+        advance(game, STEP, Date.now());
         pending -= STEP;
       }
       collectHits();

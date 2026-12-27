@@ -1,6 +1,6 @@
 import Decimal from 'break_infinity.js';
 import { describe, expect, it } from 'vitest';
-import { BALANCE, afterBlock, bossMaxHp, enemyBlock, enemyDamage, enemyEvasion, killCoins, missChance } from './balance';
+import { bossRamp, BALANCE, afterBlock, bossMaxHp, enemyBlock, enemyDamage, enemyEvasion, killCoins, missChance } from './balance';
 import {
   buyGear, canChallengeBoss, challengeBoss, collectRelic, enemyAttack, equipRelic, goToFloor, moveRelic, sellRelic, sortInventory, learn, respec, selectBuild, skillPoints, tick, unequipRelic, useArt,
 } from './engine';
@@ -136,7 +136,7 @@ describe('overkill', () => {
   it('counts extra monsters for a single big hit, up to the boss room', () => {
     // Floor 1 monsters have 39.1 HP and a level 1 hero hits for 5 * 1.08^n.
     expect(strike(25).exploration).toBe(2); // 68 damage, 1.7 health bars
-    expect(strike(200).exploration).toBe(BALANCE.killsPerFloor);
+    expect(strike(200).exploration).toBe(Math.min(BALANCE.maxOverkill, BALANCE.killsPerFloor));
     expect(strike(200).highestFloor).toBe(1);
   });
 
@@ -449,9 +449,9 @@ describe('summit floors', () => {
     expect(s.heroHp.gte(hp)).toBe(true);
     expect(canChallengeBoss(s)).toBe(true);
     challengeBoss(s);
-    expect(s.fight.enemyMaxHp.div(bossMaxHp(99)).toNumber()).toBeCloseTo(BALANCE.summitHpFactor * 1.19);
+    expect(s.fight.enemyMaxHp.div(bossMaxHp(99)).toNumber()).toBeCloseTo(BALANCE.summitHpFactor * BALANCE.enemyHpGrowth);
     expect(s.fight.timeLeft).toBe(150);
-    expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(BALANCE.summitDamageFactor * BALANCE.bossDamageFactor);
+    expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(BALANCE.summitDamageFactor * BALANCE.bossDamageFactor * bossRamp(100));
   });
 
   it('sends a beaten hero down to farm, and waits there until auto-advance is back on', () => {

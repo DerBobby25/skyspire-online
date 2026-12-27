@@ -12,7 +12,7 @@ export interface Picture {
 
 const ICONS: Record<RelicStat, IconName> = {
   attack: 'damage', hp: 'hp', block: 'block', coins: 'coins', xp: 'xp',
-  critChance: 'critChance', critDamage: 'critDamage', speed: 'aps', evasion: 'evasion', accuracy: 'accuracy',
+  critChance: 'critChance', critDamage: 'critDamage', speed: 'aps', evasion: 'evasion', accuracy: 'accuracy', regen: 'regen', ward: 'ward',
 };
 
 /** The colour of a sign, as RelicMark gives it. */

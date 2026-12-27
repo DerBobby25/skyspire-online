@@ -231,8 +231,9 @@ function hit(s: GameState, damage: Decimal, stats: Stats): boolean {
   if (stats.lastStand && s.heroHp.lt(stats.maxHp.times(0.5))) damage = damage.times(1 + stats.lastStand);
   if (stats.rhythm && s.fight.landed % 5 === 0) damage = damage.times(1 + stats.rhythm);
   if (s.fight.landed % 5 === 0) damage = damage.times(stats.soul.chain);
-  if (stats.leech) s.heroHp = Decimal.min(stats.maxHp, s.heroHp.plus(stats.maxHp.times(stats.leech)));
-  if (crit && stats.soul.blood) s.heroHp = Decimal.min(stats.maxHp, s.heroHp.plus(stats.maxHp.times(stats.soul.blood)));
+  const healing = s.fight.isBoss ? BALANCE.bossHealShare : 1;
+  if (stats.leech) s.heroHp = Decimal.min(stats.maxHp, s.heroHp.plus(stats.maxHp.times(stats.leech * healing)));
+  if (crit && stats.soul.blood) s.heroHp = Decimal.min(stats.maxHp, s.heroHp.plus(stats.maxHp.times(stats.soul.blood * healing)));
   if (crit && stats.soul.burn) s.fight.burn = BURN_TICKS;
   // Frozen: what the enemy had gathered for its next attack is gone, and a whole turn with it.
   if (stats.soul.freezeEvery && s.fight.landed % stats.soul.freezeEvery === 0) s.fight.enemyTimer -= BALANCE.enemyAttackInterval;
@@ -284,7 +285,7 @@ export function useArt(s: GameState, id: ArtId): void {
   const stats = computeStats(s);
   const bonus = BALANCE.artPower;
   s.arts[id] = { cooldown: ARTS[id].cooldown * stats.cooldownFactor };
-  if (id === 'cleave') hit(s, stats.attack.times(stats.cleaveMultiplier * bonus), stats);
+  if (id === 'cleave') hit(s, stats.attack.times(stats.cleaveMultiplier * bonus * (s.fight.isBoss ? BALANCE.cleaveBossShare : 1)), stats);
   if (id === 'wind') {
     const healed = Decimal.min(stats.maxHp.minus(s.heroHp), stats.maxHp.times(windShare(stats.artHeal)));
     s.heroHp = s.heroHp.plus(healed);
@@ -315,7 +316,10 @@ export function tick(s: GameState, dt: number): void {
     if (s.respawn === 0) s.heroHp = maxHp;
     return;
   }
-  s.heroHp = Decimal.min(maxHp, s.heroHp.plus(healPerSecond(maxHp, regen).times(dt)));
+  // Full health has nothing to regenerate, which spares the sums most of the time.
+  if (!s.heroHp.eq(maxHp)) {
+    s.heroHp = Decimal.min(maxHp, s.heroHp.plus(healPerSecond(maxHp, regen).times(dt * (s.fight.isBoss ? BALANCE.bossHealShare : 1))));
+  }
 
   if (s.wait > 0) {
     s.wait -= dt;
@@ -344,10 +348,11 @@ export function tick(s: GameState, dt: number): void {
 
   if (f.enemyTimer >= BALANCE.enemyAttackInterval) {
     f.enemyTimer -= BALANCE.enemyAttackInterval;
-    if (misses(s, 'enemyMissMeter', missChance(stats.evasion, enemyAccuracy(s.floor)))) {
+    const dodged = missChance(stats.evasion, enemyAccuracy(s.floor));
+    if (misses(s, 'enemyMissMeter', f.isBoss ? Math.min(BALANCE.bossMaxMiss, dodged) : dodged)) {
       addHit(s, 'hero', new Decimal(0), false, 'miss');
     } else {
-      const damage = afterBlock(enemyAttack(s), stats.block).times(stats.damageTaken);
+      const damage = afterBlock(enemyAttack(s), stats.block).times(stats.damageTaken * (f.isBoss ? stats.bossWard : 1));
       s.heroHp = s.heroHp.minus(damage);
       addHit(s, 'hero', damage);
     }
