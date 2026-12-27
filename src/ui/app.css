@@ -50,3 +50,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 1150px) {
   :root { --stage: 34rem; --drop: 0rem; }
 }
+
+/* Before the game the dialogs stand in front of the loading screen's picture, which is to stay in sight. */
+body:has(#loading) #app dialog::backdrop { background: none; }

@@ -4,6 +4,7 @@ import { floorInfo, isSummit } from '../game/floors';
 import type { GameState } from '../game/state';
 import { RARITIES } from '../game/relics';
 import { RELIC_KINDS, type RelicKind } from '../game/relicNames';
+import { paintScenes } from './gfx/ahead';
 import { picturesOf } from './gfx/hall/art';
 import { fetched, forget } from './gfx/pictures';
 import { orbit } from './gfx/monster/effects';
@@ -62,8 +63,11 @@ export function loadAll(save: GameState, onProgress: (share: number) => void): P
   waits.push(...paintAhead(save.gear, save.look, save.equipped));
   let arrived = 0;
   for (const wait of waits) void wait.then(() => onProgress(++arrived / waits.length));
-  return Promise.race([Promise.all(waits).then(() => Promise.all(Object.values(files).map((url) => unpack(url)))).then(() => {}), new Promise<void>((done) => setTimeout(done, PATIENCE))]);
+  return Promise.race([Promise.all(waits).then(() => Promise.all(Object.values(files).map((url) => unpack(url)))).then(() => paintScenes(save)).catch(() => {}), new Promise<void>((done) => setTimeout(done, PATIENCE))]);
 }
+
+/** The hero as made just now, before the game shows them. */
+export const paintHero = (save: GameState): Promise<unknown> => Promise.all(paintAhead(save.gear, save.look, save.equipped));
 
 export function preloadFloor(floor: number): void {
   const { index } = floorInfo(floor);

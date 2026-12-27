@@ -1,16 +1,16 @@
 <!--
-  What versions brought. It opens by itself for a save from an older version, telling of everything since the
-  player last had the news; the button beside the help shows the current version and its patches at any time.
+  What versions brought. Before the game it opens by itself for a save from an older version, telling of everything
+  since the player last had the news; the button beside the help shows the notes of all versions at any time.
 -->
 <script lang="ts">
-  import { currentNews, newsSince } from '../game/news';
+  import { allNews, newsSince } from '../game/news';
   import { APP_VERSION } from '../game/version';
 
-  let { seen, held, onseen }: {
+  let { seen, button = true, onseen }: {
     /** The version whose news the player has last had. */
     seen: string;
-    /** Other dialogs come first. */
-    held: boolean;
+    /** Whether the button that opens it stands on the page. Without one it only tells what has not been read. */
+    button?: boolean;
     onseen: () => void;
   } = $props();
 
@@ -18,7 +18,7 @@
   let body: HTMLDivElement;
   let unread = $derived(newsSince(seen, APP_VERSION));
   let asked = $state(false);
-  let releases = $derived(asked || !unread.length ? currentNews(APP_VERSION) : unread);
+  let releases = $derived(asked || !unread.length ? allNews(APP_VERSION) : unread);
 
   function show() {
     dialog.showModal();
@@ -31,7 +31,7 @@
   }
 
   $effect(() => {
-    if (!held && unread.length && !dialog.open) show();
+    if (!button && !dialog.open) show();
   });
 
   function closed() {
@@ -41,15 +41,21 @@
   }
 </script>
 
-<button class="news" aria-label="What's new" title="What's new" onclick={open}>
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6z M19 17v5 M16.5 19.5h5" />
-  </svg>
-</button>
+{#if button}
+  <button class="news" aria-label="What's new" title="What's new" onclick={open}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6z M19 17v5 M16.5 19.5h5" />
+    </svg>
+  </button>
+{/if}
 
 <dialog bind:this={dialog} aria-labelledby="news-title" onclose={closed} onclick={(e) => e.target === dialog && dialog.close()}>
   <div class="content">
-    <h2 id="news-title">What's new</h2>
+    <h2 id="news-title">
+      What's new
+      <!-- Only for what has not been read: looked up by button, the number would say nothing. -->
+      {#if !asked && unread.length > 1}<span class="badge" title="{releases.length} updates in these notes">{releases.length}</span>{/if}
+    </h2>
     <div class="body" bind:this={body}>
       {#each releases as release (release.version)}
         <h3>{release.title} <small>v{release.version}</small></h3>
@@ -74,6 +80,9 @@
   .content { display: flex; flex-direction: column; gap: 0.8rem; padding: 1.2rem; max-height: 85vh; box-sizing: border-box; }
   .body { overflow: auto; padding-right: 0.5rem; line-height: 1.35; }
   h2, h3, h4 { margin: 0; }
+  h2 { display: flex; align-items: center; gap: 0.6rem; }
+  /* The tag of the counts in the header. */
+  .badge { min-width: 1.7rem; padding: 0 0.3rem; border-radius: 0.7rem; background: var(--gold); color: #1a1200; font-size: 0.75rem; font-weight: 800; text-align: center; }
   h3 { margin-top: 0.4rem; color: var(--gold); font-size: 1.15rem; }
   h3 small { color: var(--muted); font-size: 0.85rem; }
   h4 { margin-top: 0.8rem; color: var(--accent); font-size: 1rem; }
