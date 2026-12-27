@@ -63,7 +63,9 @@
 /* The four tabs are one width, so none looks more important, and whatever stands in the Skills button, the others never
    move. Its number has a box of one width, level with the middle of the plate, which sits a pixel above the middle of
    the button. */
-#app header nav button { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; width: 8.4rem; padding-inline: 0; white-space: nowrap; }
+#app header nav button { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; width: 11.5rem; padding-inline: 0; white-space: nowrap; }
+/* Without room for six equally wide tabs, each takes what it needs. */
+@media (max-width: 2200px) { #app header nav button { width: auto; padding-inline: 0.7rem; } }
 #app nav .badge { box-sizing: border-box; width: 2.7rem; margin: -2px 0 0; padding: 0; text-align: center; }
 
 /* Bars: a sunken channel, its rim laid over the filling, which has a lit top and a shaded foot. */

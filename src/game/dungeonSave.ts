@@ -1,5 +1,6 @@
 /** Stores dungeon progress, including a run in progress. Decimals are saved as strings. */
 import Decimal from 'break_infinity.js';
+import { offeredSouls } from './souls';
 import { newDungeonProgress, type DungeonProgress, type Run } from './dungeon';
 
 const decimal = (value: unknown): Decimal => {
@@ -37,8 +38,9 @@ export function reviveDungeon(data: any): DungeonProgress {
   const progress = newDungeonProgress();
   // Saves from before dungeons have none.
   if (typeof data !== 'object' || data === null) return progress;
-  if (Number.isInteger(data.souls) && data.souls > 0) progress.souls = data.souls;
   if (Array.isArray(data.cleared)) progress.cleared = data.cleared.filter(Number.isInteger);
+  // The souls themselves follow from the cleared dungeons.
+  if (Array.isArray(data.offered)) progress.offered = offeredSouls(progress.cleared, data.offered);
   for (const [tier, time] of Object.entries(data.readyAt ?? {})) {
     if (typeof time === 'number') progress.readyAt[Number(tier)] = time;
   }

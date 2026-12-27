@@ -38,6 +38,8 @@
     page: 'M6 2h9l5 5v15H6z M15 2v5h5 M9 12h8 M9 15.500h8 M9 19h5',
     // A horned skull.
     raid: 'M7 9a5 5 0 0 1 10 0v5l-2 2v3H9v-3l-2-2z M7 9C3 9 2 6 2 2c2 3 4 4 6 3 M17 9c4 0 5-3 5-7-2 3-4 4-6 3 M10 11h0 M14 11h0 M11 19v-2 M13 19v-2',
+    // Aether: the same sign in the header and in the shop.
+    aether: 'M12 2L19 9L12 22L5 9Z M5 9h14',
     bag: 'M4 8h16l-1 13H5z M8 8V6a4 4 0 0 1 8 0v2',
   };
   export type IconName = keyof typeof PATHS;

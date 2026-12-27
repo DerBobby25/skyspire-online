@@ -1,3 +1,4 @@
+import { newShop, type ShopState } from './shop';
 import Decimal from 'break_infinity.js';
 import { defaultLook, type Look } from './look';
 import { monsterMaxHp } from './balance';
@@ -8,6 +9,9 @@ import type { ArtId, Ranks } from './skills';
 import { APP_VERSION } from './version';
 
 export interface Fight {
+  /** Seconds the enemy still burns, and the time since the last burst of it. */
+  burn?: number;
+  burnTimer?: number;
   isBoss: boolean;
   enemyIndex: number;
   enemyHp: Decimal;
@@ -25,15 +29,13 @@ export interface Fight {
 export interface HitEvent {
   target: 'enemy' | 'hero';
   /** For `overkill` the amount is the monster count, for `relic` the rarity. */
-  kind: 'damage' | 'heal' | 'miss' | 'overkill' | 'relic';
+  kind: 'damage' | 'burn' | 'heal' | 'miss' | 'overkill' | 'relic';
   amount: Decimal;
   crit: boolean;
 }
 
 export interface ArtState {
   cooldown: number;
-  /** Seconds the art has been ready without firing. */
-  ready: number;
 }
 
 export const BUILD_SLOTS = 3;
@@ -86,6 +88,7 @@ export interface GameState {
   respawn: number;
   fight: Fight;
   dungeon: DungeonProgress;
+  shop: ShopState;
   log: string[];
   /** Recent hits, collected and cleared by the UI. */
   hits: HitEvent[];
@@ -96,7 +99,7 @@ export function newFight(floor: number, enemyIndex = 0): Fight {
   return { isBoss: false, enemyIndex, enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, timeLeft: 0 };
 }
 
-const idleArt = (): ArtState => ({ cooldown: 0, ready: 0 });
+const idleArt = (): ArtState => ({ cooldown: 0 });
 
 export function newGame(): GameState {
   return {
@@ -122,8 +125,8 @@ export function newGame(): GameState {
     floor: 1,
     highestFloor: 1,
     exploration: 0,
-    autoBoss: true,
-    autoArts: true,
+    autoBoss: false,
+    autoArts: false,
     retreated: false,
     bossCooldown: 0,
     heroHp: new Decimal(60),
@@ -131,6 +134,7 @@ export function newGame(): GameState {
     respawn: 0,
     fight: newFight(1),
     dungeon: newDungeonProgress(),
+    shop: newShop(),
     log: ['Link established. Welcome to Skyspire Online.'],
     hits: [],
   };

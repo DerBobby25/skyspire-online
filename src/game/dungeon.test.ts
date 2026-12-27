@@ -89,7 +89,7 @@ describe('dungeons', () => {
     clear(s);
     const first = s.dungeon.run!.result!;
     expect(first.won && first.first).toBe(true);
-    expect(s.dungeon.souls).toBe(1);
+    expect(s.dungeon.cleared).toEqual([10]);
     expect(s.coins.eq(first.coins)).toBe(true);
     expect(s.level).toBeGreaterThan(1);
     closeRun(s);
@@ -98,7 +98,7 @@ describe('dungeons', () => {
     enterDungeon(s, 10, DUNGEON.cooldownMs);
     s.dungeon.run!.hero.attack = new Decimal(1e9);
     clear(s);
-    expect(s.dungeon.souls).toBe(1);
+    expect(s.dungeon.cleared).toEqual([10]);
     expect(s.dungeon.run!.result!.coins.lt(first.coins)).toBe(true);
   });
 

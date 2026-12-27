@@ -1,10 +1,10 @@
 <!-- A currency in the header: a small line symbol and the amount, as plain as the buttons beside it. -->
 <script lang="ts">
-  let { kind, amount }: { kind: 'coins' | 'souls'; amount: string } = $props();
+  let { kind, amount }: { kind: 'coins' | 'aether'; amount: string } = $props();
 
   const ABOUT = {
     coins: { name: 'Coins', text: ['Earned by defeating enemies and selling relics.', 'Spend them on equipment.'] },
-    souls: { name: 'Boss Souls', text: ['You get one for the first clear of each dungeon.', 'They cannot be spent yet.'] },
+    aether: { name: 'Aether', text: ['The first clear of a dungeon gives as much Aether as its floor.', 'Spend it in the Shop.'] },
   };
   let about = $derived(ABOUT[kind]);
   const id = $props.id();
@@ -17,8 +17,8 @@
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7.5L16 12L12 16.5L8 12Z" />
     {:else}
-      <!-- A soul flame. -->
-      <path d="M13 3c0 3.500 6 5.500 6 11a7 7 0 0 1-14 0c0-2.500 1.500-4 3-5 0 2 1 2.500 2 2.500 1-3 0-5.500 3-8.500z" />
+      <!-- A crystal. -->
+      <path d="M12 2L19 9L12 22L5 9Z M5 9h14" />
     {/if}
   </svg>
   <span class="amount">{amount}</span>
@@ -35,7 +35,7 @@
     border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--line)); border-radius: 6px; background: color-mix(in srgb, var(--tone) 14%, #0d1428e6);
   }
   .coins { --tone: var(--gold); min-width: 7rem; }
-  .souls { --tone: #b794f6; min-width: 4rem; }
+  .aether { --tone: #5fe0d8; min-width: 4rem; }
   svg { width: 1.2rem; height: 1.2rem; flex: none; color: var(--tone); }
   .amount { flex: 1; text-align: right; font-weight: 600; font-size: 1.05rem; line-height: 1; font-variant-numeric: tabular-nums; }
   .tip {

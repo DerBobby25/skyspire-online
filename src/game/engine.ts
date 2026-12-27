@@ -5,10 +5,12 @@ import {
 import { inDungeon } from './dungeon';
 import { floorInfo, isSummit } from './floors';
 import {
-  BOSS_DROP_CHANCE, DROP_CHANCE, INVENTORY_SIZE, MYTHIC, RARITIES, RELIC_SLOTS, relicScore, rollRelic, sellPrice, type Relic,
+  BOSS_DROP_CHANCE, DROP_CHANCE, INVENTORY_SIZE, LEGENDARY, MYTHIC, promoted, RARITIES, RELIC_SLOTS, relicScore, rerolled, rollRelic, sellPrice, type Relic,
 } from './relics';
 import { GEAR, gearDef, type GearId } from './gear';
 import { isOpen, nextCost, pointsSpent, skillDef, type ArtId } from './skills';
+import { aetherEarned, AUTOBUY_SECONDS, comfortPrice, LEVEL_PRICE, RARITY_PRICES, REROLL_PRICE, SLOTS_PER_PURCHASE, type ComfortId } from './shop';
+import { BURN_TICK, BURN_TICKS, offeredSouls, soulSlots, ownedSouls } from './souls';
 import { newFight, type GameState, type HitEvent } from './state';
 import { computeStats, type Stats } from './stats';
 
@@ -76,6 +78,8 @@ export function gainXp(s: GameState, amount: Decimal): void {
   }
 }
 
+export const inventorySize = (s: GameState): number => INVENTORY_SIZE + SLOTS_PER_PURCHASE * s.shop.owned.slots;
+
 function freeSlot(inventory: Relic[]): number {
   const used = new Set(inventory.map((r) => r.slot));
   let slot = 0;
@@ -95,7 +99,7 @@ export function collectRelic(s: GameState, relic: Relic): void {
     s.equipped = [...s.equipped, relic];
     return;
   }
-  if (s.inventory.length >= INVENTORY_SIZE) {
+  if (s.inventory.length >= inventorySize(s)) {
     // Mythic relics are one of a kind, so they are never sold to make room.
     const all = [...s.inventory, relic];
     const sellable = all.filter((r) => r.rarity < MYTHIC);
@@ -135,6 +139,7 @@ function winFight(s: GameState, count: number): void {
   s.coins = s.coins.plus(reward.coins.times(count));
   gainXp(s, reward.xp.times(count));
   if (count > 1) addHit(s, 'enemy', new Decimal(count), false, 'overkill');
+  if (stats.soul.devour) s.heroHp = Decimal.min(stats.maxHp, s.heroHp.plus(stats.maxHp.times(stats.soul.devour)));
   if (boss && isSummit(s.floor)) {
     if (!repeat) dropMythic(s);
   } else dropRelics(s, boss, count, stats.dropFactor);
@@ -225,7 +230,12 @@ function hit(s: GameState, damage: Decimal, stats: Stats): boolean {
   if (stats.opener && s.fight.enemyHp.eq(s.fight.enemyMaxHp)) damage = damage.times(1 + stats.opener);
   if (stats.lastStand && s.heroHp.lt(stats.maxHp.times(0.5))) damage = damage.times(1 + stats.lastStand);
   if (stats.rhythm && s.fight.landed % 5 === 0) damage = damage.times(1 + stats.rhythm);
+  if (s.fight.landed % 5 === 0) damage = damage.times(stats.soul.chain);
   if (stats.leech) s.heroHp = Decimal.min(stats.maxHp, s.heroHp.plus(stats.maxHp.times(stats.leech)));
+  if (crit && stats.soul.blood) s.heroHp = Decimal.min(stats.maxHp, s.heroHp.plus(stats.maxHp.times(stats.soul.blood)));
+  if (crit && stats.soul.burn) s.fight.burn = BURN_TICKS;
+  // Frozen: what the enemy had gathered for its next attack is gone, and a whole turn with it.
+  if (stats.soul.freezeEvery && s.fight.landed % stats.soul.freezeEvery === 0) s.fight.enemyTimer -= BALANCE.enemyAttackInterval;
   damage = afterBlock(damage, enemyBlock(s.floor));
   addHit(s, 'enemy', damage, crit);
   const { enemyHp, enemyMaxHp: full, isBoss } = s.fight;
@@ -239,6 +249,22 @@ function hit(s: GameState, damage: Decimal, stats: Stats): boolean {
   return true;
 }
 
+/** Wildfire: what burns takes damage in quick bursts. Reports whether that ended the fight. */
+function burn(s: GameState, stats: Stats, dt: number): boolean {
+  const f = s.fight;
+  if (!f.burn) return false;
+  f.burnTimer = (f.burnTimer ?? 0) + dt;
+  if (f.burnTimer < BURN_TICK - 0.001) return false;
+  f.burnTimer -= BURN_TICK;
+  f.burn -= 1;
+  const damage = afterBlock(stats.attack.times(stats.soul.burn * BURN_TICK), enemyBlock(s.floor));
+  addHit(s, 'enemy', damage, false, 'burn');
+  f.enemyHp = f.enemyHp.minus(damage);
+  if (f.enemyHp.gt(0)) return false;
+  winFight(s, 1);
+  return true;
+}
+
 // ---- sword arts ----
 
 export const hasArt = (s: GameState, id: ArtId): boolean => (s.skills[id] ?? 0) > 0;
@@ -247,36 +273,41 @@ export function artReady(s: GameState, id: ArtId): boolean {
   return !inDungeon(s) && !atGate(s) && hasArt(s, id) && s.arts[id].cooldown <= 0 && s.wait <= 0 && s.respawn <= 0;
 }
 
-export function useArt(s: GameState, id: ArtId, clicked: boolean): void {
+/** The share of max HP Second Wind heals. */
+export const windShare = (artHeal: number): number => (0.35 + artHeal) * BALANCE.artPower;
+
+/** Whether so much HP is missing that none of the healing would be wasted. */
+export const windFits = (hp: Decimal, maxHp: Decimal, artHeal: number): boolean => maxHp.minus(hp).gte(maxHp.times(Math.min(0.9, windShare(artHeal))));
+
+export function useArt(s: GameState, id: ArtId): void {
   if (!artReady(s, id)) return;
   const stats = computeStats(s);
-  const bonus = clicked ? BALANCE.artClickBonus : 1;
-  s.arts[id] = { cooldown: ARTS[id].cooldown * stats.cooldownFactor, ready: 0 };
+  const bonus = BALANCE.artPower;
+  s.arts[id] = { cooldown: ARTS[id].cooldown * stats.cooldownFactor };
   if (id === 'cleave') hit(s, stats.attack.times(stats.cleaveMultiplier * bonus), stats);
   if (id === 'wind') {
-    const healed = Decimal.min(stats.maxHp.minus(s.heroHp), stats.maxHp.times((0.35 + stats.artHeal) * bonus));
+    const healed = Decimal.min(stats.maxHp.minus(s.heroHp), stats.maxHp.times(windShare(stats.artHeal)));
     s.heroHp = s.heroHp.plus(healed);
     if (healed.gt(0)) addHit(s, 'hero', healed, false, 'heal');
   }
   if (id === 'rush') s.haste = RUSH_SECONDS * bonus;
 }
 
-function tickArts(s: GameState, dt: number, maxHp: Decimal): void {
+function tickArts(s: GameState, dt: number, maxHp: Decimal, artHeal: number): void {
   for (const id of ART_IDS) {
     const art = s.arts[id];
     art.cooldown = Math.max(0, art.cooldown - dt);
     if (!s.autoArts || !artReady(s, id)) continue;
-    // Healing is pointless at high HP, so it holds until the hero is hurt.
-    if (id === 'wind' && s.heroHp.gt(maxHp.times(0.6))) continue;
-    art.ready += dt;
-    if (art.ready >= BALANCE.artAutoDelay) useArt(s, id, false);
+    if (id === 'wind' && !windFits(s.heroHp, maxHp, artHeal)) continue;
+    useArt(s, id);
   }
 }
 
 /** Advance the game by `dt` seconds. Keep `dt` small (about 0.1). */
 export function tick(s: GameState, dt: number): void {
-  const { maxHp, regen } = computeStats(s);
+  const { maxHp, regen, artHeal } = computeStats(s);
   s.bossCooldown = Math.max(0, s.bossCooldown - dt);
+  autoBuy(s, dt);
 
   if (s.respawn > 0) {
     // Rounding keeps the countdown from lingering on a tiny remainder.
@@ -297,13 +328,14 @@ export function tick(s: GameState, dt: number): void {
   }
 
   s.haste = Math.max(0, s.haste - dt);
-  tickArts(s, dt, maxHp);
+  tickArts(s, dt, maxHp, artHeal);
   if (atGate(s)) return;
 
   const stats = computeStats(s);
   const f = s.fight;
   f.heroTimer += dt;
   f.enemyTimer += dt;
+  if (burn(s, stats, dt)) return;
 
   if (f.heroTimer >= stats.attackInterval) {
     f.heroTimer -= stats.attackInterval;
@@ -360,7 +392,7 @@ export function unequipRelic(s: GameState, id: number, slot?: number): void {
   if (!relic) return;
   const occupant = s.inventory.find((r) => r.slot === slot);
   if (occupant) return equipRelic(s, occupant.id, id);
-  if (s.inventory.length >= INVENTORY_SIZE) return;
+  if (s.inventory.length >= inventorySize(s)) return;
   s.equipped = s.equipped.filter((r) => r !== relic);
   s.inventory = [...s.inventory, { ...relic, slot: slot ?? freeSlot(s.inventory) }];
 }
@@ -368,7 +400,7 @@ export function unequipRelic(s: GameState, id: number, slot?: number): void {
 /** Moves a stored relic to another slot, swapping with whatever is there. */
 export function moveRelic(s: GameState, id: number, slot: number): void {
   const relic = s.inventory.find((r) => r.id === id);
-  if (!relic || slot < 0 || slot >= INVENTORY_SIZE) return;
+  if (!relic || slot < 0 || slot >= inventorySize(s)) return;
   s.inventory = s.inventory.map((r) => {
     if (r === relic) return { ...r, slot };
     return r.slot === slot ? { ...r, slot: relic.slot } : r;
@@ -410,13 +442,90 @@ export function buyGear(s: GameState, id: GearId, times = 1): number {
 }
 
 /** Buys the cheapest available upgrade until nothing is affordable. */
-export function buyMaxGear(s: GameState): void {
+export function buyMaxGear(s: GameState, skipped: readonly GearId[] = []): void {
   for (;;) {
-    const options = GEAR.filter((g) => gearUnlocked(s, g.id) && s.gear[g.id] < g.max)
+    const options = GEAR.filter((g) => !skipped.includes(g.id) && gearUnlocked(s, g.id) && s.gear[g.id] < g.max)
       .map((g) => ({ id: g.id, cost: gearCost(s, g.id) }))
       .sort((a, b) => a.cost.cmp(b.cost));
     if (!options[0] || !buyGear(s, options[0].id)) return;
   }
+}
+
+// ---- the Aether shop ----
+
+export const aether = (s: GameState): number => aetherEarned(s.dungeon.cleared) - s.shop.spent;
+
+function pay(s: GameState, price: number | undefined): boolean {
+  if (price === undefined || aether(s) < price) return false;
+  s.shop.spent += price;
+  return true;
+}
+
+export function buyComfort(s: GameState, id: ComfortId): boolean {
+  if (!pay(s, comfortPrice(s.shop, id))) return false;
+  s.shop.owned[id] += 1;
+  // What was just bought is switched on.
+  if (id === 'advance') s.autoBoss = true;
+  if (id === 'arts') s.autoArts = true;
+  if (id === 'sets') s.shop.sets = [...s.shop.sets, []];
+  return true;
+}
+
+function autoBuy(s: GameState, dt: number): void {
+  if (!s.shop.owned.autobuy || s.shop.paused) return;
+  s.shop.timer += dt;
+  if (s.shop.timer < AUTOBUY_SECONDS[s.shop.owned.autobuy]!) return;
+  s.shop.timer = 0;
+  buyMaxGear(s, s.shop.skipped);
+}
+
+export function toggleAutoBuy(s: GameState, id: GearId): void {
+  s.shop.skipped = s.shop.skipped.includes(id) ? s.shop.skipped.filter((other) => other !== id) : [...s.shop.skipped, id];
+}
+
+/** Puts a changed relic where the old one was. */
+function refine(s: GameState, id: number, price: number | undefined, change: (relic: Relic) => Relic): boolean {
+  const old = [...s.equipped, ...s.inventory].find((r) => r.id === id);
+  if (!old || !pay(s, price)) return false;
+  const next = change(old);
+  s.equipped = s.equipped.map((r) => (r === old ? next : r));
+  s.inventory = s.inventory.map((r) => (r === old ? next : r));
+  s.heroHp = Decimal.min(s.heroHp, computeStats(s).maxHp);
+  return true;
+}
+
+const relicOf = (s: GameState, id: number) => [...s.equipped, ...s.inventory].find((r) => r.id === id);
+
+export const rerollEffect = (s: GameState, id: number, index: number): boolean =>
+  refine(s, id, relicOf(s, id)?.effects[index] ? REROLL_PRICE : undefined, (relic) => rerolled(relic, index));
+
+export const raiseLevel = (s: GameState, id: number): boolean =>
+  refine(s, id, (relicOf(s, id)?.level ?? Infinity) < s.highestFloor ? LEVEL_PRICE : undefined, (relic) => ({ ...relic, level: s.highestFloor }));
+
+export const raiseRarity = (s: GameState, id: number): boolean =>
+  refine(s, id, (relicOf(s, id)?.rarity ?? LEGENDARY) < LEGENDARY ? RARITY_PRICES[relicOf(s, id)!.rarity] : undefined, (relic) => promoted(relic));
+
+export function saveSoulSet(s: GameState, index: number): void {
+  if (index < s.shop.sets.length) s.shop.sets = s.shop.sets.map((set, i) => (i === index ? offeredSouls(s.dungeon.cleared, s.dungeon.offered) : set));
+}
+
+export function useSoulSet(s: GameState, index: number): void {
+  const set = s.shop.sets[index];
+  if (!set?.length) return;
+  s.dungeon.offered = offeredSouls(s.dungeon.cleared, set);
+  s.heroHp = Decimal.min(s.heroHp, computeStats(s).maxHp);
+}
+
+// ---- souls ----
+
+/** Offers a soul to the chalice, or takes it back. Without a free place nothing happens. */
+export function toggleSoul(s: GameState, tier: number): void {
+  const offered = offeredSouls(s.dungeon.cleared, s.dungeon.offered);
+  const owned = ownedSouls(s.dungeon.cleared);
+  if (offered.includes(tier)) s.dungeon.offered = offered.filter((other) => other !== tier);
+  else if (owned.some((soul) => soul.tier === tier) && offered.length < soulSlots(owned.length)) s.dungeon.offered = [...offered, tier];
+  else return;
+  s.heroHp = Decimal.min(s.heroHp, computeStats(s).maxHp);
 }
 
 // ---- skills and builds ----
@@ -453,7 +562,6 @@ export function selectBuild(s: GameState, index: number): void {
   s.skills = s.builds[index]!;
   s.activeBuild = index;
   // Cooldowns keep running, so switching cannot reset an art.
-  for (const id of ART_IDS) s.arts[id].ready = 0;
   if (!hasArt(s, 'rush')) s.haste = 0;
   s.heroHp = Decimal.min(s.heroHp, computeStats(s).maxHp);
 }

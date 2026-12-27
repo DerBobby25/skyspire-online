@@ -55,9 +55,8 @@ export const BALANCE = {
   summitDamageFactor: 0.73,
   /** Reward for beating a summit boss again, in normal monsters: not worth farming. */
   summitRepeatReward: 1,
-  /** A ready art waits this long for a click before it fires by itself. */
-  artAutoDelay: 3,
-  artClickBonus: 1.25,
+  /** How much stronger a sword art is than its plain numbers, clicked or not. */
+  artPower: 1.25,
 };
 
 export const enemyMaxHp = (floor: number): Decimal => Decimal.pow(BALANCE.enemyHpGrowth, floor - 1).times(BALANCE.enemyHpBase);

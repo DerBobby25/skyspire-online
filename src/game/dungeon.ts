@@ -1,11 +1,12 @@
 /** Dungeon runs: a map of rooms, idle fights with carried-over HP, and buffs for this run only. */
+import { BURN_TICK, BURN_TICKS, soulOf, type SoulPower } from './souls';
 import Decimal from 'break_infinity.js';
 import {
   BALANCE, afterBlock, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
 import { offerBuffs, power, buffDef, type OwnedBuff } from './dungeonBuffs';
 import { GLINT, describe, rollEvent, rollShop, type DungeonEvent, type Effect, type ShopItem } from './dungeonEvents';
 import { generateMap, type Room, type RoomKind } from './dungeonMap';
-import { addLog, ARTS, gainXp } from './engine';
+import { addLog, ARTS, gainXp, windFits, windShare } from './engine';
 import type { ArtId } from './skills';
 import type { ArtState, GameState, HitEvent } from './state';
 import { computeStats } from './stats';
@@ -66,6 +67,8 @@ export interface Hero {
   /** Skill effects. Runs started before the skill tree have none. */
   sureHit?: boolean;
   bossDamage?: number;
+  /** Missing in runs started before souls had powers. */
+  soul?: SoulPower;
   counter?: number;
   execute?: number;
   opener?: number;
@@ -78,6 +81,8 @@ export interface Hero {
 }
 
 export interface DungeonFight {
+  burn?: number;
+  burnTimer?: number;
   enemyHp: Decimal;
   enemyMaxHp: Decimal;
   heroTimer: number;
@@ -127,14 +132,15 @@ export interface Run {
 
 export interface DungeonProgress {
   run: Run | null;
-  souls: number;
+  /** The souls offered to the chalice, by their dungeons' floors. */
+  offered: number[];
   /** Tiers beaten at least once. */
   cleared: number[];
   /** Per tier, the time (ms since 1970) its cooldown ends. */
   readyAt: Record<number, number>;
 }
 
-export const newDungeonProgress = (): DungeonProgress => ({ run: null, souls: 0, cleared: [], readyAt: {} });
+export const newDungeonProgress = (): DungeonProgress => ({ run: null, offered: [], cleared: [], readyAt: {} });
 
 /** True while a run is going on; the tower stands still then. */
 export const inDungeon = (s: GameState): boolean => s.dungeon.run !== null && s.dungeon.run.phase !== 'over';
@@ -188,6 +194,7 @@ function snapshot(s: GameState): Hero {
     revive: stats.revive,
     artHeal: stats.artHeal,
     cooldownFactor: stats.cooldownFactor,
+    soul: stats.soul,
     coinMultiplier: stats.coinMultiplier,
     xpMultiplier: stats.xpMultiplier,
     arts: (Object.keys(ARTS) as ArtId[]).filter((id) => (s.skills[id] ?? 0) > 0),
@@ -247,7 +254,7 @@ type FightKind = 'monster' | 'elite' | 'boss';
 
 function newDungeonFight(run: Run, kind: FightKind): DungeonFight {
   const hp = enemyMaxHp(difficultyFloor(run.tier)).times(DUNGEON.hp[kind] * tierScale(run.tier).hp * depthFactor(currentRoom(run)!.row).hp);
-  const idle = (): ArtState => ({ cooldown: 0, ready: 0 });
+  const idle = (): ArtState => ({ cooldown: 0 });
   return {
     enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, elapsed: 0, landed: 0, haste: 0,
     arts: { cleave: idle(), wind: idle(), rush: idle() },
@@ -312,7 +319,8 @@ function finish(s: GameState, run: Run, won: boolean, now: number): void {
     gainXp(s, gained.xp);
     if (first) {
       s.dungeon.cleared = [...s.dungeon.cleared, run.tier];
-      s.dungeon.souls += 1;
+      const soul = soulOf(run.tier);
+      if (soul) addLog(s, `The soul of ${soul.boss} is yours.`);
     }
   }
   run.result = { won, first, ...gained };
@@ -357,7 +365,12 @@ function strike(s: GameState, run: Run, damage: Decimal, now: number): boolean {
   if (fight.enemyHp.eq(fight.enemyMaxHp)) damage = damage.times(1 + (stats.opener ?? 0));
   if (run.hp.lt(stats.maxHp.times(0.5))) damage = damage.times(1 + (stats.lastStand ?? 0));
   if (fight.landed % 5 === 0) damage = damage.times(1 + (stats.rhythm ?? 0));
+  const soul = stats.soul;
+  if (soul && fight.landed % 5 === 0) damage = damage.times(soul.chain);
   if (stats.leech) heal(s, run, stats.maxHp.times(stats.leech), false);
+  if (crit && soul?.blood) heal(s, run, stats.maxHp.times(soul.blood), false);
+  if (crit && soul?.burn) fight.burn = BURN_TICKS;
+  if (soul?.freezeEvery && fight.landed % soul.freezeEvery === 0) fight.enemyTimer -= BALANCE.enemyAttackInterval;
   damage = afterBlock(damage, enemyBlock(floor));
   addHit(s, 'enemy', damage, crit);
   fight.enemyHp = fight.enemyHp.minus(damage);
@@ -370,7 +383,7 @@ function strike(s: GameState, run: Run, damage: Decimal, now: number): boolean {
 
 function winRoom(s: GameState, run: Run, now: number): void {
   const { kind } = currentRoom(run)!;
-  heal(s, run, runStats(run).maxHp.times(0.08 * power(run.buffs, 'rations')), true);
+  heal(s, run, runStats(run).maxHp.times(0.08 * power(run.buffs, 'rations') + (run.hero.soul?.devour ?? 0)), true);
   if (kind === 'boss') return finish(s, run, true, now);
   run.fight = null;
   const glint = GLINT[kind === 'elite' ? 'elite' : 'monster'];
@@ -459,14 +472,14 @@ export function dungeonArtReady(run: Run, id: ArtId): boolean {
   return run.phase === 'fight' && run.hero.arts.includes(id) && run.fight!.arts[id].cooldown <= 0;
 }
 
-export function useDungeonArt(s: GameState, id: ArtId, clicked: boolean, now: number): void {
+export function useDungeonArt(s: GameState, id: ArtId, now: number): void {
   const run = s.dungeon.run;
   if (!run || !dungeonArtReady(run, id)) return;
   const fight = run.fight!;
   const stats = runStats(run);
-  const bonus = clicked ? BALANCE.artClickBonus : 1;
-  fight.arts[id] = { cooldown: ARTS[id].cooldown * (stats.cooldownFactor ?? 1), ready: 0 };
-  if (id === 'wind') heal(s, run, stats.maxHp.times((0.35 + (stats.artHeal ?? 0)) * bonus), true);
+  const bonus = BALANCE.artPower;
+  fight.arts[id] = { cooldown: ARTS[id].cooldown * (stats.cooldownFactor ?? 1) };
+  if (id === 'wind') heal(s, run, stats.maxHp.times(windShare(stats.artHeal ?? 0)), true);
   if (id === 'rush') fight.haste = 6 * bonus;
   if (id === 'cleave') strike(s, run, stats.attack.times(stats.cleaveMultiplier * bonus), now);
 }
@@ -476,7 +489,7 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
   const run = s.dungeon.run;
   if (!run || run.phase !== 'fight') return;
   const fight = run.fight!;
-  const { maxHp, regen } = runStats(run);
+  const { maxHp, regen, artHeal } = runStats(run);
   run.hp = Decimal.min(maxHp, run.hp.plus(healPerSecond(maxHp, regen).times(dt)));
   fight.elapsed += dt;
   fight.haste = Math.max(0, fight.haste - dt);
@@ -484,10 +497,9 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
   for (const id of run.hero.arts) {
     const art = fight.arts[id];
     art.cooldown = Math.max(0, art.cooldown - dt);
-    if (art.cooldown > 0 || (id === 'wind' && run.hp.gt(maxHp.times(0.6)))) continue;
-    if (!s.autoArts) continue;
-    art.ready += dt;
-    if (art.ready >= BALANCE.artAutoDelay) useDungeonArt(s, id, false, now);
+    if (art.cooldown > 0 || !s.autoArts) continue;
+    if (id === 'wind' && !windFits(run.hp, maxHp, artHeal ?? 0)) continue;
+    useDungeonArt(s, id, now);
     if (run.fight !== fight) return;
   }
 
@@ -495,6 +507,17 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
   const floor = difficultyFloor(run.tier);
   fight.heroTimer += dt;
   fight.enemyTimer += dt;
+  if (fight.burn && run.hero.soul) {
+    fight.burnTimer = (fight.burnTimer ?? 0) + dt;
+    if (fight.burnTimer >= BURN_TICK - 0.001) {
+      fight.burnTimer -= BURN_TICK;
+      fight.burn -= 1;
+      const damage = afterBlock(stats.attack.times(run.hero.soul.burn * BURN_TICK), enemyBlock(floor));
+      addHit(s, 'enemy', damage, false, 'burn');
+      fight.enemyHp = fight.enemyHp.minus(damage);
+      if (fight.enemyHp.lte(0)) return winRoom(s, run, now);
+    }
+  }
   if (fight.heroTimer >= stats.attackInterval) {
     fight.heroTimer -= stats.attackInterval;
     if (strike(s, run, stats.attack, now)) return;
