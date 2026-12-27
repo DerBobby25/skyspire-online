@@ -7,6 +7,44 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.4.0',
+    title: 'The Dungeoneering Update',
+    sections: [
+      {
+        heading: 'Boss Souls',
+        items: [
+          'The bosses of the dungeons up to floor 100 now each leave a soul of their own, with a power of its own.',
+          'Offer them in the new Soul Offering tab: one with your first soul, a second with four souls and a third with eight.',
+          'Souls of dungeons you have already cleared are yours right away.',
+        ],
+      },
+      {
+        heading: 'Aether and the Shop',
+        items: [
+          'The first clear of every dungeon gives Aether, as much as its floor. Dungeons you have already cleared count too.',
+          'In the new Shop you can reroll a relic\'s effects, raise its level or make it rarer, up to Legendary.',
+          'It also sells comforts: Auto-advance, automatic sword arts, Auto-sell, Auto-buy for equipment, a bigger inventory and soul sets.',
+          'Auto-advance, automatic sword arts and Auto-sell have to be bought there now, also in older saves.',
+        ],
+      },
+      {
+        heading: 'Sword arts',
+        items: [
+          'Automatic sword arts fire the moment they are ready, and are as strong as clicked ones.',
+          'Automatic Second Wind waits until none of its healing would be wasted.',
+          'A sword art\'s button lights up when it goes off.',
+        ],
+      },
+      {
+        heading: 'Easier to use',
+        items: [
+          'Relic tiles are larger again on small windows, and the inventory scrolls on its own.',
+          'The field for selling relics in the tower is now called Sell.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.3.0',
     title: 'The performance update',
     sections: [
