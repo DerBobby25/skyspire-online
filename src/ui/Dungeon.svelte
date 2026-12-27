@@ -2,8 +2,8 @@
   import { flashOnUse } from './artFlash';
   import { soulOf } from '../game/souls';
   import {
-    DUNGEON, enrageAfter, abandonRun, buyItem, canChoose, canEnter, chooseBuff, chooseOption, leaveShop, closeRun, cooldownLeft, currentRoom, difficultyFloor, dungeonArtReady,
-    enterDungeon, enterRoom, nextTier, rest, runStats, unlockedTiers, upgradeBuff, useDungeonArt,
+    DUNGEON, enrageAfter, abandonRun, buyItem, canChoose, chooseBuff, chooseOption, leaveShop, closeRun, currentRoom, difficultyFloor, dungeonArtReady,
+    enterRoom, rest, runStats, upgradeBuff, useDungeonArt,
   } from '../game/dungeon';
   import { PLUS_POWER, buffDef, type OwnedBuff } from '../game/dungeonBuffs';
   import { curseDef, describe, type Effect } from '../game/dungeonEvents';
@@ -12,7 +12,7 @@
   import { floorInfo } from '../game/floors';
   import { format, formatHp } from '../game/format';
   import type { GameState } from '../game/state';
-  import Backdrop from './Backdrop.svelte';
+  import DungeonLobby from './DungeonLobby.svelte';
   import DungeonRoom from './DungeonRoom.svelte';
   import { DEED_MS, EVENT_ROOMS, OPEN_MS, type Deed, type RoomKind, type Tone } from './gfx/rooms/scene';
   import { motion } from './motion.svelte';
@@ -23,11 +23,7 @@
   import HeroAvatar from './HeroAvatar.svelte';
   import Icon from './Icon.svelte';
   import { BUFF_ICONS, CURSE_ICONS } from './icons';
-  import MonsterSprite from './MonsterSprite.svelte';
 
-  const graves = import.meta.glob<string>('../assets/graves/*.png', { eager: true, query: '?url', import: 'default' });
-  /** Width and height of a grave's picture. */
-  const GRAVE = 128;
   import MonsterStage from './MonsterStage.svelte';
   import SkillIcon from './SkillIcon.svelte';
 
@@ -38,9 +34,6 @@
     figure?: HTMLDivElement;
   } = $props();
 
-  // `view` is replaced ten times a second, which also moves the countdowns along.
-  const timeOf = (_: GameState) => Date.now();
-  let now = $derived(timeOf(view));
   let run = $derived(view.dungeon.run);
   let stats = $derived(run && runStats(run));
   let info = $derived(run && floorInfo(run.tier));
@@ -49,12 +42,7 @@
     !info || !room ? '' : room.kind === 'boss' ? `Ancient ${info.boss}` : room.kind === 'elite' ? `Elite ${info.enemy(room.id)}` : info.enemy(room.id),
   );
   let enraged = $derived((run?.fight?.elapsed ?? 0) - enrageAfter(room?.kind, run?.tier ?? 0));
-  let tiers = $derived(unlockedTiers(view.highestFloor).reverse());
 
-  const clock = (ms: number) => {
-    const seconds = Math.ceil(ms / 1000);
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  };
   const label = (owned: OwnedBuff) => `${buffDef(owned.id)!.name}${owned.plus ? '+' : ''}`;
   const effect = (id: string, plus: boolean) => buffDef(id)!.text(plus ? PLUS_POWER : 1);
 
@@ -113,57 +101,8 @@
   }
 </script>
 
-{#snippet scene(tier: number)}
-  {const info = $derived(floorInfo(tier))}
-  <!-- The dungeon's own landscape with its boss in front; it only moves under the mouse. -->
-  <span class="scene" style:--theme={info.color}>
-    <Backdrop theme={info.index} preview />
-    <svg viewBox="-4 -20 128 116" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-      {#if view.dungeon.cleared.includes(tier)}
-        <!-- A beaten boss leaves only its grave, in pixels as large as the boss's own (scripts/pixel/graves.mjs). -->
-        <image class="grave" href={graves[`../assets/graves/${info.index}.png`]} x={60 - (GRAVE * 0.62) / 2} y={92 - 119 * 0.62} width={GRAVE * 0.62} height={GRAVE * 0.62} />
-      {:else}
-        <MonsterSprite theme={info.index} index={0} rank="ancient" />
-      {/if}
-    </svg>
-  </span>
-{/snippet}
-
 {#if !run}
-  <div class="lobby">
-  <div class="panel">
-  <div class="head">
-    <h2><Icon name="gate" /> Dungeons</h2>
-  </div>
-  <small>
-    Entering freezes your gear, skills and relics, and the tower pauses. HP carries over from room to room and only
-    regenerates during fights. Buffs last for one run. The first clear of each dungeon up to floor 100 claims its boss's soul.
-  </small>
-  <div class="list">
-    <div class="entry locked" data-still>
-      <div class="window">
-        {@render scene(nextTier(view.highestFloor))}
-        <span class="seal"><Icon name="lock" size="3.5rem" /></span>
-      </div>
-      <b>Floor {nextTier(view.highestFloor)} dungeon</b>
-      <small>Unlocks when you reach floor {nextTier(view.highestFloor)}.</small>
-    </div>
-    {#each tiers as tier (tier)}
-      {const left = $derived(cooldownLeft(view, tier, now))}
-      <div class="entry" data-still style:--theme={floorInfo(tier).color}>
-        <div class="window">{@render scene(tier)}</div>
-        <b>Floor {tier} dungeon · {floorInfo(tier).theme}</b>
-        <small>Boss: Ancient {floorInfo(tier).boss}</small>
-        <small>Recommended strength: floor {difficultyFloor(tier) + DUNGEON.recommendedExtra}</small>
-        <small>{view.dungeon.cleared.includes(tier) ? '✔ Cleared' : tier <= 100 ? 'First clear: the boss\'s soul and a bigger reward' : 'First clear: a bigger reward'}</small>
-        <button disabled={!canEnter(view, tier, now)} onclick={() => act((s) => enterDungeon(s, tier, Date.now()))}>
-          {left ? `Ready in ${clock(left)}` : 'Enter'}
-        </button>
-      </div>
-    {/each}
-  </div>
-  </div>
-  </div>
+  <DungeonLobby {view} {act} />
 {:else}
   <div class="run">
     <div class="stage" data-stage>
@@ -339,19 +278,6 @@
 {/if}
 
 <style>
-  .grave { image-rendering: pixelated; }
-  .window { position: relative; overflow: hidden; flex: none; aspect-ratio: 3 / 1; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--theme, #888) 45%, transparent); content-visibility: auto; }
-  .scene { position: absolute; inset: 0; }
-  /* Stands on the floor line of the landscape behind it. Its wings reach twice as wide as its own box, so that
-     box takes half the card's width. */
-  .scene > svg { position: absolute; z-index: 1; left: 25%; bottom: 9%; width: 50%; height: 74%; overflow: visible; }
-  .entry:hover .scene > svg { filter: drop-shadow(0 0 10px var(--theme)); }
-  /* Still pictures cost next to nothing; only the one under the mouse comes to life, with its glow. */
-  .entry:not(:hover) .scene :global(*) { animation: none !important; filter: none !important; }
-  /* What is still locked shows as a shadow. */
-  .locked .scene { filter: grayscale(1) brightness(0.55); }
-  .entry.locked .scene > svg { filter: brightness(0) !important; }
-  .seal { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; color: #e8e2d6; filter: drop-shadow(0 2px 6px #000); }
   .glint { color: #7fe7e0; font-weight: 600; }
   .notice { color: #7fe7e0; }
   .story { color: var(--muted); }
@@ -364,11 +290,6 @@
   }
   /* The same columns as the tower: menus on the left, the scenery and its enemy on the right. */
   .run { display: grid; grid-template-columns: minmax(19rem, 21rem) minmax(19rem, 23rem) minmax(24rem, 1fr); gap: 1rem; align-items: start; }
-  /* Exactly fills the screen below the header; many dungeons scroll inside the box. */
-  .lobby { display: flex; flex-direction: column; height: calc(100vh - 6.6rem); }
-  /* See-through like the skill tree, so the wall shows. */
-  .lobby > .panel { flex: 1; min-height: 0; background: #070b1780; }
-  .lobby .entry { background: #070b17a6; }
   .hero { grid-column: 1; grid-row: 1; }
   .figure { position: relative; height: calc(17rem + var(--room) + var(--grow)); flex-shrink: 0; }
   .jolt { height: 100%; }
@@ -391,18 +312,11 @@
     .stage { grid-column: 1 / -1; grid-row: 1; position: relative; top: 0; }
     .hero, .buffs { grid-row: 2; }
   }
-  .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
   h2, h3, p { margin: 0; }
   h3 { font-size: 1rem; text-align: center; }
   small { color: var(--muted); }
   .souls { color: #c79bff; font-weight: 600; }
-  .list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; flex: 1; min-height: 0; overflow-y: auto; gap: 0.8rem; }
-  @media (max-width: 800px) { .list { grid-template-columns: 1fr; } }
-  .entry { display: flex; flex-direction: column; gap: 0.4rem; border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem; }
-  .entry button { margin-top: auto; }
-  .locked { border-style: dashed; }
-  .locked > b, .locked > small { opacity: 0.55; }
-  /* Ends just below the floor line: under the two headings in a fight, at the top of the stage in the lobby. */
+  /* Ends just below the floor line: under the two headings in a fight, at the top of the stage. */
   .monster { position: relative; flex: none; height: calc(var(--ground) - 4.9rem); width: 100%; margin-top: var(--drop); }
   .foe { position: absolute; inset: 0; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
   /* The ancient boss reaches beyond its box with wings and horns. */
