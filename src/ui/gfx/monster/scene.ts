@@ -5,8 +5,8 @@ import { paintedOnce, picture } from '../pictures';
 import type { Sprite } from '../scene';
 import { effects, type Place, type Rank } from './effects';
 
-/** What the figure casts: a soft light or shade of this colour, moved down by `drop` pixels. */
-export type Shadow = { colour: string; drop: number } | null;
+/** What the figure casts: a soft light or shade of this colour, moved down by `drop` pixels. `halo` lays a wider one of a second colour around it, for an aura. */
+export type Shadow = { colour: string; drop: number; halo?: string } | null;
 
 export type Monster = {
   theme: number;
@@ -42,13 +42,19 @@ export function monsterScene({ theme, index, rank, view, shadow }: Monster, time
     const x = at.x(60 - (figure.width * figure.size) / 2), y = at.y(92 - figure.ground * figure.size);
     if (shadow) {
       // The blur is meant in pixels of the screen; the picture of the shadow has those of the figure's picture.
-      const scale = w / wide, blur = Math.max(1, Math.round(12 / scale)), room = blur * 2;
-      const soft = paintedOnce(`shadow ${figure.href} ${frame} ${shadow.colour} ${blur}`, wide + room * 2, high + room * 2, (c) => {
+      const scale = w / wide, blur = Math.max(1, Math.round(12 / scale)), room = blur * (shadow.halo ? 4 : 2);
+      const soft = paintedOnce(`shadow ${figure.href} ${frame} ${shadow.colour} ${shadow.halo} ${blur}`, wide + room * 2, high + room * 2, (c) => {
         // Only the shadow lands on this canvas: the figure itself is drawn beyond its edge.
-        c.shadowColor = shadow.colour;
-        c.shadowBlur = blur * 2;
         c.shadowOffsetX = wide + room * 2;
-        c.drawImage(image, frame * wide, 0, wide, high, -wide - room, room, wide, high);
+        const cast = (colour: string, size: number) => {
+          c.shadowColor = colour;
+          c.shadowBlur = size;
+          c.drawImage(image, frame * wide, 0, wide, high, -wide - room, room, wide, high);
+        };
+        // An aura is laid on more than once, so that it is dense close to the figure.
+        if (shadow.halo) for (let i = 0; i < 2; i++) cast(shadow.halo, blur * 5);
+        cast(shadow.colour, blur * 2);
+        if (shadow.halo) cast(shadow.colour, blur * 2);
       });
       out.push({ image: soft, x: x - room * scale, y: y - room * scale + shadow.drop, w: soft.width * scale, h: soft.height * scale, smooth: true });
     }

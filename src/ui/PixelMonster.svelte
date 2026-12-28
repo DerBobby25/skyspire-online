@@ -12,7 +12,12 @@
     ({ href: sheet(name), width: width + PAD * 2, height: height + PAD * 2, ground: ground + PAD, size });
 
   /** An area of the tower: the figures of its monsters, in the order of their names, and its boss. */
-  const area = (folder: string, names: string[], boss: ReturnType<typeof figure>) => ({ monsters: names.map((name) => figure(`${folder}/${name}`)), boss });
+  const area = (folder: string, names: string[], boss: ReturnType<typeof figure>) => ({
+    monsters: names.map((name) => figure(`${folder}/${name}`)),
+    boss,
+    /** The lord at the end of the area, larger than its boss. The last area's is the king who waits at a summit. */
+    overlord: folder === 'astral' ? figure('astral/king', 360, 252, 244, 0.54) : figure(`${folder}/overlord`, 224, 208, 194, 0.62),
+  });
   const boss = (path: string) => figure(path, 192, 184, 170, 0.66);
 
   /** Per theme. */
@@ -34,15 +39,16 @@
   export const ANCIENTS = Array.from({ length: 10 }, (_, theme) =>
     theme === 9 ? figure('ancient/9', 340, 244, 236, 0.52) : figure(`ancient/${theme}`, 296, 214, 200, 0.62));
 
-  /** The figure a monster shows. The summit's lord has the pixels of the last boss. */
-  export const figureOf = (theme: number, index: number, rank: 'monster' | 'elite' | 'boss' | 'ancient' | 'summit') =>
+  /** The figure a monster shows. */
+  export const figureOf = (theme: number, index: number, rank: 'monster' | 'elite' | 'boss' | 'overlord' | 'ancient' | 'summit') =>
     rank === 'ancient' ? ANCIENTS[theme]!
-    : rank === 'boss' || rank === 'summit' ? PIXELS[theme]!.boss
+    : rank === 'overlord' || rank === 'summit' ? PIXELS[theme]!.overlord
+    : rank === 'boss' ? PIXELS[theme]!.boss
     : PIXELS[theme]!.monsters[index % PIXELS[theme]!.monsters.length]!;
 
   /** The strips of an area's floors, for fetching them ahead of time. At a summit only the boss appears. */
   export const sheetsOf = (theme: number, summit: boolean): string[] =>
-    [...(summit ? [] : PIXELS[theme]!.monsters), PIXELS[theme]!.boss].map((f) => f.href);
+    [...new Set((summit ? [PIXELS[theme]!.overlord] : [...PIXELS[theme]!.monsters, PIXELS[theme]!.boss, ...(theme === 9 ? [] : [PIXELS[theme]!.overlord])]).map((f) => f.href))];
 </script>
 
 <script lang="ts">

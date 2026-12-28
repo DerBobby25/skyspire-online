@@ -676,7 +676,7 @@
     <div class={['mount', { floating: summit && view.fight.isBoss }]}>
       <div class="sway">
         <div bind:this={sprite} class={['foe', { boss: view.fight.isBoss, summit, sealed, dead: view.wait > 0 }]}>
-          <MonsterStage burning={(view.fight.burn ?? 0) > 0 && view.wait <= 0} theme={info.index} index={view.fight.enemyIndex} rank={summit ? 'summit' : view.fight.isBoss ? 'boss' : 'monster'} view={summit ? [-4, -24, 128, 120] : [0, 0, 120, 100]} shadow={summit ? null : view.fight.isBoss ? { colour: info.color, drop: 0 } : { colour: '#0008', drop: 8 }} />
+          <MonsterStage burning={(view.fight.burn ?? 0) > 0 && view.wait <= 0} theme={info.index} index={view.fight.enemyIndex} rank={summit ? 'summit' : !view.fight.isBoss ? 'monster' : view.floor % FLOORS_PER_THEME === 0 ? 'overlord' : 'boss'} view={summit ? [-4, -24, 128, 120] : [0, 0, 120, 100]} shadow={summit ? { colour: '#ffd35a', halo: '#1a0430', drop: 0 } : !view.fight.isBoss ? { colour: '#0008', drop: 8 } : view.floor % FLOORS_PER_THEME === 0 ? { colour: '#8a2be2', halo: '#0b0014', drop: 0 } : { colour: info.color, drop: 0 }} />
         </div>
       </div>
     </div>
