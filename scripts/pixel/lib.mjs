@@ -17,15 +17,22 @@ export class Fine extends Canvas {
     /** Where the drawing's own corner lies, for a figure that reaches beyond the measures it was drawn in. */
     this.dx = 0;
     this.dy = 0;
+    /** While set to [x, y, radians], what is drawn is turned about that point. Ellipses only move, they stay upright. */
+    this.turn = null;
   }
-  X(x) { return (x + this.dx) * this.S; }
-  Y(y) { return (y + this.dy) * this.S; }
-  dot(x, y, color) { super.dot(this.X(x), this.Y(y), color); }
-  line(x0, y0, x1, y1, color, alpha) { super.line(this.X(x0), this.Y(y0), this.X(x1), this.Y(y1), color, alpha); }
-  glow(x, y, r, color, strength) { super.glow(this.X(x), this.Y(y), r * this.S, color, strength); }
-  ellipse(x, y, rx, ry, colors, opts = {}) { const S = this.S; super.ellipse(this.X(x), this.Y(y), rx * S, ry * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
-  tube(points, r0, r1, colors, opts = {}) { const S = this.S; super.tube(points.map(([x, y]) => [this.X(x), this.Y(y)]), r0 * S, r1 * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
-  poly(points, colors, opts = {}) { const S = this.S; super.poly(points.map(([x, y]) => [this.X(x), this.Y(y)]), colors, { ...opts, round: (opts.round ?? 4) * S, grain: (opts.grain ?? 5) * S }); }
+  P(x, y) {
+    if (this.turn) {
+      const [cx, cy, a] = this.turn, cos = Math.cos(a), sin = Math.sin(a);
+      [x, y] = [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
+    }
+    return [(x + this.dx) * this.S, (y + this.dy) * this.S];
+  }
+  dot(x, y, color) { super.dot(...this.P(x, y), color); }
+  line(x0, y0, x1, y1, color, alpha) { super.line(...this.P(x0, y0), ...this.P(x1, y1), color, alpha); }
+  glow(x, y, r, color, strength) { super.glow(...this.P(x, y), r * this.S, color, strength); }
+  ellipse(x, y, rx, ry, colors, opts = {}) { const S = this.S; super.ellipse(...this.P(x, y), rx * S, ry * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
+  tube(points, r0, r1, colors, opts = {}) { const S = this.S; super.tube(points.map(([x, y]) => this.P(x, y)), r0 * S, r1 * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
+  poly(points, colors, opts = {}) { const S = this.S; super.poly(points.map(([x, y]) => this.P(x, y)), colors, { ...opts, round: (opts.round ?? 4) * S, grain: (opts.grain ?? 5) * S }); }
 }
 
 /** A PNG file from raw RGBA pixels. */
