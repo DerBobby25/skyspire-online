@@ -1,12 +1,9 @@
 import { it } from 'vitest';
 import { BALANCE } from './balance';
 import { challengeBoss, goToFloor, tick } from './engine';
-import {
-  DUNGEON, buyItem, canChoose, chooseBuff, chooseOption, closeRun, leaveShop, difficultyFloor, dungeonTick, enterDungeon, enterRoom, reachable, rest, runStats,
-  upgradeBuff,
-} from './dungeon';
+import { DUNGEON, closeRun, difficultyFloor } from './dungeon';
 import { deserialize, serialize } from './save';
-import { playIdle } from './simulate';
+import { playIdle, playRun } from './simulate';
 import { newFight, newGame, type GameState } from './state';
 
 // Hero strength is measured against ordinary bosses: a summit's would distort the floors around it.
@@ -14,40 +11,6 @@ BALANCE.summitHpFactor = BALANCE.summitTimeFactor = BALANCE.summitDamageFactor =
 
 /** Seconds spent fighting, per finished run. */
 const durations: number[] = [];
-
-/** A simple dungeon player: rests when hurt, takes elites when healthy, picks buffs at random. */
-export function playRun(s: GameState, tier: number): boolean {
-  enterDungeon(s, tier, 0);
-  const run = s.dungeon.run!;
-  let seconds = 0;
-  while (run.phase !== 'over') {
-    const hp = run.hp.div(runStats(run).maxHp).toNumber();
-    if (run.phase === 'map') {
-      const options = reachable(run).map((id) => run.rooms.find((r) => r.id === id)!);
-      const wanted = hp < 0.6 ? 'campfire' : hp > 0.7 ? 'elite' : 'monster';
-      const pick = options.find((r) => r.kind === wanted) ?? options[Math.floor(Math.random() * options.length)]!;
-      enterRoom(s, pick.id);
-    } else if (run.phase === 'shop') {
-      // The legendary first, then whatever else is affordable.
-      for (let i = run.shop.length - 1; i >= 0; i--) buyItem(s, i);
-      leaveShop(s);
-    } else if (run.phase === 'event') {
-      const open = run.event!.options.flatMap((o, i) => (canChoose(run, o.effects) ? [i] : []));
-      chooseOption(s, open[Math.floor(Math.random() * open.length)]!);
-    } else if (run.phase === 'reward') chooseBuff(s, run.choices[Math.floor(Math.random() * run.choices.length)]!);
-    else if (run.phase === 'campfire') {
-      const open = run.buffs.findIndex((b) => !b.plus);
-      if (hp < 0.65 || open < 0) rest(s);
-      else upgradeBuff(s, open);
-    } else {
-      dungeonTick(s, 0.1, 0);
-      seconds += 0.1;
-    }
-    s.hits = [];
-  }
-  if (run.result!.won) durations.push(seconds);
-  return run.result!.won;
-}
 
 function beatsBoss(save: string, floor: number): boolean {
   const s = deserialize(save);
@@ -107,7 +70,11 @@ export function winRate(saves: string[], tier: number, runs = 60): number {
     for (let i = 0; i < runs; i++) {
       const s = deserialize(save);
       s.highestFloor = Math.max(s.highestFloor, tier);
-      if (playRun(s, tier)) wins++;
+      const run = playRun(s, tier);
+      if (run.won) {
+        wins++;
+        durations.push(run.seconds);
+      }
       closeRun(s);
     }
   }
@@ -120,7 +87,7 @@ it.runIf(process.env.SIM)('measures dungeon win rates', { timeout: 280_000 }, ()
   const all = heroes([...new Set(tiers.flatMap(at))].sort((a, b) => a - b));
   const scales: number[][] = JSON.parse(process.env.SCALES ?? '[[1,1]]');
   const base = JSON.stringify(DUNGEON);
-  if (process.env.ENRAGE) DUNGEON.enrageAfter = Number(process.env.ENRAGE);
+  if (process.env.ENRAGE) DUNGEON.growthSeconds = Number(process.env.ENRAGE);
   for (const [hp, damage] of scales) {
     for (const key of ['monster', 'elite', 'boss'] as const) {
       DUNGEON.hp[key] = JSON.parse(base).hp[key] * hp!;

@@ -1,11 +1,12 @@
 // The line drawings of the icons, in a box of 24 by 24.
 
 export type IconName = 
-  'damage' | 'block' | 'accuracy' | 'evasion' | 'xp' | 'coins' | 'aps' | 'regen' | 'critChance' | 'critDamage' | 'hp';
+  'damage' | 'block' | 'accuracy' | 'evasion' | 'xp' | 'coins' | 'aps' | 'regen' | 'critChance' | 'critDamage' | 'hp' | 'ward';
 
 export const STAT_PATHS: Record<IconName, string> = {
   damage: 'M21 3l-1 5-10 10-4-4L16 4z M4 12l8 8 M8 16l-5 5',
   block: 'M12 2l9 3v7c0 5-4 8.500-9 10-5-1.500-9-5-9-10V5z',
+  ward: 'M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z M8 12l3 3 5-6',
   accuracy: 'M2 12c3-5 6.500-7 10-7s7 2 10 7c-3 5-6.500 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
   // Gusts of wind: the blow hits only air.
   evasion: 'M3 8h11a3 3 0 1 0-3-3 M3 12h16a3 3 0 1 1-3 3 M3 16h7',

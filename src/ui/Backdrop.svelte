@@ -5,10 +5,11 @@
   import { weather } from './gfx/hall/weather';
   import { stage } from './gfx/stage';
 
-  let { theme, boss = false, summit = false, preview = false }: {
+  let { theme, boss = false, summit = false, greater = false, preview = false }: {
     theme: number;
     boss?: boolean;
     summit?: boolean;
+    greater?: boolean;
     /** A small still picture filling its parent, instead of the hall behind the page. */
     preview?: boolean;
   } = $props();
@@ -25,7 +26,7 @@
       floor = height * 0.85;
       scale = Math.min(floor / 385, width / 465);
     }
-    const out = hall({ theme, boss, summit, cx, floor, scale, preview }, time, width, height);
+    const out = hall({ theme, boss, summit, greater, cx, floor, scale, preview }, time, width, height);
     return preview ? out : out.concat(weather(theme, time, width, height));
   }
 

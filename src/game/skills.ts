@@ -156,14 +156,14 @@ const PATHS: Path[] = [
     second: ['path', 'Pathfinder', '1 fewer kill to find the boss per 2 ranks, +2% attack', { kills: 0.5, attack: 0.02 }],
     side: ['hunter', 'Trophy Hunter', '+4% boss damage', { boss: 0.04 }],
     notable: ['momentum', 'Momentum', 'Overkill counts up to 5 more monsters, +10% XP and +20% attack', { overkill: 5, xp: 0.1, attack: 0.2 }],
-    third: ['pace', 'Forced March', '+1 second on the boss timer and +1% attack', { bossTime: 1, attack: 0.01 }],
+    third: ['pace', 'Forced March', 'Bosses grow stronger 3% more slowly, +1% attack', { bossTime: 1, attack: 0.01 }],
     keystone: ['trail', 'Trailblazer', 'Half as many kills to find the boss, 15% more XP and 25% more attack, but 20% fewer coins', {}, { kills: 0.5, xp: 1.15, coins: 0.8, attack: 1.25 }],
     forks: [
       ['scholar', 'Scholar', '+2% XP and +3% attack', { xp: 0.02, attack: 0.03 }],
       ['scout', 'Scout', '+3% boss damage and +4% attack', { boss: 0.03, attack: 0.04 }],
     ],
     great: ['vanguard', 'Vanguard', '+30% boss damage and +35% attack', { boss: 0.3, attack: 0.35 }],
-    mastery: ['walker', 'World Walker', '10% more XP, 15% more attack, 5 more seconds on the boss timer and overkill up to 10 more', { bossTime: 5, overkill: 10 }, { xp: 1.1, attack: 1.15 }],
+    mastery: ['walker', 'World Walker', '10% more XP, 15% more attack, bosses grow stronger 15% more slowly and overkill up to 10 more', { bossTime: 5, overkill: 10 }, { xp: 1.1, attack: 1.15 }],
     endless: ['endlessLore', 'Endless Road', '+0.3% XP and +0.8% attack', { xp: 0.003, attack: 0.008 }],
   },
   {
@@ -217,7 +217,7 @@ const bridge = (
 
 export const SKILLS: SkillDef[] = [
   skill('blade', 'edge', 'small', 'Honed Edge', '+5% attack', 10, 1, [], at(90, 120), { attack: 0.05 }),
-  skill('blade', 'cleave', 'art', 'Art: Crescent Cleave', 'A heavy strike worth 6 attacks', 1, 3, ['edge'], at(90, 225), {}, { art: 'cleave' }),
+  skill('blade', 'cleave', 'art', 'Art: Crescent Cleave', 'A heavy strike worth 6 attacks, far less against bosses', 1, 3, ['edge'], at(90, 225), {}, { art: 'cleave' }),
   skill('blade', 'mastery', 'small', 'Cleave Mastery', '+20% Cleave damage', 10, 1, ['cleave'], at(90, 320), { cleave: 0.2 }),
   skill('guard', 'vigor', 'small', 'Vigor', '+5% max HP and +2% attack', 10, 1, [], at(210, 120), { hp: 0.05, attack: 0.02 }),
   skill('guard', 'wind', 'art', 'Art: Second Wind', 'Heals 35% HP when hurt', 1, 3, ['vigor'], at(210, 225), {}, { art: 'wind' }),

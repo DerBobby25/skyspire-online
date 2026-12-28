@@ -31,7 +31,19 @@ export const soulSlots = (owned: number): number => SLOT_NEEDS.filter((need) => 
 export const ownedSouls = (cleared: readonly number[]): Soul[] => SOULS.filter((soul) => cleared.includes(soul.tier));
 
 /** The offered souls that count: owned, each once, no more than there are places. */
+const lately = new Map<string, number[]>();
+
 export function offeredSouls(cleared: readonly number[], offered: readonly number[]): number[] {
+  const key = `${cleared.join()};${offered.join()}`;
+  let known = lately.get(key);
+  if (!known) {
+    if (lately.size > 500) lately.clear();
+    lately.set(key, (known = workOut(cleared, offered)));
+  }
+  return [...known];
+}
+
+function workOut(cleared: readonly number[], offered: readonly number[]): number[] {
   const owned = ownedSouls(cleared).map((soul) => soul.tier);
   return [...new Set(offered)].filter((tier) => owned.includes(tier)).slice(0, soulSlots(owned.length));
 }

@@ -1,37 +1,49 @@
 <script lang="ts">
   import { enemyAccuracy, enemyBlock, enemyEvasion, missChance } from '../game/balance';
-  import { enemyAttack, killReward } from '../game/engine';
   import { formatRate, formatStat } from '../game/format';
-  import type { GameState } from '../game/state';
-  import type { Stats } from '../game/stats';
+  import type Decimal from 'break_infinity.js';
   import Stat, { type StatInfo } from './Stat.svelte';
 
-  let { view, stats }: { view: GameState; stats: Stats } = $props();
+  let { floor, attack, growing, hero, maxMiss = 1, reward }: {
+    /** The floor whose block, accuracy and evasion the enemy has. */
+    floor: number;
+    attack: Decimal;
+    /** Whether the attack rises while the fight lasts. */
+    growing: boolean;
+    hero: { evasion: number; accuracy: number; dodge?: number };
+    /** The most often this enemy can be made to miss by evasion. */
+    maxMiss?: number;
+    /** What a kill is worth, where it is worth something on its own. */
+    reward?: { xp: Decimal; coins: Decimal };
+  } = $props();
 
   const percent = (value: number) => `${formatStat(value * 100)}%`;
+  let evade = $derived(Math.min(maxMiss, missChance(hero.evasion, enemyAccuracy(floor))));
 
   let combat = $derived<StatInfo[]>([
-    { icon: 'damage', value: formatRate(enemyAttack(view)), name: 'Enemy attack', text: 'Damage per hit, before your block.' },
-    { icon: 'block', value: formatRate(enemyBlock(view.floor)), name: 'Enemy block', text: 'Reduces the damage of your hits.' },
     {
-      icon: 'accuracy', value: formatStat(enemyAccuracy(view.floor)), name: 'Enemy accuracy',
-      text: `Counters your evasion. It currently misses you ${percent(missChance(stats.evasion, enemyAccuracy(view.floor)))} of the time.`,
+      icon: 'damage', value: formatRate(attack), name: 'Enemy attack', growing: growing ? attack.toNumber() : undefined,
+      text: growing ? 'Damage per hit, before your block. It rises the longer the fight lasts.' : 'Damage per hit, before your block.',
+    },
+    { icon: 'block', value: formatRate(enemyBlock(floor)), name: 'Enemy block', text: 'Reduces the damage of your hits.' },
+    {
+      icon: 'accuracy', value: formatStat(enemyAccuracy(floor)), name: 'Enemy accuracy',
+      text: `Counters your evasion. It currently misses you ${percent(evade + (1 - evade) * (hero.dodge ?? 0))} of the time.`,
     },
     {
-      icon: 'evasion', value: formatStat(enemyEvasion(view.floor)), name: 'Enemy evasion',
-      text: `Makes your hits miss. You currently miss ${percent(missChance(enemyEvasion(view.floor), stats.accuracy))} of the time.`,
+      icon: 'evasion', value: formatStat(enemyEvasion(floor)), name: 'Enemy evasion',
+      text: `Makes your hits miss. You currently miss ${percent(missChance(enemyEvasion(floor), hero.accuracy))} of the time.`,
     },
   ]);
-  let reward = $derived(killReward(view, stats));
-  let loot = $derived<StatInfo[]>([
+  let loot = $derived<StatInfo[]>(reward ? [
     { icon: 'xp', value: formatRate(reward.xp), name: 'XP per kill', text: 'Including your bonuses.' },
     { icon: 'coins', value: formatRate(reward.coins), name: 'Coins per kill', text: 'Including your bonuses.' },
-  ]);
+  ] : []);
 </script>
 
 <!-- One plate under the enemy's name: what it brings to the fight on the left, what it is worth on the right. -->
-<div class="stats">
-  {#each [combat, loot] as group}
+<div class={['stats', { alone: !loot.length }]}>
+  {#each loot.length ? [combat, loot] : [combat] as group}
     <div class="group">
       {#each group as stat (stat.icon)}
         <Stat {stat} side="top" />
@@ -48,5 +60,6 @@
     /* A shade like the one behind the tabs, only lighter; the text brings its own shadow. */
     background: #04060c4d; text-shadow: 0 1px 2px #000, 0 0 4px #000;
   }
+  .alone { justify-content: center; }
   .group { display: flex; gap: 1.1rem; }
 </style>

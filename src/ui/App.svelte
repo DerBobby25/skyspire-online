@@ -16,13 +16,12 @@
   import HeroDialog from './HeroDialog.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
   import { onMount } from 'svelte';
-  import { BALANCE, bossTimeLimit, xpToNext } from '../game/balance';
-  import {
-    ARTS, artReady, bossUnlocked, canChallengeBoss, challengeBoss,
-    goToFloor, hasArt, tick, useArt, skillPoints } from '../game/engine';
-  import { currentRoom, dungeonTick, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
+  import { BALANCE, xpToNext } from '../game/balance';
+  import { ARTS, artReady, bossUnlocked, canChallengeBoss, challengeBoss, goToFloor, hasArt, useArt, skillPoints, enemyAttack, killReward } from '../game/engine';
+  import { currentRoom, inDungeon, nextTier, unlockedTiers } from '../game/dungeon';
+  import { advance, MAX_CATCH_UP, STEP } from '../game/loop';
   import Dungeon from './Dungeon.svelte';
-  import { floorInfo, isSummit, SUMMIT_EVERY } from '../game/floors';
+  import { FLOORS_PER_THEME, floorInfo, isSummit, SUMMIT_EVERY } from '../game/floors';
   import { format, formatHp } from '../game/format';
   import { loadGame, saveGame, serialize, deserialize } from '../game/save';
   import { newGame, type GameState } from '../game/state';
@@ -61,8 +60,6 @@
   /** Told once everything has been shown a first time. */
   let { onready }: { onready: () => void } = $props();
 
-  const STEP = 0.1;
-  const MAX_CATCH_UP = 3600;
 
   let game: GameState = loadGame();
   // The engine mutates `game`; the UI reads a fresh copy after each change.
@@ -84,7 +81,7 @@
   );
   $effect(() => floorsNear.split(',').forEach((f) => preloadFloor(Number(f))));
   let sealed = $derived(summit && !view.fight.isBoss);
-  let enemyName = $derived(summit || view.fight.isBoss ? info.boss : info.enemy(view.fight.enemyIndex));
+  let enemyName = $derived(summit || view.fight.isBoss ? info.towerBoss : info.enemy(view.fight.enemyIndex));
 
   const artIds = Object.keys(ARTS) as ArtId[];
 
@@ -227,7 +224,7 @@
   const DEATH_GAP = 800;
   let diedAt = -DEATH_GAP;
   /** The monster just beaten, whose name and empty bar are still shown. */
-  let slain = $state.raw<{ name: string; max: Decimal } | null>(null);
+  let slain = $state.raw<{ name: string; max: Decimal; boss: boolean; floor: number } | null>(null);
 
   // Called before `view` is renewed: it and the page still show the fight as it was.
   function watchSpawn() {
@@ -238,7 +235,7 @@
     let dying = false;
     if (killed && !document.hidden && performance.now() - diedAt >= DEATH_GAP) {
       diedAt = performance.now();
-      slain = { name: enemyName, max: view.fight.enemyMaxHp };
+      slain = { name: enemyName, max: view.fight.enemyMaxHp, boss: view.fight.isBoss, floor: view.floor };
       setTimeout(() => (slain = null), SLAIN_MS);
       if (!stillness() && sprite?.checkVisibility()) {
         die(sprite);
@@ -350,7 +347,7 @@
 
   function watchFight() {
     // A summit's lord has an arrival of its own, further down.
-    if ((towerBoss(game) && !facingBoss) || (dungeonBoss(game) && !facingDungeonBoss)) play('arrive');
+    if ((towerBoss(game) && !facingBoss) || (dungeonBoss(game) && !facingDungeonBoss)) play(towerBoss(game) && !facingBoss && game.floor % FLOORS_PER_THEME === 0 ? 'overlord' : 'arrive');
     facingBoss = towerBoss(game);
     facingDungeonBoss = dungeonBoss(game);
     const summoned = game.fight.isBoss && isSummit(game.floor);
@@ -477,9 +474,7 @@
       pending = Math.min(MAX_CATCH_UP, pending + (now - last) / 1000);
       last = now;
       while (pending >= STEP) {
-        // The tower stands still during a dungeon run.
-        if (inDungeon(game)) dungeonTick(game, STEP, Date.now());
-        else tick(game, STEP);
+        advance(game, STEP, Date.now());
         pending -= STEP;
       }
       collectHits();
@@ -509,7 +504,7 @@
 <!-- The skill tree has a hall of its own. The dungeon list shows many landscapes and the raids are not on any floor, so
      behind them there is only a stone wall. The floor's hall is just hidden, not removed: it keeps its place. -->
 <div class={['hall', { gone: walled, covered, asleep: walled || buried }]}>
-  <Backdrop theme={scenery.index} boss={bossFight} summit={tab === 'tower' && summit} />
+  <Backdrop theme={scenery.index} boss={bossFight} summit={tab === 'tower' && summit} greater={tab === 'tower' && view.floor % FLOORS_PER_THEME === 0} />
 </div>
 {#if tab === 'skills'}
   <div class="plain" style:background-image="radial-gradient(ellipse at 50% 45%, #0000 45%, #0007), url({studyHall})" aria-hidden="true"></div>
@@ -526,7 +521,7 @@
   <!-- A summit boss arriving: the page flashes and its name is called out. -->
   {#key arrival}
     <div class="arrival" aria-hidden="true">
-      <div class="herald"><small>Summit Lord of floor {view.floor}</small><b>{info.boss}</b></div>
+      <div class="herald"><small>Summit Lord of floor {view.floor}</small><b>{info.towerBoss}</b></div>
     </div>
   {/key}
 {/if}
@@ -691,15 +686,15 @@
       {/each}
     </div>
 
-    <h3>{slain?.name ?? enemyName}</h3>
-    {#if !sealed}<EnemyStats {view} {stats} />{/if}
+    <h3 class={{ boss: slain ? slain.boss : view.fight.isBoss, greater: (slain?.floor ?? view.floor) % FLOORS_PER_THEME === 0 }}>{slain?.name ?? enemyName}</h3>
+    {#if view.fight.isBoss}
+      <p class="hint"><small>Bosses grow stronger the longer a fight lasts.</small></p>
+    {/if}
+    {#if !sealed}<EnemyStats floor={view.floor} attack={enemyAttack(view)} growing={view.fight.isBoss} hero={stats} maxMiss={view.fight.isBoss ? BALANCE.bossMaxMiss : 1} reward={killReward(view, stats)} />{/if}
     {#if sealed}
       <p><small>No monsters dwell here. Only the Summit Lord waits behind the gate.</small></p>
     {:else}
       <Bar trail="orange" slain={!!slain} value={slain ? 0 : view.fight.enemyHp.div(view.fight.enemyMaxHp).toNumber()} color="#c2455a" label={slain ? `0 / ${formatHp(slain.max)}` : `${formatHp(view.fight.enemyHp)} / ${formatHp(view.fight.enemyMaxHp)}`} />
-    {/if}
-    {#if view.fight.isBoss}
-      <Bar value={view.fight.timeLeft / (bossTimeLimit(view.floor) + stats.bossTime)} color="#c99a2e" label="{Math.ceil(view.fight.timeLeft)}s left" />
     {/if}
 
     {#if view.floor === view.highestFloor}
@@ -725,12 +720,12 @@
         {:else}
           <small>Auto-advance is sold in the Shop.</small>
         {/if}
-        <button disabled={!canChallengeBoss(view)} onclick={() => act(challengeBoss)}>Challenge {info.boss}</button>
+        <button disabled={!canChallengeBoss(view)} onclick={() => act(challengeBoss)}>Challenge {info.towerBoss}</button>
       </div>
     {:else}
       {#if summit}
         <p><small>Already defeated: another victory is worth almost nothing.</small></p>
-        <button disabled={!canChallengeBoss(view)} onclick={() => act(challengeBoss)}>Challenge {info.boss} again</button>
+        <button disabled={!canChallengeBoss(view)} onclick={() => act(challengeBoss)}>Challenge {info.towerBoss} again</button>
       {:else}
         <p><small>Floor cleared. Farming here.</small></p>
       {/if}
@@ -869,6 +864,11 @@
   /* A legendary drop lights up the whole page, over the panels beside the arena. */
   .arena:has(:global(.drop.r4)), .arena:has(:global(.drop.r5)) { z-index: 20; }
   .arena h3 { font-size: 1.3rem; }
+  .arena h3.boss { font-size: 1.6rem; color: #ffbf7a; text-shadow: 0 1px 4px #000, 0 0 8px #ff8a1fb3, 0 0 16px #ff7a1a66; }
+  /* The boss that ends a theme, every tenth floor, is the harder one. */
+  .arena h3.boss.greater { color: #ff9a3d; text-shadow: 0 1px 4px #000, 0 0 8px #ff7a1a, 0 0 18px #ff6a00cc, 0 0 32px #ff5a0080; }
+  /* Close under the name: most of the gap of the column is taken back. */
+  .arena .hint { margin-top: -0.5rem; line-height: 1.2; }
   .arena .title, .arena h3, .arena p, .arena label { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
   .arena .title small { color: var(--text); }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }

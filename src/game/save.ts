@@ -1,13 +1,13 @@
 import Decimal from 'break_infinity.js';
-import { BALANCE } from './balance';
+import { BALANCE, bossMaxHp } from './balance';
 import { reviveDungeon } from './dungeonSave';
 import { noGear, type GearId } from './gear';
 import { PREFIXES, RELIC_KINDS, type RelicKind } from './relicNames';
-import { inventorySize } from './engine';
+import { ARTS, inventorySize } from './engine';
 import { reviveShop } from './shop';
 import { INVENTORY_MAX, LEGENDARY, RARITIES, RELIC_SKILLS, RELIC_SLOTS, RELIC_STATS, type Relic, type RelicStat } from './relics';
-import { SKILLS, pointsSpent, type Ranks } from './skills';
-import { NAME_LENGTH, newFight, newGame, type GameState } from './state';
+import { SKILLS, pointsSpent, type ArtId, type Ranks } from './skills';
+import { NAME_LENGTH, newFight, newGame, type Fight, type GameState } from './state';
 import { cleanLook } from './look';
 import { computeStats } from './stats';
 import { APP_VERSION, isOutdated } from './version';
@@ -17,7 +17,10 @@ const VERSION = 2;
 /** Which skill tree the ranks belong to. */
 const SKILL_TREE = 3;
 
-/** Only progress is stored. The current fight restarts after loading. */
+/**
+ * Progress, and whatever a reload must not change: health, cooldowns and a boss fight under way. A fight with a normal
+ * monster starts over.
+ */
 export function serialize(s: GameState): string {
   return JSON.stringify({
     version: VERSION,
@@ -44,6 +47,13 @@ export function serialize(s: GameState): string {
     autoArts: s.autoArts,
     retreated: s.retreated,
     respawn: s.respawn,
+    health: s.respawn > 0 ? 0 : s.heroHp.div(computeStats(s).maxHp).toNumber(),
+    bossCooldown: s.bossCooldown,
+    wait: s.wait,
+    haste: s.haste,
+    arts: s.arts,
+    meters: [s.critMeter, s.heroMissMeter, s.enemyMissMeter],
+    boss: s.fight.isBoss ? { ...s.fight, enemyHp: s.fight.enemyHp.div(s.fight.enemyMaxHp).toNumber(), enemyMaxHp: undefined } : undefined,
     dungeon: s.dungeon,
     shop: s.shop,
   });
@@ -59,6 +69,28 @@ function amount(value: unknown): Decimal {
   const result = new Decimal(value);
   if (!Number.isFinite(result.mantissa) || result.lt(0)) throw new Error('Invalid save');
   return result;
+}
+
+/** A number of seconds or a share from a save, kept within what the game could have written. */
+const within = (value: unknown, max: number, otherwise = 0): number =>
+  typeof value === 'number' && value >= 0 ? Math.min(value, max) : otherwise;
+
+/** The boss fight as it was left, so that loading neither saves a lost fight nor costs a won one. */
+function bossFight(s: GameState, data: Record<string, unknown>): Fight {
+  const hp = bossMaxHp(s.floor);
+  return {
+    isBoss: true,
+    enemyIndex: within(data.enemyIndex, Number.MAX_SAFE_INTEGER),
+    enemyHp: hp.times(within(data.enemyHp, 1, 1)),
+    enemyMaxHp: hp,
+    heroTimer: within(data.heroTimer, 10),
+    enemyTimer: within(data.enemyTimer, BALANCE.enemyAttackInterval),
+    elapsed: within(data.elapsed, 100_000),
+    saved: data.saved === true,
+    landed: within(data.landed, Number.MAX_SAFE_INTEGER),
+    burn: within(data.burn, 100),
+    burnTimer: within(data.burnTimer, 10),
+  };
 }
 
 /** Keeps only known skills within their limits. */
@@ -155,9 +187,16 @@ export function deserialize(text: string): GameState {
   s.retreated = data.retreated === true;
   // Reloading does not skip the respawn.
   s.respawn = typeof data.respawn === 'number' ? Math.min(BALANCE.respawnTime, Math.max(0, data.respawn)) : 0;
-  s.heroHp = s.respawn > 0 ? new Decimal(0) : computeStats(s).maxHp;
-  s.fight = newFight(s.floor);
   s.dungeon = reviveDungeon(data.dungeon);
+  // Saves from before these were kept start rested.
+  s.bossCooldown = within(data.bossCooldown, BALANCE.bossRetryDelay);
+  s.wait = within(data.wait, BALANCE.defeatDelay);
+  s.haste = within(data.haste, 60);
+  for (const id of Object.keys(s.arts) as ArtId[]) s.arts[id] = { cooldown: within(data.arts?.[id]?.cooldown, ARTS[id].cooldown) };
+  [s.critMeter, s.heroMissMeter, s.enemyMissMeter] = [0, 1, 2].map((i) => within(data.meters?.[i], 1)) as [number, number, number];
+  // After the dungeon progress: the offered souls change the maximum and the time against a boss.
+  s.fight = typeof data.boss === 'object' && data.boss !== null && s.respawn === 0 ? bossFight(s, data.boss) : newFight(s.floor);
+  s.heroHp = s.respawn > 0 ? new Decimal(0) : computeStats(s).maxHp.times(within(data.health, 1, 1));
   const played = typeof data.appVersion === 'string' ? data.appVersion.slice(0, 20) : '';
   s.appVersion = isOutdated(played) ? played : APP_VERSION;
   s.log = ['Save loaded. Welcome back.'];

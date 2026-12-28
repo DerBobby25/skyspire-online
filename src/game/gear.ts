@@ -1,4 +1,6 @@
+import { memo } from './memo';
 import Decimal from 'break_infinity.js';
+import { BALANCE } from './balance';
 
 export type GearId = 'blade' | 'coat' | 'shield' | 'boots' | 'ring' | 'gloves' | 'charm' | 'cloak' | 'journal';
 
@@ -46,14 +48,23 @@ export function gearName(id: GearId, level: number): string {
 }
 
 const exponential = (base: number, level: number): Decimal =>
-  Decimal.pow(base, level).times(Decimal.pow(2, Math.floor(level / MILESTONE)));
+  Decimal.pow(base, level).times(Decimal.pow(BALANCE.milestoneFactor, Math.floor(level / MILESTONE)));
 
 /** Blade and coat: exponential, doubled at every milestone. The coat grows a little faster. */
-export const powerMultiplier = (level: number): Decimal => exponential(1.08, level);
-export const hpMultiplier = (level: number): Decimal => exponential(1.085, level);
+export const powerMultiplier: (level: number) => Decimal = memo(
+  () => BALANCE.bladeGrowth * 1e6 + BALANCE.milestoneFactor,
+  (level) => exponential(BALANCE.bladeGrowth, level),
+);
+export const hpMultiplier: (level: number) => Decimal = memo(
+  () => BALANCE.coatGrowth * 1e6 + BALANCE.milestoneFactor,
+  (level) => exponential(BALANCE.coatGrowth, level),
+);
 
 /** Flat block granted by a shield of this level. */
-export const shieldBlock = (level: number): Decimal => Decimal.pow(1.195, level).minus(1).times(3);
+export const shieldBlock: (level: number) => Decimal = memo(
+  () => BALANCE.shieldGrowth,
+  (level) => Decimal.pow(BALANCE.shieldGrowth, level).minus(1).times(3),
+);
 
 export const noGear = (): Record<GearId, number> => ({
   blade: 0, coat: 0, shield: 0, boots: 0, ring: 0, gloves: 0, charm: 0, cloak: 0, journal: 0,

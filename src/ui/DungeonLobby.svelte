@@ -61,7 +61,11 @@
     if (entering) return;
     if (!moves()) return act((s) => enterDungeon(s, tier, Date.now()));
     entering = true;
-    setTimeout(() => act((s) => enterDungeon(s, tier, Date.now())), 650);
+    setTimeout(() => {
+      act((s) => enterDungeon(s, tier, Date.now()));
+      // A boss may have been called in the meantime, which keeps the door shut.
+      entering = false;
+    }, 650);
   }
 
   /** The wheel moves the row sideways. Not as an attribute, because the page must be kept from scrolling too. */
@@ -150,7 +154,7 @@
         <div><small>{cleared ? 'Every clear' : 'And'}</small><b>Coins and XP{cleared ? '' : ', much more the first time'}</b></div>
       </div>
       <button class="enter" disabled={shut || entering || !canEnter(view, selected, now)} onclick={() => enter(selected)}>
-        {#if shut}<Icon name="lock" /> Locked{:else if left}Ready in {clock(left)}{:else}<Icon name="gate" /> Enter{/if}
+        {#if shut}<Icon name="lock" /> Locked{:else if left}Ready in {clock(left)}{:else if view.fight.isBoss}<Icon name="lock" /> Boss fight under way{:else}<Icon name="gate" /> Enter{/if}
       </button>
     </section>
   </div>

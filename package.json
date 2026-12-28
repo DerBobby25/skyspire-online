@@ -8,7 +8,11 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sim": "node simulator/cli.mjs main",
+    "sim:chaos": "node simulator/cli.mjs chaos",
+    "sim:search": "node simulator/cli.mjs search",
+    "sim:same": "node simulator/cli.mjs same"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^6.0.0",

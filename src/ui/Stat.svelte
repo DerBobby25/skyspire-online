@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { flashOnRise } from './riseFlash';
   import StatIcon, { type IconName } from './StatIcon.svelte';
 
-  export type StatInfo = { icon: IconName; value: string; name: string; text: string };
+  export type StatInfo = { icon: IconName; value: string; name: string; text: string; growing?: number };
 
   /** `side` is where the tooltip opens; `reverse` puts the value before the icon. */
   let { stat, side, reverse = false }: { stat: StatInfo; side: 'start' | 'end' | 'left' | 'top'; reverse?: boolean } = $props();
@@ -9,9 +10,9 @@
 
 <!-- Focusable, so the tooltip also works from the keyboard. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class={['stat', stat.icon, { reverse }]} tabindex="0" role="group" aria-label="{stat.name}: {stat.value}. {stat.text}">
+<div class={['stat', stat.icon, { reverse, growing: stat.growing !== undefined }]} tabindex="0" role="group" aria-label="{stat.name}: {stat.value}. {stat.text}">
   <span class="icon"><StatIcon name={stat.icon} /></span>
-  <span>{stat.value}</span>
+  <span class="value" {@attach flashOnRise(stat.value, stat.growing)}></span>
   <div class={['tip', side]} aria-hidden="true">
     <b>{stat.name}</b>
     {stat.text}
@@ -21,6 +22,10 @@
 <style>
   .stat { position: relative; display: flex; align-items: center; gap: 0.4rem; cursor: help; }
   .reverse { flex-direction: row-reverse; }
+  .value { display: inline-block; }
+  /* A number that rises while one watches glows like an ember. */
+  .growing > .value { color: #ffb15c; text-shadow: 0 0 6px #ff7a1acc, 0 0 14px #ff7a1a80; }
+  .growing .icon :global(svg) { color: #ff6b7d; filter: drop-shadow(0 0 5px #ff7a1a); }
   .icon { display: flex; color: var(--muted); }
   .damage .icon, .regen .icon { color: #ff6b7d; }
   .coins .icon, .critChance .icon, .critDamage .icon { color: var(--gold); }

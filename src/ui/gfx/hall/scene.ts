@@ -10,6 +10,8 @@ export type Hall = {
   theme: number;
   boss: boolean;
   summit: boolean;
+  /** The boss that ends an area: its gate wears a crown of thorns while it waits. */
+  greater?: boolean;
   /** Where the middle of the gate and the floor line are on the canvas, and how large the arch is drawn. */
   cx: number;
   floor: number;
@@ -28,7 +30,7 @@ export function hallScene() {
   let holeKey = '', hole: number[] = [];
 
   return (hall: Hall, time: number, width: number, height: number): Sprite[] => {
-    const { theme, boss, summit, cx, floor, scale, preview = false } = hall;
+    const { theme, boss, summit, greater = false, cx, floor, scale, preview = false } = hall;
     if (boss !== called) {
       // What is already so when the hall first shows does not happen again.
       since = called === undefined ? -1e9 : time;
@@ -86,6 +88,10 @@ export function hallScene() {
       // A boss is waiting: the sky burns, the arch grows teeth and fires light up.
       const alpha = moving ? appearing((time - since) / 500) : 1;
       put(summit ? 'summit-danger' : `danger-${theme}`, place(summit ? SUMMIT_FRAME : FRAME), { alpha });
+      if (greater && !summit) {
+        put(`crown-${theme}`, place(SUMMIT_FRAME), { alpha });
+        for (const x of [-34, 534]) strip('flame', moving ? step(0.6) : 0, place([x - 30, 32, 60, 140]), { alpha });
+      }
       for (const x of [39, 461]) strip('flame', moving ? step(0.6) : 0, place([x - 18, 165, 36, 84]), { alpha });
     }
 

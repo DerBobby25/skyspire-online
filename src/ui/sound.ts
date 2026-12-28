@@ -342,6 +342,18 @@ const SOUNDS = {
     dread(output, 110, 0.05, 0.22, 0.2, 900, 0.02);
     dread(output, 103.8, 0.26, 0.45, 0.24, 800, 0.03);
   },
+  // The lord at the end of an area: a horn that answers itself over two heavy blows. Longer and darker than any other
+  // boss, well short of a summit.
+  overlord: () => {
+    impact(output, 0, 0.55);
+    roar(output, 120, 900, 0, 0.7, 0.3, 0.4);
+    for (const [f, at, length] of [[73.4, 0.08, 0.45], [110, 0.5, 0.4], [69.3, 0.86, 0.95]] as const) {
+      dread(output, f, at, length, 0.26, 1100, 0.04);
+      dread(output, f * 2, at, length, 0.1, 1600, 0.04);
+    }
+    impact(output, 0.86, 0.5);
+    for (const f of [587.3, 622.3]) shimmer(f, 1.1, 0.035, 0.9);
+  },
   boss: () => notes([523, 659, 784, 1047], 0.1, 'square', 0.2),
   // The shockwave of a summit boss: an otherworldly chord that swells past and echoes away.
   wave: () => {
