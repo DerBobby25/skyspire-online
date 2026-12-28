@@ -75,3 +75,7 @@ nimmt den besten **nächsten** Schritt, nicht den besten Gesamtplan. Ein Mensch 
 Je Seed (Standard 20): `thinker` und `normal` in allen 4 Verhalten × 3 Builds einmal; `wild` je Verhalten
 (`balanced`) dreimal; jede Gewohnheits-Variante von `minmax` (4) und `abuser` (6) × 3 Builds halb so oft; `replay`
 halb so oft. Zusammen 1.030 Läufe.
+
+## Raids (`bots/raid.ts`)
+
+Ab Floor 101, außer Rusher und Replay. Casual höchstens stündlich, sonst alle 15 Minuten; nach einer Niederlage erst stärker werden. Tiefer geht, wer die Beute dieses Raids schon einmal heimgebracht hat (wild immer). Je Spielertyp: Genauigkeit beim Quicktime-Event (Casual schaut oft nicht hin) und Umgang mit Tränken (wild trinkt wahllos, wise hebt für Phase 3 auf). Bei vollen Plätzen werfen die Überlegten beim Händler den schwächsten Trank für einen besseren weg. Der Bug-Abuser mit `rounds` farmt Raid 1 ohne Pause (es gibt keinen Cooldown).

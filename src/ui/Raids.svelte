@@ -1,15 +1,18 @@
 <!-- The raids to come: nothing to play yet, only the promise of something terrible behind a chained gate. -->
 <script lang="ts">
+  import { canRaid, enterRaid, raidStarts, raidsOpen } from '../game/raid';
+  import { RAIDS } from '../game/raidContent';
+  import type { GameState } from '../game/state';
   import Icon from './Icon.svelte';
   import { raidsScene } from './gfx/raids/scene';
   import { stage } from './gfx/stage';
 
-  let { highestFloor }: { highestFloor: number } = $props();
+  let { view, act }: { view: GameState; act: (action: (s: GameState) => unknown) => void } = $props();
 
   /** The floor to clear before raids open. */
   const FLOOR = 100;
-  const cleared = $derived(Math.min(FLOOR, highestFloor - 1));
-  const unlocked = $derived(cleared >= FLOOR);
+  const cleared = $derived(Math.min(FLOOR, view.highestFloor - 1));
+  const unlocked = $derived(raidsOpen(view));
 
   /** The space above and below the content of the frame, and the size of a rem: both as the styles have them. */
   let rem = 16;
@@ -30,8 +33,11 @@
 
   <div class="notice">
     {#if unlocked}
-      <b class="soon">Coming Soon</b>
-      <p>You have proven yourself. The chains will break.</p>
+      <p>The chains have broken. Die inside and you lose what you carry.</p>
+      {#each raidStarts(view) as raid (raid)}
+        <button class="enter" disabled={!canRaid(view, raid)} onclick={() => act((s) => enterRaid(s, raid))}>Enter {RAIDS[raid]!.name}</button>
+      {/each}
+      {#if view.fight.isBoss}<small>Finish your boss fight first.</small>{:else if view.dungeon.run}<small>Finish your dungeon first.</small>{/if}
     {:else}
       <b class="locked"><Icon name="lock" size="1.3em" /> Sealed</b>
       <p>Unlocks after clearing Floor {FLOOR}</p>
@@ -64,8 +70,8 @@
   .notice p { margin: 0; color: #ffe3cf; }
   .notice b { display: flex; align-items: center; gap: 0.5rem; letter-spacing: 0.3em; text-transform: uppercase; }
   .locked { color: #ff6b4a; font-size: 1.4rem; }
-  .soon { font-size: 2.2rem; color: #ffd45a; text-shadow: 0 3px 0 #7a1c08; }
   .progress { width: 18rem; height: 0.7rem; background: #2a0d0b; border: 2px solid #8a3018; }
   .progress span { display: block; height: 100%; background: linear-gradient(90deg, #e0240f, #ffa62b); }
   small { color: #d9a48c; }
+  .enter { font-size: 1.2rem; padding: 0.5rem 1.5rem; border-color: #ffa62b; color: #ffd45a; }
 </style>

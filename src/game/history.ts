@@ -24,6 +24,8 @@ export interface History {
   bosses: number[][];
   /** The end of a dungeon run: [tier, won, play, at, level, row reached, share of HP left]. */
   dungeons: number[][];
+  /** A raid: [raid, outcome, seconds of the gatekeeper fight, play, at, level]. Outcome 1 beaten, 2 left with loot, 0 lost. */
+  raids: number[][];
   /** The hero on reaching every fifth floor. */
   builds: Build[];
   /** A save loaded: [at, play, highest floor]. */
@@ -43,14 +45,14 @@ export interface Build {
 }
 
 export const BUILD_EVERY = 5;
-const KEEP = { floors: 2000, bosses: 600, dungeons: 400, builds: 120, sessions: 100 };
+const KEEP = { floors: 2000, bosses: 600, dungeons: 400, raids: 200, builds: 120, sessions: 100 };
 
 const clock = () => Math.round(Date.now() / 1000);
 const round = (value: number) => Math.round(value * 100) / 100;
 
 export const newHistory = (from = 1): History => ({
   since: clock(), from, play: 0, totals: { kills: 0, deaths: 0, bossWins: 0, bossLosses: 0, relics: [0, 0, 0, 0, 0, 0] },
-  floors: [], bosses: [], dungeons: [], builds: [], sessions: [],
+  floors: [], bosses: [], dungeons: [], raids: [], builds: [], sessions: [],
 });
 
 function keep<T>(rows: T[], row: T, most: number): void {
@@ -87,6 +89,10 @@ export function noteDungeon(s: GameState, tier: number, won: boolean, row: numbe
   keep(s.history.dungeons, [tier, won ? 1 : 0, Math.round(s.history.play), clock(), s.level, row, round(left)], KEEP.dungeons);
 }
 
+export function noteRaid(s: GameState, raid: number, outcome: 0 | 1 | 2, seconds: number): void {
+  keep(s.history.raids, [raid, outcome, round(seconds), Math.round(s.history.play), clock(), s.level], KEEP.raids);
+}
+
 export function noteSession(s: GameState): void {
   keep(s.history.sessions, [clock(), Math.round(s.history.play), s.highestFloor], KEEP.sessions);
 }
@@ -107,6 +113,7 @@ export function reviveHistory(value: unknown, highestFloor: number): History {
   h.floors = rows(data.floors, KEEP.floors);
   h.bosses = rows(data.bosses, KEEP.bosses);
   h.dungeons = rows(data.dungeons, KEEP.dungeons);
+  h.raids = rows(data.raids, KEEP.raids);
   h.sessions = rows(data.sessions, KEEP.sessions);
   h.builds = Array.isArray(data.builds) ? data.builds.filter((b) => typeof b === 'object' && b !== null).slice(-KEEP.builds) : [];
   return h;

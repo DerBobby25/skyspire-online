@@ -168,10 +168,11 @@ export const cooldownLeft = (s: GameState, tier: number, now: number): number =>
 
 export function canEnter(s: GameState, tier: number, now: number): boolean {
   // Not while a boss is fought: it would wait, wounded, until the dungeon is over.
-  return !inDungeon(s) && !s.fight.isBoss && unlockedTiers(s.highestFloor).includes(tier) && cooldownLeft(s, tier, now) === 0;
+  // Nor in the middle of a raid.
+  return !inDungeon(s) && (s.raid.run === null || s.raid.run.phase === 'over') && !s.fight.isBoss && unlockedTiers(s.highestFloor).includes(tier) && cooldownLeft(s, tier, now) === 0;
 }
 
-function snapshot(s: GameState): Hero {
+export function snapshot(s: GameState): Hero {
   // Without haste, which belongs to the fight in the tower.
   const stats = computeStats({ ...s, haste: 0 });
   return {
@@ -309,13 +310,14 @@ function heal(s: GameState, run: Run, amount: Decimal, shown: boolean): void {
  * Rewards follow what the hero would earn farming the dungeon's floor for a while.
  * XP is also capped in level-ups, because overkill makes farming weak floors worth far too much.
  */
-export function reward(run: Run, first: boolean, level: number): { coins: Decimal; xp: Decimal } {
-  const floor = difficultyFloor(run.tier);
-  const { attack, attackInterval, coinMultiplier, xpMultiplier } = run.hero;
+export const reward = (run: Run, first: boolean, level: number): { coins: Decimal; xp: Decimal } =>
+  farmReward(run.hero, difficultyFloor(run.tier), level, first ? DUNGEON.first : DUNGEON.repeat);
+
+export function farmReward(hero: Hero, floor: number, level: number, { coinSeconds, xpSeconds, levels }: typeof DUNGEON.first) {
+  const { attack, attackInterval, coinMultiplier, xpMultiplier } = hero;
   const perHit = attack.div(enemyMaxHp(floor)).toNumber();
   const kills = perHit >= 1 ? Math.min(BALANCE.maxOverkill, Math.floor(perHit) + 1) : 1 / Math.ceil(1 / Math.max(perHit, 0.1));
   const perSecond = kills / attackInterval;
-  const { coinSeconds, xpSeconds, levels } = first ? DUNGEON.first : DUNGEON.repeat;
   let cap = new Decimal(0);
   for (let i = 0; i < levels; i++) cap = cap.plus(xpToNext(level + i));
   return {
@@ -355,6 +357,23 @@ export function closeRun(s: GameState): void {
   if (s.dungeon.run?.phase === 'over') s.dungeon.run = null;
 }
 
+/** What skills and souls add to a hit that landed, in a dungeon or a raid. */
+export function skillDamage(
+  damage: Decimal,
+  stats: Hero,
+  fight: { enemyHp: Decimal; enemyMaxHp: Decimal; landed: number },
+  hp: Decimal,
+  boss: boolean,
+): Decimal {
+  if (boss) damage = damage.times(1 + (stats.bossDamage ?? 0));
+  if (fight.enemyHp.lt(fight.enemyMaxHp.times(0.35))) damage = damage.times(1 + (stats.execute ?? 0));
+  if (fight.enemyHp.eq(fight.enemyMaxHp)) damage = damage.times(1 + (stats.opener ?? 0));
+  if (hp.lt(stats.maxHp.times(0.5))) damage = damage.times(1 + (stats.lastStand ?? 0));
+  if (fight.landed % 5 === 0) damage = damage.times(1 + (stats.rhythm ?? 0));
+  if (stats.soul && fight.landed % 5 === 0) damage = damage.times(stats.soul.chain);
+  return damage;
+}
+
 /** Deals damage and reports whether it won the fight. */
 function strike(s: GameState, run: Run, damage: Decimal, now: number): boolean {
   const fight = run.fight!;
@@ -375,13 +394,8 @@ function strike(s: GameState, run: Run, damage: Decimal, now: number): boolean {
   const opener = power(run.buffs, 'opener');
   if (opener && fight.landed === 1) damage = damage.times(4 * opener);
   if (fight.enemyHp.lt(fight.enemyMaxHp.times(0.35))) damage = damage.times(1 + power(run.buffs, 'executioner'));
-  if (currentRoom(run)!.kind === 'boss') damage = damage.times(1 + (stats.bossDamage ?? 0));
-  if (fight.enemyHp.lt(fight.enemyMaxHp.times(0.35))) damage = damage.times(1 + (stats.execute ?? 0));
-  if (fight.enemyHp.eq(fight.enemyMaxHp)) damage = damage.times(1 + (stats.opener ?? 0));
-  if (run.hp.lt(stats.maxHp.times(0.5))) damage = damage.times(1 + (stats.lastStand ?? 0));
-  if (fight.landed % 5 === 0) damage = damage.times(1 + (stats.rhythm ?? 0));
+  damage = skillDamage(damage, stats, fight, run.hp, currentRoom(run)!.kind === 'boss');
   const soul = stats.soul;
-  if (soul && fight.landed % 5 === 0) damage = damage.times(soul.chain);
   const healing = currentRoom(run)!.kind === 'boss' ? BALANCE.bossHealShare : 1;
   if (stats.leech) heal(s, run, stats.maxHp.times(stats.leech * healing), false);
   if (crit && soul?.blood) heal(s, run, stats.maxHp.times(soul.blood * healing), false);

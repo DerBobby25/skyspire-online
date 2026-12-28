@@ -11,6 +11,8 @@ import { deserialize, serialize } from '../src/game/save';
 import { newFight, newGame, type ArtState, type GameState } from '../src/game/state';
 import { computeStats } from '../src/game/stats';
 import { decide, type DungeonStyle } from './bots/dungeon';
+import { raidTurn, type Reflex } from './bots/raid';
+import { closeRaid, enterRaid, inRaid, raidsOpen } from '../src/game/raid';
 import * as items from './bots/items';
 import { followOrder, order, reason, rethink, wild } from './bots/skills';
 import { odds, type Goal, type Lean } from './value';
@@ -62,6 +64,8 @@ export interface RunRecord {
   old: Record<number, number>;
   deaths: number;
   dungeons: { time: number; tier: number; floor: number; won: boolean; levels: number }[];
+  /** Raid runs: how many gatekeepers fell and whether the loot came home. */
+  raids: { time: number; floor: number; beaten: number; left: boolean; levels: number }[];
 }
 
 export interface Limits {
@@ -105,7 +109,7 @@ export function play(profile: Profile, seed: number, limits: Limits, snapshots: 
   let s = newGame();
   s.name = 'Bot';
   const record: RunRecord = {
-    profile, seed, end: 'time', time: 0, floor: 1, level: 1, floors: [[0, 1], [0, 1]], bosses: {}, old: {}, deaths: 0, dungeons: [],
+    profile, seed, end: 'time', time: 0, floor: 1, level: 1, floors: [[0, 1], [0, 1]], bosses: {}, old: {}, deaths: 0, dungeons: [], raids: [],
   };
 
   /** The level and time of the last lost boss fight: whoever lost wants to be stronger before trying again. */
@@ -115,6 +119,15 @@ export function play(profile: Profile, seed: number, limits: Limits, snapshots: 
   const lostDungeon = new Map<number, { level: number; time: number }>();
   let boss: { floor: number; max: number; lost: number; low: number; start: number; hp: number } | undefined;
   let dive: { tier: number; level: number } | undefined;
+
+  // Raids: how good the hands are, and when the next run is worth it.
+  const reflex: Reflex = {
+    sigma: sharp ? 0.09 : persona === 'thinker' ? 0.13 : persona === 'wild' ? 0.3 : 0.18,
+    away: behaviour === 'casual' ? 0.3 : behaviour === 'farmer' ? 0.15 : 0.02,
+  };
+  const seen = { blow: 0 };
+  let raid: { level: number } | undefined;
+  let beatenByRaid: { level: number; time: number } | undefined;
 
   // ---- builds of the players who switch ----
 
@@ -256,8 +269,23 @@ export function play(profile: Profile, seed: number, limits: Limits, snapshots: 
     if (canChallengeBoss(s)) challengeBoss(s);
   };
 
+  const raidNow = () => {
+    if (behaviour === 'rusher' || persona === 'replay' || !raidsOpen(s) || inDungeon(s) || inRaid(s)) return;
+    // A lost raid waits until the hero has grown. The abuser farms the first gatekeeper again and again: there is no cooldown.
+    const lost = beatenByRaid;
+    if (lost && !(habit('rounds') && record.raids.some((x) => x.left)) && s.level < lost.level * 1.08 && t - lost.time < 2400) return;
+    // Those who do not live for it go once in a while.
+    const last = record.raids.at(-1);
+    if (last && !habit('rounds') && t - last.time < (behaviour === 'casual' ? 3600 : 900)) return;
+    switchTo(DIVE);
+    raid = { level: s.level };
+    enterRaid(s);
+    switchTo(FARM);
+    nextChoice = t + pace.choice;
+  };
+
   const enter = () => {
-    if (behaviour === 'rusher' || inDungeon(s)) return;
+    if (behaviour === 'rusher' || inDungeon(s) || inRaid(s)) return;
     let tier: number | undefined;
     if (persona === 'replay') {
       if (realDungeons[0] && s.highestFloor >= realDungeons[0][0]) tier = realDungeons.shift()![1];
@@ -295,7 +323,8 @@ export function play(profile: Profile, seed: number, limits: Limits, snapshots: 
     clickArts();
     // A dungeon first: the fight that would follow keeps the door shut.
     if (!s.fight.isBoss) enter();
-    if (!inDungeon(s)) fight();
+    if (!s.fight.isBoss) raidNow();
+    if (!inDungeon(s) && !inRaid(s)) fight();
   };
 
   while (t < limits.hours * 3600) {
@@ -311,6 +340,19 @@ export function play(profile: Profile, seed: number, limits: Limits, snapshots: 
         s.autoArts = true;
         advance(s, STEP, t * 1000);
       }
+    } else if (inRaid(s)) {
+      const run = s.raid.run!;
+      if (run.phase === 'fight') {
+        s.autoArts = true;
+        // What is drunk and answered happens at once; a potion is not a choice that takes thought.
+        raidTurn(s, style, false, seen, reflex, random);
+        advance(s, STEP, t * 1000);
+      } else if (t >= nextChoice) {
+        nextChoice = t + pace.choice;
+        // Deeper for the daring: the wild always, the others once they have brought the loot of this one home.
+        const deeper = !habit('rounds') && (persona === 'wild' || record.raids.some((x) => x.left && x.beaten > run.raid));
+        raidTurn(s, style, deeper, seen, reflex, random);
+      }
     } else {
       tick(s, STEP);
     }
@@ -325,8 +367,16 @@ export function play(profile: Profile, seed: number, limits: Limits, snapshots: 
       closeRun(s);
     }
 
+    if (s.raid.run?.phase === 'over' && raid) {
+      const result = s.raid.run.result!;
+      record.raids.push({ time: t, floor: s.highestFloor, beaten: result.cleared, left: result.outcome === 'left', levels: s.level - raid.level });
+      beatenByRaid = result.outcome === 'left' ? undefined : { level: s.level, time: t };
+      raid = undefined;
+      closeRaid(s);
+    }
+
     // ---- watching the boss fight ----
-    if (s.fight.isBoss && !inDungeon(s)) {
+    if (s.fight.isBoss && !inDungeon(s) && !inRaid(s)) {
       if (!boss) {
         const max = computeStats(s).maxHp.toNumber();
         boss = { floor: s.floor, max, lost: 0, low: 1, start: t - STEP, hp: 1 };
@@ -351,7 +401,7 @@ export function play(profile: Profile, seed: number, limits: Limits, snapshots: 
       }
       // The reward is worked out at the killing blow, so the abuser puts the farming build on just before it.
       if (habit('swap') && build === PUSH && s.fight.enemyHp.lt(computeStats(s).attack)) switchTo(FARM);
-    } else if (boss && !inDungeon(s)) {
+    } else if (boss && !inDungeon(s) && !inRaid(s)) {
       const entry = record.bosses[boss.floor]!;
       if (s.highestFloor > boss.floor) {
         Object.assign(entry, { won: true, lost: boss.lost, low: Math.max(0, boss.low), seconds: t - boss.start });

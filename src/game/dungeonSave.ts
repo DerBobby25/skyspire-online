@@ -3,16 +3,24 @@ import Decimal from 'break_infinity.js';
 import { offeredSouls } from './souls';
 import { newDungeonProgress, type DungeonProgress, type Run } from './dungeon';
 
-const decimal = (value: unknown): Decimal => {
+export const decimal = (value: unknown): Decimal => {
   if (typeof value !== 'string') throw new Error('Invalid run');
   const result = new Decimal(value);
   if (!Number.isFinite(result.mantissa)) throw new Error('Invalid run');
   return result;
 };
 
+export const reviveHero = (hero: any) => ({
+  ...hero,
+  attack: decimal(hero.attack),
+  maxHp: decimal(hero.maxHp),
+  block: decimal(hero.block),
+  coinMultiplier: decimal(hero.coinMultiplier),
+});
+
 function reviveRun(data: any): Run {
   if (!Array.isArray(data.rooms) || !Array.isArray(data.buffs) || !Array.isArray(data.hero?.arts)) throw new Error('Invalid run');
-  const { hero, fight, result } = data;
+  const { fight, result } = data;
   return {
     // Runs started before shops and events have none of these.
     glint: 0,
@@ -22,13 +30,7 @@ function reviveRun(data: any): Run {
     notice: '',
     ...data,
     hp: decimal(data.hp),
-    hero: {
-      ...hero,
-      attack: decimal(hero.attack),
-      maxHp: decimal(hero.maxHp),
-      block: decimal(hero.block),
-      coinMultiplier: decimal(hero.coinMultiplier),
-    },
+    hero: reviveHero(data.hero),
     fight: fight && { ...fight, enemyHp: decimal(fight.enemyHp), enemyMaxHp: decimal(fight.enemyMaxHp) },
     result: result && { ...result, coins: decimal(result.coins), xp: decimal(result.xp) },
   };

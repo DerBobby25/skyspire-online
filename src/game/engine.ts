@@ -3,6 +3,7 @@ import {
   BALANCE, afterBlock, fightGrowth, bossDamageFactor, bossMaxHp, bossGrowthSpan, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion,
   killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
 import { inDungeon } from './dungeon';
+import { inRaid } from './raid';
 import { floorInfo, isSummit } from './floors';
 import { noteBoss, noteFloor } from './history';
 import {
@@ -285,7 +286,7 @@ function burn(s: GameState, stats: Stats, dt: number): boolean {
 export const hasArt = (s: GameState, id: ArtId): boolean => (s.skills[id] ?? 0) > 0;
 
 export function artReady(s: GameState, id: ArtId): boolean {
-  return !inDungeon(s) && !atGate(s) && hasArt(s, id) && s.arts[id].cooldown <= 0 && s.wait <= 0 && s.respawn <= 0;
+  return !inDungeon(s) && !inRaid(s) && !atGate(s) && hasArt(s, id) && s.arts[id].cooldown <= 0 && s.wait <= 0 && s.respawn <= 0;
 }
 
 /** The share of max HP Second Wind heals. */

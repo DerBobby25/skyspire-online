@@ -1,0 +1,729 @@
+// The places of the first raid: the bone fields, the camp, the trader, the gate and what stands along the way. Run
+// with `node scripts/pixel/ossuaryScenes.mjs`; the pictures land in src/assets/raids/ossuary. Give a folder as
+// argument to also get them there enlarged, for looking at. The game puts them together (src/ui/gfx/raid).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Fine, flame, noise, png, ramp, spike, wave } from './lib.mjs';
+
+const [look] = process.argv.slice(2);
+mkdirSync(new URL('../../src/assets/raids/ossuary/', import.meta.url), { recursive: true });
+
+function save(name, c, zoom = 2) {
+  writeFileSync(fileURLToPath(new URL(`../../src/assets/raids/ossuary/${name}.png`, import.meta.url)), png(c.w, c.h, c.px));
+  if (!look) return;
+  const big = new Uint8Array(c.w * zoom * c.h * zoom * 4);
+  for (let y = 0; y < c.h * zoom; y++) for (let x = 0; x < c.w * zoom; x++) {
+    const s = (Math.floor(y / zoom) * c.w + Math.floor(x / zoom)) * 4, a = c.px[s + 3] / 255, d = (y * c.w * zoom + x) * 4;
+    for (let k = 0; k < 3; k++) big[d + k] = Math.round(c.px[s + k] * a + [60, 20, 60][k] * (1 - a));
+    big[d + 3] = 255;
+  }
+  writeFileSync(`${look}/${name}.png`, png(c.w * zoom, c.h * zoom, big));
+}
+
+// All places are this large. Figures stand on the line FLOOR.
+const W = 480, H = 270, FLOOR = 214;
+// They are painted a third finer than these measures.
+const S = 4 / 3;
+const canvas = (w = W, h = H) => new Fine(w, h, S);
+
+const BONE = ramp('#14120f', '#4a4236', '#6e6450', '#948a6e', '#c4ba98');
+const OLD = ramp('#0c0b0a', '#24201a', '#38322a', '#4e4638', '#6a6050');
+const STONE = ramp('#060608', '#121218', '#1e1e26', '#2e2e38', '#44444e');
+const SOIL = ramp('#08080a', '#141416', '#202022', '#2e2c2c', '#403c3a');
+const HIDE = ramp('#140c08', '#2e1c12', '#4a2e1c', '#684428', '#8a5e38');
+const RED = ramp('#1a0204', '#3c060a', '#601014', '#86201e', '#ac3a30');
+const IRON = ramp('#040406', '#101016', '#1c1c26', '#2c2c38', '#484856');
+const BRONZE = ramp('#1a1002', '#4a3408', '#785a14', '#a88424', '#dcb848');
+const FIRE = ramp('#06301c', '#0c7a3c', '#22c46a', '#7cf4a8', '#e8fff0');
+const WARM = ramp('#5a1204', '#c43c0a', '#ff7a14', '#ffc040', '#fff4c0');
+const GREEN = '#4ae892';
+
+const rgb = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+/** Bands of colour from top to bottom, dithered into one another. */
+function fade(c, y0, y1, colors, x0 = 0, x1 = W) {
+  const list = colors.map(rgb), top = Math.round(y0 * S), bottom = Math.round(y1 * S);
+  for (let y = top; y < bottom; y++) for (let x = Math.round(x0 * S); x < Math.round(x1 * S); x++) {
+    const at = ((y - top) / Math.max(1, bottom - top - 1)) * (list.length - 1), i = Math.min(list.length - 2, Math.floor(at));
+    c.set(x, y, list[at - i > BAYER[(y & 3) * 4 + (x & 3)] ? i + 1 : i]);
+  }
+}
+const skull = (c, x, y, s, colors = BONE, eyes) => {
+  c.ellipse(x, y, 5 * s, 4.4 * s, colors, { tex: 0.3, grain: 2 });
+  c.poly([[x - 3.4 * s, y + 2 * s], [x + 3.4 * s, y + 2 * s], [x + 2.6 * s, y + 6.4 * s], [x - 2.6 * s, y + 6.4 * s]], colors, { round: 2, bias: -0.1 });
+  for (const d of [-1, 1]) { c.ellipse(x + d * 2 * s, y + 0.4 * s, 1.5 * s, 1.4 * s, IRON); if (eyes) c.glow(x + d * 2 * s, y + 0.4 * s, 3 * s, eyes, 0.9); }
+};
+const bone = (c, x0, y0, x1, y1, r, colors = BONE) => {
+  c.tube([[x0, y0], [x0 + (x1 - x0) / 3, y0 + (y1 - y0) / 3], [x0 + (2 * (x1 - x0)) / 3, y0 + (2 * (y1 - y0)) / 3], [x1, y1]], r * 0.7, r * 0.7, colors);
+  c.ellipse(x0, y0, r, r, colors); c.ellipse(x1, y1, r, r, colors);
+};
+/** A heap of bones and skulls. */
+function heap(c, x, y, wide, high, seed, colors = OLD) {
+  for (let i = 0; i < wide * high * 0.02; i++) {
+    const u = noise(i, seed) - 0.5, v = noise(i, seed + 1);
+    const px = x + u * wide, py = y - v * high * (1 - Math.abs(u) * 1.6);
+    if (i % 7 === 0) skull(c, px, py, 0.6 + noise(i, seed + 2) * 0.5, colors);
+    else { const a = noise(i, seed + 3) * 6.28, l = 3 + noise(i, seed + 4) * 8; bone(c, px - Math.cos(a) * l, py - Math.sin(a) * l * 0.4, px + Math.cos(a) * l, py + Math.sin(a) * l * 0.4, 1.4, colors); }
+  }
+}
+/** A dead spire against the sky. */
+function spire(c, x, base, wide, high, colors, seed) {
+  const top = base - high;
+  c.poly([[x - wide / 2, base], [x - wide / 3, top + high * 0.3], [x - wide / 6, top + high * 0.12], [x - wide / 10, top], [x, top + high * 0.14], [x + wide / 8, top + high * 0.04], [x + wide / 3, top + high * 0.34], [x + wide / 2, base]], colors, { round: 6, tex: 0.5, grain: 4, seed });
+  for (let i = 0; i < 4; i++) {
+    const wy = top + high * (0.35 + i * 0.15), wx = x + (noise(i, seed) - 0.5) * wide * 0.4;
+    c.ellipse(wx, wy, 1.6, 3.4, IRON, { edge: false });
+    if (i % 2 === 0) c.glow(wx, wy, 6, GREEN, 0.5);
+  }
+}
+/** A rib of some beast far larger than anything alive, curving out of the ground. */
+function rib(c, x, base, reach, high, r, colors) {
+  c.tube([[x, base], [x + reach * 0.1, base - high * 0.9], [x + reach * 0.7, base - high * 1.15], [x + reach, base - high * 0.62]], r, r * 0.15, colors, { tex: 0.6, grain: 4 });
+}
+
+/** A crack that wanders through stone, with a light edge below it. */
+function crack(c, x, y, len, angle, seed, color = '#040406', light = '#3a3a46') {
+  for (let i = 0; i < len; i += 2) {
+    angle += (noise(i, seed) - 0.5) * 1.1;
+    const nx = x + Math.cos(angle) * 2, ny = y + Math.sin(angle) * 2;
+    c.line(x, y, nx, ny, color); if (light) c.line(x, y + 0.8, nx, ny + 0.8, light, 120);
+    x = nx; y = ny;
+  }
+}
+/** Dry grass. */
+function tuft(c, x, y, seed, color = '#4a5a3a') {
+  for (let i = 0; i < 6; i++) c.line(x + i - 3, y, x + (i - 3) * 2.2 + noise(i, seed) * 3, y - 3 - noise(seed, i) * 6, i % 2 ? color : '#2a3422');
+}
+function tombstone(c, x, y, s, seed, colors = STONE) {
+  const lean = (noise(seed, 3) - 0.5) * 5 * s;
+  c.poly([[x - 7 * s, y], [x - 7 * s + lean, y - 14 * s], [x - 4 * s + lean, y - 19 * s], [x + 4 * s + lean, y - 19 * s], [x + 7 * s + lean, y - 14 * s], [x + 7 * s, y]], colors, { round: 3, tex: 0.7, grain: 3, seed });
+  c.line(x + lean, y - 15 * s, x + lean * 0.5, y - 6 * s, '#08080a'); c.line(x - 3 * s + lean, y - 12 * s, x + 3 * s + lean, y - 12 * s, '#08080a');
+  if (noise(seed, 4) > 0.5) crack(c, x - 5 * s + lean, y - 17 * s, 10 * s, 1.1, seed);
+}
+function deadTree(c, x, y, h, seed, colors) {
+  c.tube([[x, y], [x - 2, y - h * 0.4], [x + 3, y - h * 0.7], [x - 1, y - h]], h * 0.06, 1, colors, { tex: 0.5 });
+  for (let i = 0; i < 6; i++) {
+    const d = i % 2 ? 1 : -1, at = y - h * (0.4 + i * 0.1), far = h * (0.34 - i * 0.035);
+    c.tube([[x, at], [x + d * far * 0.4, at - 4], [x + d * far * 0.6, at - far * 0.2], [x + d * far, at - far * (0.4 + noise(i, seed) * 0.5)]], h * 0.025, 0.5, colors);
+  }
+}
+/** A torn banner on its bar. */
+function banner(c, x, y, wide, high, colors, seed) {
+  c.tube([[x - wide / 2 - 4, y], [x - wide / 6, y], [x + wide / 6, y], [x + wide / 2 + 4, y]], 1.6, 1.6, BRONZE);
+  const hem = Array.from({ length: 7 }, (_, i) => [x + wide / 2 - (wide * i) / 6, y + high - (i % 2 ? high * 0.18 : 0) - noise(i, seed) * 8]);
+  c.poly([[x - wide / 2, y], [x + wide / 2, y], ...hem], colors, { round: 4, tex: 0.9, grain: 4, seed });
+  skull(c, x, y + high * 0.36, wide / 16, BONE);
+  c.line(x - wide / 2 + 3, y + 3, x - wide / 2 + 3, y + high * 0.7, '#c0962c', 150); c.line(x + wide / 2 - 3, y + 3, x + wide / 2 - 3, y + high * 0.7, '#c0962c', 150);
+}
+function candle(c, x, y, h, color = '#ffc040') {
+  c.poly([[x - 1.5, y], [x - 1.5, y - h], [x + 1.5, y - h], [x + 1.5, y]], BONE, { round: 1, bias: 0.15 });
+  c.line(x + 1, y - h, x + 1.5, y - h + 3, '#f0e8c8');
+  c.glow(x, y - h - 2, 7, color, 0.6); c.ellipse(x, y - h - 2, 1, 2, WARM, { flat: 0.95, edge: false });
+}
+function cobweb(c, x, y, r, dx, dy) {
+  for (let i = 0; i <= 4; i++) { const a = (i / 4) * (Math.PI / 2); c.line(x, y, x + Math.cos(a) * r * dx, y + Math.sin(a) * r * dy, '#b8c0b8', 70); }
+  for (const k of [0.35, 0.6, 0.85]) for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * (Math.PI / 2), b = ((i + 1) / 4) * (Math.PI / 2);
+    c.line(x + Math.cos(a) * r * k * dx, y + Math.sin(a) * r * k * dy, x + Math.cos(b) * r * k * dx, y + Math.sin(b) * r * k * dy, '#b8c0b8', 60);
+  }
+}
+const moss = (c, x, y, rx, seed) => c.ellipse(x, y, rx, rx * 0.3, ramp('#081408', '#122412', '#1e3a1c', '#30542a'), { tex: 1.4, grain: 2, seed, edge: false });
+function pebbles(c, y0, y1, count, seed, x0 = 0, x1 = W) {
+  for (let i = 0; i < count; i++) {
+    const x = x0 + noise(i, seed) * (x1 - x0), y = y0 + noise(i, seed + 1) * (y1 - y0), r = 0.8 + noise(i, seed + 2) * 1.8;
+    c.ellipse(x, y, r * 1.3, r, STONE, { tex: 0.6, grain: 2 });
+  }
+}
+
+/** The sky of ash with its pale moon and the far city of the dead. */
+function sky() {
+  const c = canvas();
+  fade(c, 0, FLOOR - 20, ['#050608', '#0c1012', '#162019', '#24382a', '#3c5c40']);
+  fade(c, FLOOR - 20, H, ['#3c5c40', '#101410', '#08090a']);
+  // A dead moon behind drifting banks of ash.
+  c.glow(352, 58, 62, '#c8f4c0', 0.2);
+  c.ellipse(352, 58, 25, 25, ramp('#3a4a3a', '#7c927a', '#a8bc9e', '#d2e0c4', '#f0f8e4'), { tex: 0.7, grain: 6, edge: false });
+  for (const [x, y, rx, seed] of [[320, 68, 74, 1], [96, 34, 120, 2], [430, 100, 90, 3], [200, 92, 110, 4], [40, 116, 80, 5]]) {
+    c.ellipse(x, y, rx, 6 + noise(seed, 2) * 5, ramp('#0c1210', '#121a16', '#1a241e', '#222e26'), { tex: 1.2, grain: 8, seed, edge: false, alpha: 200 });
+  }
+  for (let i = 0; i < 90; i++) c.dot(noise(i, 81) * W, noise(i, 82) * 110, noise(i, 83) > 0.8 ? '#c8f4c0' : '#46604c');
+  for (const [dx, dy, r] of [[-9, -6, 5], [7, 3, 6], [-3, 11, 3], [11, -10, 3], [-13, 8, 2], [2, -15, 2]]) c.ellipse(352 + dx, 58 + dy, r, r * 0.9, ramp('#3a4a3a', '#66806a', '#8aa486', '#a8bc9e'), { edge: false, flat: 0.45, tex: 0.4 });
+  for (let i = 0; i < 26; i++) spire(c, noise(i, 84) * W, FLOOR - 24, 8 + noise(i, 85) * 10, 24 + noise(i, 86) * 40, ramp('#0c1812', '#14241c', '#1c3226', '#244030', '#2e5040'), 90 + i);
+  for (const [x, y, k] of [[130, 66, 1], [152, 58, 0.7], [118, 80, 0.6], [286, 46, 0.8], [306, 54, 0.55]]) {
+    c.line(x - 6 * k, y - 2 * k, x, y + k, '#050806'); c.line(x, y + k, x + 6 * k, y - 2 * k, '#050806'); c.line(x - 1, y + k, x + 1, y + 2 * k, '#050806');
+  }
+  for (const [x, wide, high, seed] of [[30, 34, 74, 3], [66, 22, 52, 4], [98, 44, 96, 5], [142, 20, 42, 6], [330, 24, 50, 7], [372, 46, 84, 8], [412, 20, 60, 9], [452, 40, 108, 10]]) {
+    spire(c, x, FLOOR - 16, wide, high, ramp('#0a120e', '#101c16', '#162620', '#1e3228', '#294232'), seed);
+  }
+  deadTree(c, 180, FLOOR - 14, 54, 4, ramp('#060a08', '#0a120e', '#101c16', '#162620'));
+  deadTree(c, 296, FLOOR - 14, 44, 7, ramp('#060a08', '#0a120e', '#101c16', '#162620'));
+  // Fog lying between the ruins.
+  for (let i = 0; i < 14; i++) c.ellipse(noise(i, 87) * W, FLOOR - 30 + noise(i, 88) * 18, 30 + noise(i, 89) * 40, 3 + noise(i, 90) * 3, ramp('#1c2c22', '#2a4232', '#365440', '#466a50'), { edge: false, alpha: 90, tex: 0.9 });
+  for (let x = -10; x < W; x += 34) c.ellipse(x + noise(x, 1) * 16, FLOOR - 14, 30, 8 + noise(x, 2) * 8, ramp('#08100c', '#0e1a14', '#14241c', '#1a2e24'), { tex: 0.8, edge: false });
+  return c;
+}
+
+/** The ground and what lies on it, drawn over the sky and over the far gate. */
+function ground() {
+  const c = canvas();
+  for (let x = -20; x < W + 20; x += 26) c.ellipse(x + noise(x, 3) * 14, FLOOR - 2, 28, 8 + noise(x, 4) * 5, SOIL, { tex: 0.8, grain: 3, bias: -0.1, edge: false });
+  fade(c, FLOOR, H, ['#201f20', '#161617', '#0c0c0e', '#060608']);
+  for (let i = 0; i < 700; i++) {
+    const x = noise(i, 7) * W, y = FLOOR - 2 + noise(i, 8) ** 1.6 * (H - FLOOR);
+    c.line(x, y, x + 1 + noise(i, 9) * 4, y, noise(i, 10) > 0.8 ? '#6e6450' : '#2e2c2c');
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = noise(i, 17) * W, y = FLOOR + 4 + noise(i, 18) * 46;
+    if (i % 4 === 0) skull(c, x, y, 0.8 + noise(i, 19) * 0.5, OLD);
+    else bone(c, x, y, x + 8 + noise(i, 20) * 10, y + noise(i, 21) * 5 - 2.5, 1.6, OLD);
+  }
+  pebbles(c, FLOOR, H, 150, 91);
+  for (let i = 0; i < 34; i++) tuft(c, noise(i, 92) * W, FLOOR + noise(i, 93) ** 2 * (H - FLOOR - 6), i);
+  for (let i = 0; i < 9; i++) crack(c, noise(i, 94) * W, FLOOR + 6 + noise(i, 95) * 40, 16 + noise(i, 96) * 20, noise(i, 97) - 0.5, i, '#040406', null);
+  for (const [x, y, s, seed] of [[126, FLOOR + 2, 0.9, 1], [152, FLOOR - 1, 0.65, 2], [334, FLOOR, 0.75, 3], [356, FLOOR + 3, 1, 4], [182, FLOOR - 3, 0.45, 5], [302, FLOOR - 3, 0.5, 6], [6, FLOOR + 30, 1.3, 7], [472, FLOOR + 36, 1.4, 8]]) tombstone(c, x, y, s, seed);
+  // Blades and a broken shield left by those who came before.
+  for (const [x, y, a] of [[112, FLOOR + 30, -0.3], [372, FLOOR + 38, 0.35], [58, FLOOR + 44, 0.2]]) {
+    const tx = x + Math.sin(a) * 30, ty = y - Math.cos(a) * 30;
+    c.tube([[x, y], [x + (tx - x) / 3, y + (ty - y) / 3], [x + ((tx - x) * 2) / 3, y + ((ty - y) * 2) / 3], [tx, ty]], 1.6, 1.6, STONE, { bias: 0.35 });
+    c.line(tx - 6, ty + 6 + a * 6, tx + 6, ty + 6 - a * 6, '#a88424'); c.ellipse(tx, ty, 2, 2, BRONZE);
+  }
+  c.ellipse(420, FLOOR + 34, 13, 8, IRON, { angle: -18, tex: 0.6 }); c.ellipse(420, FLOOR + 34, 4, 3, BRONZE); crack(c, 410, FLOOR + 30, 18, 0.4, 3);
+  // Great ribs arch in from the sides.
+  rib(c, -6, FLOOR + 8, 92, 170, 11, OLD);
+  rib(c, 26, FLOOR, 56, 104, 7, ramp('#0a0908', '#1c1914', '#2a261e', '#3a342a'));
+  rib(c, W + 6, FLOOR + 8, -92, 160, 11, OLD);
+  rib(c, W - 30, FLOOR, -50, 96, 7, ramp('#0a0908', '#1c1914', '#2a261e', '#3a342a'));
+  heap(c, 44, FLOOR + 14, 110, 40, 2);
+  heap(c, 436, FLOOR + 16, 120, 46, 9);
+  for (const [x, y] of [[20, FLOOR - 40], [46, FLOOR - 90], [460, FLOOR - 44], [434, FLOOR - 88]]) moss(c, x, y, 8, x);
+  for (const [x, y, h] of [[132, FLOOR + 6, 6], [138, FLOOR + 8, 4], [346, FLOOR + 7, 5]]) candle(c, x, y, h, '#4ae892');
+  // Iron bowls for the green fire.
+  for (const x of [86, 394]) {
+    c.poly([[x - 3, FLOOR + 4], [x - 6, FLOOR - 22], [x + 6, FLOOR - 22], [x + 3, FLOOR + 4]], IRON, { round: 2 });
+    c.poly([[x - 13, FLOOR - 30], [x + 13, FLOOR - 30], [x + 8, FLOOR - 19], [x - 8, FLOOR - 19]], IRON, { round: 4 });
+  }
+  return c;
+}
+
+/** The gate in the far distance, seen on the way: it is drawn larger the closer the run has come. */
+function far() {
+  const c = canvas(120, 100);
+  const COL = ramp('#08100c', '#101a14', '#18261e', '#22362a', '#305040');
+  for (const x of [14, 106]) spire(c, x, 100, 30, 96, COL, x);
+  c.poly([[22, 100], [22, 46], [36, 26], [60, 16], [84, 26], [98, 46], [98, 100]], COL, { round: 8, tex: 0.5, grain: 3 });
+  c.poly([[40, 100], [40, 58], [48, 44], [60, 38], [72, 44], [80, 58], [80, 100]], IRON, { round: 3 });
+  c.line(60, 40, 60, 99, GREEN);
+  c.glow(60, 72, 22, GREEN, 0.35);
+  skull(c, 60, 26, 1.6, COL, GREEN);
+  for (let i = 0; i < 4; i++) c.poly([[34 - i * 4, 90 + i * 3], [86 + i * 4, 90 + i * 3], [86 + i * 4, 93 + i * 3], [34 - i * 4, 93 + i * 3]], COL, { round: 1, bias: 0.2 });
+  for (let i = 0; i < 11; i++) { const a = Math.PI + (i / 10) * Math.PI; skull(c, 60 + Math.cos(a) * 26, 58 + Math.sin(a) * 26, 0.55, COL); }
+  for (const x of [32, 88]) { c.glow(x, 74, 7, GREEN, 0.7); c.dot(x, 74, '#e8fff0'); c.line(x, 76, x, 90, '#08100c'); }
+  return c;
+}
+
+/** The wall of the gate: bone and black stone, with a mighty arch left open for the doors. */
+const ARCH = { x: 240, half: 112, top: 24 };
+const archPoints = (grow = 0) => [[ARCH.x - ARCH.half - grow, FLOOR], [ARCH.x - ARCH.half - grow, 104], ...Array.from({ length: 21 }, (_, i) => {
+  const a = Math.PI + (i / 20) * Math.PI;
+  return [ARCH.x + Math.cos(a) * (ARCH.half + grow), 104 + Math.sin(a) * (104 - ARCH.top + grow)];
+}), [ARCH.x + ARCH.half + grow, FLOOR]];
+const inArch = (x, y) => Math.abs(x - ARCH.x) < ARCH.half && y < FLOOR && (y >= 104 || ((x - ARCH.x) / ARCH.half) ** 2 + ((y - 104) / (104 - ARCH.top)) ** 2 < 1);
+
+function gateWall() {
+  const c = canvas();
+  fade(c, 0, FLOOR, ['#04060a', '#0a100e', '#12201a']);
+  // Blocks of black stone.
+  for (let row = 0; row * 22 < FLOOR; row++) {
+    for (let x = -noise(row, 1) * 30, i = 0; x < W; i++) {
+      const w = 30 + noise(i, row) * 26, y = row * 22;
+      c.poly([[x + 1, y + 1], [x + w - 1, y + 1], [x + w - 1, Math.min(FLOOR, y + 21)], [x + 1, Math.min(FLOOR, y + 21)]], STONE, { round: 3, tex: 0.6, grain: 4, seed: row * 31 + i, bias: -0.14 - Math.abs((x + w / 2) / W - 0.5) * 0.4 });
+      x += w;
+    }
+  }
+  // The frame of the arch: vertebrae as large as men.
+  c.poly(archPoints(16), OLD, { round: 8, tex: 0.6, grain: 3 });
+  for (let i = 0; i <= 18; i++) {
+    const a = Math.PI + (i / 18) * Math.PI;
+    skull(c, ARCH.x + Math.cos(a) * (ARCH.half + 9), 102 + Math.sin(a) * (104 - ARCH.top + 9), 1.5, BONE, i % 3 === 0 ? GREEN : undefined);
+  }
+  for (let y = 120; y < FLOOR - 6; y += 18) for (const d of [-1, 1]) skull(c, ARCH.x + d * (ARCH.half + 9), y, 1.5, BONE);
+  // Columns, niches and hanging chains to the sides.
+  for (const d of [-1, 1]) {
+    const x = ARCH.x + d * 158;
+    c.poly([[x - 15, FLOOR], [x - 11, 30], [x + 11, 30], [x + 15, FLOOR]], STONE, { round: 8, tex: 0.5 });
+    skull(c, x, 30, 3.2, OLD, GREEN);
+    spike(c, x - 12, 22, 240, 30, 5, BONE); spike(c, x + 12, 22, 300, 30, 5, BONE);
+    for (let y = 0; y < 90 + d * 14; y += 5) c.ellipse(x + d * 34, y, y % 2 ? 1.6 : 2.6, 3, IRON, { bias: 0.15 });
+    heap(c, ARCH.x + d * 200, FLOOR + 6, 100, 54, 5 + d);
+  }
+  for (let i = 0; i < 46; i++) {
+    const x = noise(i, 101) * W, y = noise(i, 102) * (FLOOR - 20);
+    if (!inArch(x, y) && !inArch(x + 14, y + 10)) crack(c, x, y, 10 + noise(i, 103) * 16, noise(i, 104) * 3, i);
+  }
+  for (let i = 0; i < 30; i++) { const x = noise(i, 105) * W; if (Math.abs(x - ARCH.x) > ARCH.half + 24) moss(c, x, Math.floor(noise(i, 106) * 9) * 22 + 2, 5 + noise(i, 107) * 9, i); }
+  for (const d of [-1, 1]) {
+    banner(c, ARCH.x + d * 214, 36, 34, 104, d < 0 ? ramp('#0c0610', '#1c0c24', '#2e1438', '#441c50', '#5c2868') : RED, 4 + d);
+    cobweb(c, d < 0 ? 0 : W, 0, 46, -d, 1);
+    // Runes cut into the columns.
+    for (let i = 0; i < 6; i++) { const x = ARCH.x + d * 158, y = 70 + i * 22; c.line(x - 3, y, x + 3, y + 7, GREEN, 190); c.line(x + 3, y, x - 1, y + 4, GREEN, 190); c.glow(x, y + 3, 8, GREEN, 0.25); }
+    for (let i = 0; i < 9; i++) candle(c, ARCH.x + d * (132 + i * 7 + noise(i, 108) * 4), FLOOR + 2 + noise(i, 109) * 8, 3 + noise(i, 110) * 8);
+  }
+  // The floor before the gate.
+  fade(c, FLOOR, H, ['#2a2a2e', '#1a1a1e', '#0c0c10', '#060608']);
+  for (let row = 0, y = FLOOR; y < H; row++) {
+    const high = 7 + row * 4, wide = 34 + row * 18;
+    for (let x = ARCH.x - Math.ceil(280 / wide) * wide + (row % 2 ? wide / 2 : 0); x < W; x += wide) { c.line(x, y, x + (x - ARCH.x) * 0.06, y + high, '#06060a'); }
+    c.line(0, y, W, y, '#06060a');
+    y += high;
+  }
+  pebbles(c, FLOOR + 2, H, 110, 111);
+  for (let i = 0; i < 12; i++) crack(c, noise(i, 112) * W, FLOOR + 4 + noise(i, 113) * 44, 14 + noise(i, 114) * 18, noise(i, 115) - 0.5, i, '#020204', '#3c3c44');
+  // A worn ring of runes on the ground before the gate.
+  for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2, x = ARCH.x + Math.cos(a) * 118, y = FLOOR + 30 + Math.sin(a) * 17; c.line(x, y, x + Math.cos(a * 7) * 3, y + Math.sin(a * 5) * 2, '#1c8a48', 170); }
+  // What lies behind the doors is left empty, so that it can be seen when they part.
+  for (let y = 0; y < Math.round(FLOOR * S); y++) for (let x = Math.round((ARCH.x - ARCH.half) * S); x < Math.round((ARCH.x + ARCH.half) * S); x++) if (inArch(x / S, y / S)) c.px.fill(0, (y * c.w + x) * 4, (y * c.w + x) * 4 + 4);
+  return c;
+}
+
+/** The left leaf of the gate; the game mirrors it for the right. Both together fill the arch. */
+function door() {
+  const wide = ARCH.half, high = FLOOR - ARCH.top, c = canvas(wide, high);
+  const whole = canvas();
+  whole.poly(archPoints(), IRON, { round: 6, tex: 0.6, grain: 5 });
+  for (let x = ARCH.x - ARCH.half + 18; x < ARCH.x; x += 22) whole.line(x, ARCH.top, x, FLOOR, '#040406');
+  for (const y of [66, 120, 174]) {
+    whole.poly([[ARCH.x - ARCH.half, y], [ARCH.x, y], [ARCH.x, y + 10], [ARCH.x - ARCH.half, y + 10]], OLD, { round: 3, tex: 0.5 });
+    for (let x = ARCH.x - ARCH.half + 8; x < ARCH.x; x += 16) whole.ellipse(x, y + 5, 2.6, 2.6, BRONZE);
+  }
+  for (let x = ARCH.x - ARCH.half + 7; x < ARCH.x; x += 11) for (let y = ARCH.top + 8; y < FLOOR; y += 13) whole.ellipse(x, y, 1.3, 1.3, STONE, { bias: 0.25 });
+  for (let i = 0; i < 26; i++) crack(whole, ARCH.x - noise(i, 121) * ARCH.half, ARCH.top + noise(i, 122) * 180, 8 + noise(i, 123) * 14, 1.2 + noise(i, 124), i);
+  for (let y = 80; y < 190; y += 4) whole.ellipse(ARCH.x - 62 + Math.sin(y / 30) * 3, y, y % 8 ? 1.4 : 2.6, 3, IRON, { bias: 0.3 });
+  for (let x = ARCH.x - 96; x < ARCH.x - 10; x += 13) { skull(whole, x, 186, 0.8, OLD); }
+  // Half of a great skull, so that the closed gate shows a whole one.
+  skull(whole, ARCH.x, 100, 6, BONE, GREEN);
+  for (let i = 0; i < 4; i++) bone(whole, ARCH.x - 92 + i * 6, 196 - i * 22, ARCH.x - 6, 138 + i * 4, 3, OLD);
+  for (let y = ARCH.top; y < FLOOR; y += 2) if (inArch(ARCH.x - 1, y)) { whole.dot(ARCH.x - 1, y, GREEN); whole.dot(ARCH.x - 2, y, '#0c7a3c'); }
+  for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) {
+    const gx = Math.round((ARCH.x - ARCH.half) * S) + x, gy = Math.round(ARCH.top * S) + y;
+    if (inArch((gx + 0.5) / S, gy / S) && gy < whole.h) c.px.set(whole.px.subarray((gy * whole.w + gx) * 4, (gy * whole.w + gx) * 4 + 4), (y * c.w + x) * 4);
+  }
+  return c;
+}
+
+/** Splits across the gate, shown in the last phase. */
+function cracks() {
+  const c = canvas();
+  const split = (x, y, angle, len, seed, depth) => {
+    for (let i = 0; i < len; i += 7) {
+      angle += (noise(i, seed) - 0.5) * 0.9;
+      const nx = x + Math.cos(angle) * 7, ny = y + Math.sin(angle) * 7;
+      if (!inArch(nx, ny)) return;
+      c.line(x, y, nx, ny, '#c8ffe0'); c.line(x + 1, y, nx + 1, ny, GREEN); c.glow(nx, ny, 5, GREEN, 0.3);
+      if (depth && i % 28 === 14) split(nx, ny, angle + (noise(i, seed + 1) > 0.5 ? 1.1 : -1.1), len * 0.4, seed + i, depth - 1);
+      x = nx; y = ny;
+    }
+  };
+  for (const [a, seed] of [[-2.6, 1], [-0.5, 2], [2.4, 3], [0.7, 4], [-1.6, 5]]) split(ARCH.x, 116, a, 110, seed, 1);
+  return c;
+}
+
+/** The land behind the gate: the next raid, glimpsed. */
+function beyond() {
+  const c = canvas();
+  fade(c, 0, FLOOR, ['#0a0410', '#2a1030', '#5a3020', '#8a7a1c']);
+  for (let i = 0; i < 26; i++) {
+    const x = 120 + noise(i, 31) * 240, top = noise(i, 32) > 0.5;
+    spike(c, x, top ? 20 + noise(i, 33) * 30 : FLOOR, top ? 90 : 270, 30 + noise(i, 34) * 70, 6 + noise(i, 35) * 10, ramp('#0c0410', '#1c0a22', '#2e1232', '#461c42'), { tex: 0.7 });
+  }
+  for (let i = 0; i < 16; i++) { const x = 140 + noise(i, 41) * 200, y = 90 + noise(i, 42) * 110; c.glow(x, y, 9, '#d8e83c', 0.6); c.dot(x, y, '#f8ffc0'); }
+  return c;
+}
+
+/** The camp: a hollow under the ribs of a fallen giant, with a tent of hide. The fire burns in front of it. */
+function camp() {
+  const c = canvas();
+  fade(c, 0, H, ['#030404', '#0a0e0c', '#161a14', '#141210', '#060606']);
+  for (let i = 0; i < 140; i++) c.dot(noise(i, 51) * W, noise(i, 52) * 130, noise(i, 53) > 0.7 ? '#c8f4c0' : '#4a6a50');
+  // Behind the camp: a moon, the dead city, cliffs, and hills with graves on them.
+  c.glow(318, 66, 40, '#c8f4c0', 0.18);
+  c.ellipse(318, 66, 15, 15, ramp('#3a4a3a', '#7c927a', '#a8bc9e', '#d2e0c4', '#f0f8e4'), { tex: 0.7, grain: 4, edge: false });
+  for (const [x, y, rx] of [[300, 72, 60], [120, 52, 80], [420, 96, 70]]) c.ellipse(x, y, rx, 5, ramp('#0c1210', '#121a16', '#1a241e', '#222e26'), { tex: 1.2, grain: 8, edge: false, alpha: 190 });
+  for (let i = 0; i < 24; i++) spire(c, noise(i, 54) * W, FLOOR - 40, 10 + noise(i, 55) * 16, 30 + noise(i, 56) * 58, ramp('#0a120e', '#0e1812', '#122018', '#182a1e', '#1e3426'), 200 + i);
+  for (const [x, wide, high] of [[24, 90, 150], [468, 110, 164]]) c.poly([[x - wide / 2, FLOOR], [x - wide / 3, FLOOR - high * 0.7], [x - wide / 8, FLOOR - high], [x + wide / 6, FLOOR - high * 0.82], [x + wide / 2, FLOOR]], ramp('#08080a', '#101012', '#18181a', '#222222', '#2e2c2a'), { round: 14, tex: 0.9, grain: 5 });
+  const hill = (y, amp, colors, seed) => c.poly([[0, H], ...Array.from({ length: 25 }, (_, i) => [i * 20, y - Math.sin(i * 0.7 + seed) * amp - noise(i, seed) * 5]), [W, H]], colors, { round: 6, tex: 0.7, grain: 4, seed });
+  hill(FLOOR - 36, 10, ramp('#08100c', '#0c1610', '#101c14', '#162418', '#1c2c1e'), 1);
+  for (let i = 0; i < 12; i++) c.ellipse(noise(i, 57) * W, FLOOR - 26 + noise(i, 58) * 8, 34 + noise(i, 59) * 30, 4, ramp('#1c2c22', '#2a4232', '#365440', '#466a50'), { edge: false, alpha: 80, tex: 0.9 });
+  deadTree(c, 236, FLOOR - 36, 66, 11, ramp('#070807', '#0c0e0b', '#121510', '#1a1e16'));
+  deadTree(c, 404, FLOOR - 24, 80, 12, ramp('#070807', '#0c0e0b', '#121510', '#1a1e16'));
+  hill(FLOOR - 12, 7, ramp('#0a0908', '#12110e', '#1a1814', '#24201a', '#302a22'), 4);
+  // Each grave stands where the near hill is.
+  const ground = (x) => FLOOR - 12 - Math.sin((x / 20) * 0.7 + 4) * 7 - 1;
+  for (const [i, x] of [250, 268, 290, 356, 392, 414, 436, 452].entries()) tombstone(c, x, ground(x) + 3, 0.55 + noise(i, 133) * 0.35, i + 20, OLD);
+  for (let i = 0; i < 40; i++) { const x = noise(i, 60) * W; tuft(c, x, ground(x) + 3, i, '#3a4428'); }
+  for (let i = 0; i < 6; i++) { const d = i < 3 ? 1 : -1, k = i % 3; rib(c, d > 0 ? 20 + k * 52 : W - 20 - k * 52, FLOOR - k * 8, d * (150 - k * 26), 190 - k * 30, 12 - k * 3, k ? ramp('#0a0908', '#1c1914', '#2a261e', '#3a342a') : OLD); }
+  for (let x = 0; x < W; x++) c.dot(x, 8 + Math.abs(x - 240) * 0.05 + Math.sin(x / 9) * 2, '#2e2018');
+  for (let x = 20; x < W; x += 30) skull(c, x, 14 + noise(x, 5) * 8 + Math.abs(x - 240) * 0.05, 1.2, OLD);
+  fade(c, FLOOR, H, ['#2a221a', '#1a140f', '#0a0807']);
+  c.glow(200, FLOOR, 130, '#ff8a20', 0.16);
+  c.glow(200, FLOOR, 80, '#ffa830', 0.14);
+  // The tent.
+  c.poly([[46, FLOOR + 6], [106, 112], [166, FLOOR + 6]], HIDE, { round: 10, tex: 0.6, grain: 5 });
+  c.poly([[84, FLOOR + 6], [106, 138], [130, FLOOR + 6]], IRON, { round: 3 });
+  bone(c, 98, 100, 118, 126, 2.4); bone(c, 116, 100, 94, 126, 2.4);
+  skull(c, 107, 114, 1.4);
+  for (let y = 130; y < FLOOR; y += 13) { c.line(82 - (y - 130) * 0.3, y, 90 - (y - 130) * 0.28, y + 4, '#14080a'); c.line(132 + (y - 130) * 0.3, y, 124 + (y - 130) * 0.28, y + 4, '#14080a'); }
+  // A log to sit on, a pack, a sword stuck in the ground.
+  c.tube([[248, FLOOR + 14], [266, FLOOR + 12], [286, FLOOR + 16], [306, FLOOR + 12]], 8, 8, HIDE, { tex: 0.9, grain: 2 });
+  c.ellipse(306, FLOOR + 12, 4, 8, ramp('#2e1c12', '#684428', '#8a5e38', '#b08050'));
+  c.ellipse(160, FLOOR + 12, 13, 12, RED, { tex: 0.6 });
+  c.poly([[318, 140], [324, 134], [330, 140], [327, FLOOR + 8], [321, FLOOR + 8]], STONE, { round: 2, bias: 0.3 });
+  c.poly([[308, 158], [340, 158], [340, 163], [308, 163]], BRONZE, { round: 2 });
+  // The ring of stones and the wood of the fire.
+  for (let i = 0; i < 9; i++) c.ellipse(178 + i * 6, FLOOR + 20 + (i % 2), 5, 3.6, STONE, { tex: 0.6 });
+  bone(c, 182, FLOOR + 17, 218, FLOOR + 8, 3, OLD); bone(c, 182, FLOOR + 8, 218, FLOOR + 17, 3, OLD);
+  heap(c, 440, FLOOR + 14, 90, 30, 13);
+  pebbles(c, FLOOR + 2, H, 120, 134);
+  for (let i = 0; i < 26; i++) tuft(c, noise(i, 135) * W, FLOOR + noise(i, 136) * 46, i, '#6a5a30');
+  // A pot over the fire on three poles.
+  for (const [x0, x1] of [[172, 199], [228, 201]]) c.tube([[x0, FLOOR + 18], [x0 + (x1 - x0) / 3, FLOOR - 4], [x0 + ((x1 - x0) * 2) / 3, FLOOR - 26], [x1, FLOOR - 48]], 1.5, 1.5, HIDE, { tex: 0.6 });
+  // Bedroll, bottles, a lantern on a post and weapons leaning.
+  c.ellipse(340, FLOOR + 26, 26, 8, RED, { tex: 0.7, grain: 3 }); c.ellipse(362, FLOOR + 24, 7, 7, HIDE, { tex: 0.5 });
+  for (let x = 322; x < 356; x += 8) c.line(x, FLOOR + 20, x + 2, FLOOR + 32, '#1a0204');
+  for (const [x, col] of [[140, '#2060a8'], [150, '#1c8a48'], [146, '#a02030']]) { c.ellipse(x, FLOOR + 30, 3, 4, ramp('#0a0a0e', '#14141c', col, '#c0e4ff')); c.line(x, FLOOR + 25, x, FLOOR + 22, '#8a5e38'); }
+  c.tube([[372, FLOOR + 8], [372, FLOOR - 26], [372, FLOOR - 56], [372, FLOOR - 74]], 2.4, 2, HIDE, { tex: 0.7 });
+  c.glow(384, FLOOR - 62, 30, '#ffb040', 0.35);
+  c.line(372, FLOOR - 72, 384, FLOOR - 70, '#2c2c38'); c.poly([[378, FLOOR - 68], [384, FLOOR - 73], [390, FLOOR - 68], [389, FLOOR - 54], [379, FLOOR - 54]], IRON, { round: 2 }); c.ellipse(384, FLOOR - 61, 3, 5, WARM, { flat: 0.9 });
+  c.ellipse(52, FLOOR + 18, 14, 10, HIDE, { tex: 0.8 }); c.ellipse(52, FLOOR + 9, 6, 4, HIDE); c.line(46, FLOOR + 11, 58, FLOOR + 11, '#c0962c');
+  for (const x of [64, 74]) { c.line(x, FLOOR + 22, x - 14, FLOOR - 26, '#8a8ea8'); spike(c, x - 14, FLOOR - 26, 254, 10, 3, STONE, { bias: 0.35 }); }
+  // Charms strung from the ribs.
+  for (const [x, len] of [[150, 40], [172, 26], [306, 30], [330, 46]]) { c.line(x, 20, x, 20 + len, '#4a3418'); skull(c, x, 22 + len, 0.7, OLD); c.line(x - 2, 30 + len, x - 4, 40 + len, '#86201e'); c.line(x + 2, 30 + len, x + 3, 38 + len, '#86201e'); }
+  return c;
+}
+
+/** The trader behind a long table. The wares on it are the game's own to place, at TABLE. */
+function shop() {
+  const c = canvas();
+  fade(c, 0, H, ['#040508', '#0c1012', '#1a241c', '#121210', '#060606']);
+  for (let i = 0; i < 60; i++) c.dot(noise(i, 141) * W, noise(i, 142) * 80, noise(i, 143) > 0.7 ? '#c8f4c0' : '#46604c');
+  for (const [x, wide, high, seed] of [[30, 40, 130, 61], [450, 50, 150, 62], [424, 26, 80, 63], [62, 24, 70, 64]]) spire(c, x, FLOOR, wide, high, ramp('#080e0c', '#0e1814', '#14221c', '#1c2e24'), seed);
+  deadTree(c, 36, FLOOR + 4, 120, 5, ramp('#0a0807', '#16100a', '#221a10', '#322616'));
+  fade(c, FLOOR, H, ['#242220', '#161514', '#080808']);
+  pebbles(c, FLOOR + 2, H, 150, 144);
+  for (let i = 0; i < 30; i++) tuft(c, noise(i, 145) * W, FLOOR + noise(i, 146) * 50, i);
+  c.glow(240, 150, 150, '#ffb040', 0.09);
+  // The back of the stall: boards and shelves full of oddities.
+  c.poly([[112, 70], [368, 70], [368, 176], [112, 176]], ramp('#080504', '#140c08', '#22160e', '#301f14'), { round: 3, tex: 0.6, grain: 3 });
+  for (let x = 128; x < 368; x += 18) c.line(x, 72, x, 174, '#080504');
+  for (const y of [112, 142]) for (const [x0, x1] of [[118, 188], [292, 362]]) {
+    c.poly([[x0, y], [x1, y], [x1, y + 4], [x0, y + 4]], HIDE, { round: 2, bias: 0.15 });
+    for (let i = 0, x = x0 + 8; x < x1 - 4; i++, x += 13) {
+      const what = Math.floor(noise(i, x0 + y) * 4);
+      if (what === 0) skull(c, x, y - 7, 0.9, OLD);
+      else if (what === 1) for (let k = 0; k < 3; k++) c.poly([[x - 5 + k * 4, y], [x - 5 + k * 4, y - 11 - k * 2], [x - 2 + k * 4, y - 11 - k * 2], [x - 2 + k * 4, y]], [RED, BRONZE, IRON][k], { round: 1 });
+      else if (what === 2) { c.ellipse(x, y - 6, 4.6, 6, ramp('#04100c', '#0e3428', '#1c5a44', '#4ae892'), { tex: 0.4 }); c.poly([[x - 3, y - 14], [x + 3, y - 14], [x + 3, y - 11], [x - 3, y - 11]], HIDE, { round: 1 }); }
+      else candle(c, x, y, 6 + noise(i, 147) * 6);
+    }
+  }
+  // Posts and awning.
+  for (const x of [108, 372]) { c.poly([[x - 5, FLOOR + 10], [x - 4, 56], [x + 4, 56], [x + 5, FLOOR + 10]], HIDE, { round: 3, tex: 0.8, grain: 2 }); for (let y = 90; y < 170; y += 26) c.line(x - 4, y, x + 4, y + 6, '#c0962c', 170); }
+  // The trader, hooded, eyes like coins.
+  c.poly([[200, 178], [206, 104], [218, 86], [240, 76], [262, 86], [274, 104], [280, 178]], ramp('#08060a', '#181020', '#261a30', '#382844', '#4c3a58'), { round: 16, tex: 0.8, grain: 4 });
+  c.ellipse(240, 106, 15, 19, IRON);
+  for (const d of [-1, 1]) { c.glow(240 + d * 6, 101, 8, '#ffd040', 0.9); c.ellipse(240 + d * 6, 101, 1.8, 1.4, WARM, { flat: 0.95, edge: false }); }
+  c.tube([[218, 99], [226, 80], [254, 80], [262, 99]], 3, 3, ramp('#08060a', '#261a30', '#4c3a58'), {});
+  c.line(228, 138, 252, 138, '#c0962c'); for (let i = 0; i < 7; i++) c.ellipse(228 + i * 4, 141 + Math.sin(i / 6 * Math.PI) * 6, 1.6, 2, BRONZE);
+  for (const d of [-1, 1]) { c.tube([[240 + d * 24, 138], [240 + d * 48, 146], [240 + d * 46, 162], [240 + d * 30, 168]], 7, 5, ramp('#08060a', '#181020', '#261a30', '#382844'), {}); c.ellipse(240 + d * 28, 168, 5, 4, BONE); for (let i = 0; i < 4; i++) c.line(240 + d * (27 - i * 2.4), 168, 240 + d * (25 - i * 2.4), 173, '#948a6e'); }
+  c.poly([[96, 62], [240, 34], [384, 62], [380, 84], [354, 76], [328, 90], [300, 76], [270, 88], [240, 72], [210, 88], [180, 76], [152, 90], [126, 76], [100, 86]], RED, { round: 7, tex: 0.9, grain: 4 });
+  for (let x = 130; x < 360; x += 34) c.line(x, 60, x - (240 - x) * 0.05, 76, '#1a0204');
+  for (const [x, y] of [[152, 66], [314, 58]]) { c.poly([[x, y], [x + 16, y + 2], [x + 14, y + 14], [x + 1, y + 12]], HIDE, { round: 2, tex: 0.6 }); c.line(x + 1, y + 1, x + 15, y + 3, '#c4ba98'); }
+  // The table: wide, its front hung with cloth.
+  c.poly([[118, 178], [362, 178], [356, FLOOR + 12], [124, FLOOR + 12]], HIDE, { round: 6, tex: 0.8, grain: 3 });
+  c.poly([[108, 168], [372, 168], [372, 180], [108, 180]], HIDE, { round: 3, bias: 0.22, tex: 0.5 });
+  for (let x = 132; x < 360; x += 22) c.line(x, 182, x, FLOOR + 10, '#140c08');
+  c.poly([[140, 180], [340, 180], [336, 196], [306, 190], [272, 198], [240, 190], [208, 198], [174, 190], [144, 196]], ramp('#0c0610', '#1c0c24', '#2e1438', '#441c50'), { round: 4, tex: 0.9 });
+  for (let x = 150; x < 340; x += 12) c.dot(x, 184, '#dcb848');
+  for (const x of [116, 364]) { candle(c, x, 168, 12); candle(c, x + (x < 240 ? 8 : -8), 168, 7); }
+  for (const [x, y] of [[132, 166], [136, 164], [142, 166], [348, 166], [343, 165]]) c.ellipse(x, y, 3.4, 2, BRONZE, { bias: 0.25 });
+  for (const x of [76, 404]) {
+    c.line(x, 66, x, 92, '#2c2c38'); c.line(x, 66, x < 240 ? 108 : 372, 66, '#2c2c38');
+    c.glow(x, 104, 32, '#ffb040', 0.35);
+    c.poly([[x - 8, 96], [x, 90], [x + 8, 96], [x + 7, 114], [x - 7, 114]], IRON, { round: 2 });
+    c.ellipse(x, 105, 4.4, 7, WARM, { flat: 0.8 });
+  }
+  heap(c, 46, FLOOR + 22, 100, 36, 21); heap(c, 436, FLOOR + 20, 110, 40, 22);
+  return c;
+}
+
+/** The trader's mouth: shut, half open, wide. Four lie side by side as the game reads them. */
+function mouth() {
+  const c = canvas(24 * 3, 18);
+  [0, 3.5, 7].forEach((open, i) => {
+    const x = i * 24 + 12;
+    if (open) c.poly([[x - 7, 4], [x + 7, 4], [x + 5, 5 + open], [x - 5, 5 + open]], ramp('#050204', '#14060a', '#2a0a10'), { round: 2 });
+    c.line(x - 7, 4, x + 7, 4, '#948a6e');
+    for (let k = -2; k <= 2; k++) spike(c, x + k * 2.6, 4, 90, open ? 2.6 : 1.6, 1, BONE);
+    c.poly([[x - 7, 4 + open], [x - 5, 8 + open], [x, 10 + open], [x + 5, 8 + open], [x + 7, 4 + open], [x + 5, 5.5 + open], [x - 5, 5.5 + open]], BONE, { round: 2, bias: -0.15 });
+    for (let k = -2; k <= 2; k++) spike(c, x + k * 2.4, 5.6 + open, 270, open ? 2.4 : 1.4, 0.9, BONE);
+  });
+  return c;
+}
+
+/** The things to be clicked, each on its own picture of 96 by 112, standing on its lower edge. */
+const prop = (draw) => { const c = canvas(96, 112); draw(c); return c; };
+const PURPLE = ramp('#0c0410', '#2a0a4a', '#4a1c80', '#7a3cc0', '#c090ff');
+const things = {
+  pack: prop((c) => {
+    for (let i = 0; i < 4; i++) c.tube([[14 + i * 6, 106], [10 + i * 6, 88], [22 + i * 6, 84], [26 + i * 5, 102]], 1.8, 1.2, BONE);
+    skull(c, 20, 96, 1.8); bone(c, 10, 108, 46, 104, 2.6);
+    c.ellipse(58, 84, 26, 25, HIDE, { tex: 0.8, grain: 4 });
+    c.poly([[36, 70], [80, 70], [76, 88], [58, 94], [40, 88]], RED, { round: 6, tex: 0.7 });
+    for (const x of [46, 70]) { c.tube([[x, 62], [x, 74], [x, 84], [x, 96]], 2, 2, HIDE, { bias: -0.2 }); c.ellipse(x, 90, 3, 3.6, BRONZE); }
+    c.ellipse(58, 58, 20, 9, ramp('#14100a', '#3a2c1c', '#5a4630', '#7c6648'), { tex: 0.9, grain: 2 });
+    for (const x of [46, 58, 70]) c.line(x, 50, x, 66, '#14100a');
+    c.line(82, 40, 90, 108, '#2c2c38'); spike(c, 82, 40, 262, 12, 3, STONE, { bias: 0.4 });
+  }),
+  purse: prop((c) => {
+    c.glow(48, 92, 34, '#ffd040', 0.25);
+    c.tube([[20, 104], [34, 94], [50, 100], [70, 92]], 3, 2.4, BONE); for (const [x, y] of [[72, 88], [76, 92], [74, 96]]) c.tube([[68, 93], [x - 2, y - 2], [x + 2, y], [x + 8, y + 2]], 1.6, 0.8, BONE);
+    c.ellipse(44, 90, 17, 16, HIDE, { tex: 0.8, grain: 3 }); c.ellipse(44, 74, 8, 6, HIDE); c.tube([[35, 76], [40, 79], [48, 79], [53, 76]], 1.8, 1.8, BRONZE);
+    for (const [x, y] of [[62, 106], [68, 104], [58, 108], [74, 108], [30, 108], [36, 106], [65, 100]]) { c.ellipse(x, y, 4, 2.4, BRONZE, { bias: 0.3 }); c.dot(x - 1, y - 1, '#fff6c0'); }
+    skull(c, 14, 98, 1.4);
+  }),
+  blade: prop((c) => {
+    c.glow(48, 46, 38, '#ff5040', 0.22);
+    c.ellipse(48, 102, 30, 12, STONE, { tex: 0.9, grain: 4 }); c.ellipse(30, 106, 14, 7, STONE, { tex: 0.9 }); c.ellipse(68, 106, 13, 6, STONE, { tex: 0.9 });
+    c.poly([[43, 34], [53, 34], [52, 94], [48, 100], [44, 94]], STONE, { round: 3, bias: 0.4, tex: 0.5, grain: 2 });
+    c.line(48, 38, 48, 92, '#1e1e26'); for (let y = 46; y < 86; y += 10) { c.line(46, y, 50, y + 4, '#86201e'); }
+    c.poly([[28, 28], [44, 31], [52, 31], [68, 28], [66, 36], [52, 37], [44, 37], [30, 36]], BRONZE, { round: 3 });
+    c.tube([[48, 30], [48, 22], [48, 14], [48, 10]], 3.4, 3.4, HIDE, { tex: 0.7 }); c.ellipse(48, 8, 5, 5, BRONZE); c.ellipse(48, 33, 3, 3, RED, { flat: 0.7 }); c.glow(48, 33, 8, '#ff5040', 0.8);
+    crack(c, 34, 100, 14, -0.4, 2); moss(c, 34, 110, 10, 3);
+  }),
+  stone: prop((c) => {
+    c.glow(48, 54, 44, GREEN, 0.3);
+    c.poly([[12, 112], [84, 112], [78, 100], [18, 100]], STONE, { round: 4, tex: 0.6 });
+    c.poly([[24, 100], [28, 40], [48, 18], [68, 40], [72, 100]], STONE, { round: 10, tex: 0.9, grain: 4 });
+    skull(c, 48, 46, 2.8, OLD, GREEN);
+    for (const y of [70, 80, 90]) for (let x = 34; x < 62; x += 6) { c.line(x, y, x + 2 + noise(x, y) * 2, y + 5, GREEN, 210); if (noise(y, x) > 0.5) c.line(x, y + 2, x + 4, y + 2, GREEN, 210); }
+    crack(c, 58, 30, 24, 1.8, 6); moss(c, 30, 99, 11, 2); moss(c, 66, 101, 8, 5);
+    candle(c, 14, 100, 10, '#4ae892'); candle(c, 82, 100, 7, '#4ae892');
+  }),
+  road: prop((c) => {
+    c.poly([[44, 112], [45, 34], [52, 34], [53, 112]], HIDE, { round: 3, tex: 0.9, grain: 2 });
+    c.poly([[24, 40], [72, 38], [88, 49], [72, 60], [24, 58]], HIDE, { round: 4, tex: 0.8, grain: 3, bias: 0.12 });
+    for (const y of [45, 52]) c.line(30, y, 66, y - 1, '#140c08');
+    for (const [x, y] of [[29, 44], [29, 54], [70, 43], [70, 55]]) c.ellipse(x, y, 1.4, 1.4, IRON, { bias: 0.4 });
+    skull(c, 48.5, 28, 1.6);
+    for (let i = 0; i < 9; i++) tuft(c, 28 + i * 5, 112, i);
+    c.ellipse(34, 108, 7, 4, STONE, { tex: 0.7 }); c.ellipse(64, 109, 9, 4, STONE, { tex: 0.7 });
+  }),
+  left: prop((c) => arch(c, '#c060ff', 1)),
+  right: prop((c) => arch(c, '#ff8a3a', 2)),
+  reliquary: prop((c) => {
+    c.glow(48, 68, 44, '#c060ff', 0.28);
+    c.poly([[14, 112], [82, 112], [72, 96], [24, 96]], STONE, { round: 5, tex: 0.7 });
+    c.poly([[22, 60], [74, 60], [70, 96], [26, 96]], BRONZE, { round: 6, tex: 0.7, grain: 3 });
+    c.poly([[20, 60], [32, 40], [64, 40], [76, 60]], BRONZE, { round: 8, bias: 0.12, tex: 0.4 });
+    c.poly([[20, 58], [76, 58], [76, 64], [20, 64]], IRON, { round: 2 });
+    for (const x of [30, 66]) { c.poly([[x - 3, 44], [x + 3, 44], [x + 3, 96], [x - 3, 96]], IRON, { round: 2 }); for (const y of [50, 72, 90]) c.ellipse(x, y, 1.2, 1.2, BRONZE, { bias: 0.4 }); }
+    c.ellipse(48, 78, 10, 12, IRON); c.glow(48, 78, 16, '#c060ff', 0.8); c.ellipse(48, 78, 4.4, 7, PURPLE, { flat: 0.8 });
+    skull(c, 48, 32, 2, BONE, '#c060ff');
+    for (const d of [-1, 1]) spike(c, 48 + d * 24, 42, 270 + d * 30, 20, 3.6, BONE);
+    for (let y = 66; y < 96; y += 4) c.ellipse(16 + Math.sin(y / 6) * 3, y, 1.6, 2.4, IRON, { bias: 0.3 });
+  }),
+  cup: prop((c) => {
+    c.glow(48, 62, 36, GREEN, 0.28);
+    c.poly([[18, 112], [78, 112], [66, 96], [30, 96]], STONE, { round: 5, tex: 0.8 });
+    c.poly([[34, 96], [44, 90], [45, 76], [28, 66], [24, 50], [72, 50], [68, 66], [51, 76], [52, 90], [62, 96]], BRONZE, { round: 6, tex: 0.5 });
+    c.ellipse(48, 50, 24, 6, BRONZE, { bias: 0.2 }); c.ellipse(48, 50, 20, 4, ramp('#04100c', '#0e3428', '#1c5a44', '#4ae892'), { flat: 0.6 });
+    for (const [x, y] of [[36, 62], [48, 66], [60, 62]]) c.ellipse(x, y, 2.6, 3, ramp('#04100c', '#1c8a48', '#4fd08a', '#a8ffd0'), { flat: 0.8 });
+    for (const [x, y] of [[40, 40], [52, 32], [46, 22]]) { c.glow(x, y, 6, GREEN, 0.6); c.dot(x, y, '#e8fff0'); }
+  }),
+  pool: prop((c) => {
+    c.ellipse(48, 98, 46, 15, STONE, { tex: 0.9, grain: 4 });
+    c.ellipse(48, 96, 38, 10, ramp('#04100c', '#082018', '#0e3428', '#1c5a44', '#4ae892'), { flat: 0.45, tex: 0.3 });
+    c.line(26, 94, 46, 94, '#a8ffd0', 160); c.line(54, 100, 72, 100, '#4ae892', 160);
+    for (const [x, y] of [[36, 97], [56, 95], [62, 98]]) { c.glow(x, y, 7, '#ffd040', 0.8); c.dot(x, y, '#fff6c0'); }
+    for (const [x, s] of [[8, 1.5], [88, 1.3], [74, 0.9]]) skull(c, x, 102, s);
+    bone(c, 12, 84, 26, 110, 2.6);
+    for (let i = 0; i < 4; i++) c.tube([[70 + i * 3, 92], [66 + i * 3, 74], [74 + i * 3, 66], [72 + i * 4, 58]], 1.4, 0.8, BONE);
+  }),
+  sack: prop((c) => {
+    c.glow(48, 84, 42, '#ffd040', 0.28);
+    c.ellipse(46, 84, 25, 24, HIDE, { tex: 0.8, grain: 3 }); c.ellipse(46, 57, 11, 7, HIDE, { tex: 0.5 }); c.tube([[33, 62], [40, 66], [52, 66], [59, 62]], 2.4, 2.4, BRONZE);
+    for (const [x, y] of [[68, 104], [76, 108], [62, 108], [82, 102], [18, 106], [26, 108], [72, 96], [40, 46], [52, 48]]) { c.ellipse(x, y, 5, 3.2, BRONZE, { bias: 0.3 }); c.dot(x - 1, y - 1, '#fff6c0'); }
+    c.glow(46, 84, 10, '#ffd040', 0.5); c.ellipse(46, 86, 7, 7, BRONZE, { bias: 0.2 }); skull(c, 46, 84, 0.8, OLD);
+  }),
+  chest: prop((c) => chest(c, false)),
+  chestopen: prop((c) => chest(c, true)),
+};
+
+/** A stone arch over a way into the dark, lit in its own colour. */
+function arch(c, light, seed) {
+  c.poly([[10, 112], [10, 52], [22, 26], [48, 12], [74, 26], [86, 52], [86, 112]], STONE, { round: 9, tex: 0.9, grain: 4, seed });
+  c.poly([[24, 112], [24, 58], [32, 42], [48, 33], [64, 42], [72, 58], [72, 112]], IRON, { round: 2 });
+  c.glow(48, 88, 28, light, 0.5);
+  for (let i = 0; i < 9; i++) { const a = Math.PI + (i / 8) * Math.PI; c.line(48 + Math.cos(a) * 26, 54 + Math.sin(a) * 26, 48 + Math.cos(a) * 36, 54 + Math.sin(a) * 34, '#060608'); }
+  skull(c, 48, 22, 1.9, BONE, light);
+  for (const x of [16, 80]) for (let y = 58; y < 104; y += 14) { c.glow(x, y, 6, light, 0.5); c.line(x - 2, y - 3, x + 2, y + 3, light); c.line(x + 2, y - 3, x, y, light); }
+  for (let i = 0; i < 6; i++) c.dot(36 + noise(i, seed) * 24, 56 + noise(seed, i) * 40, '#ffffff');
+  moss(c, 16, 108, 10, seed); crack(c, 70, 30, 18, 1.4, seed);
+}
+
+/** The chest of the dead: planks, iron, a skull for a lock. Open, its lid is thrown back and it shines. */
+function chest(c, open) {
+  const WOOD = ramp('#100804', '#2a180c', '#462a16', '#644022', '#8a5c34');
+  c.glow(48, 84, 46, '#ffd040', open ? 0.45 : 0.18);
+  if (open) {
+    c.poly([[14, 66], [12, 34], [26, 22], [70, 22], [84, 34], [82, 66]], WOOD, { round: 7, tex: 0.7, grain: 3 });
+    c.poly([[20, 64], [20, 38], [30, 30], [66, 30], [76, 38], [76, 64]], RED, { round: 6, tex: 0.6 });
+    for (const x of [24, 72]) c.poly([[x - 3.5, 26], [x + 3.5, 26], [x + 3.5, 64], [x - 3.5, 64]], IRON, { round: 2 });
+    c.ellipse(48, 68, 34, 11, ramp('#4a3408', '#a86000', '#ffc030', '#ffe070', '#fff8d0'), { flat: 0.85 });
+    for (let i = 0; i < 26; i++) { const x = 20 + noise(i, 151) * 56, y = 64 + noise(i, 152) * 8; c.ellipse(x, y, 4, 2.4, BRONZE, { bias: 0.35 }); if (i % 3 === 0) c.dot(x, y - 1, '#ffffff'); }
+    for (const [x, y] of [[30, 56], [62, 48], [50, 40], [72, 58], [24, 46]]) { c.glow(x, y, 7, '#fff0a0', 0.8); c.line(x - 2, y, x + 2, y, '#ffffff'); c.line(x, y - 2, x, y + 2, '#ffffff'); }
+  } else {
+    c.poly([[12, 68], [14, 50], [28, 38], [68, 38], [82, 50], [84, 68]], WOOD, { round: 11, tex: 0.7, grain: 3 });
+    for (let y = 46; y < 66; y += 8) c.line(18, y, 78, y, '#100804');
+    for (const x of [24, 72]) c.poly([[x - 4, 39], [x + 4, 39], [x + 4, 68], [x - 4, 68]], IRON, { round: 2 });
+  }
+  c.poly([[12, 68], [84, 68], [82, 108], [14, 108]], WOOD, { round: 5, tex: 0.8, grain: 3 });
+  for (const y of [80, 92]) c.line(15, y, 81, y, '#100804');
+  for (const x of [24, 72]) { c.poly([[x - 4, 68], [x + 4, 68], [x + 4, 108], [x - 4, 108]], IRON, { round: 2 }); for (const y of [74, 86, 100]) c.ellipse(x, y, 1.4, 1.4, BRONZE, { bias: 0.4 }); }
+  c.poly([[9, 64], [87, 64], [87, 72], [9, 72]], BRONZE, { round: 2, tex: 0.5 }); c.poly([[11, 104], [85, 104], [85, 112], [11, 112]], IRON, { round: 2, bias: 0.15 });
+  for (let x = 14; x < 86; x += 9) c.ellipse(x, 68, 1.2, 1.2, IRON, { bias: 0.4 });
+  for (const [x, y] of [[16, 76], [80, 76], [16, 98], [80, 98]]) { c.line(x - 3, y, x + 3, y, '#c0962c'); c.line(x, y - 3, x, y + 3, '#c0962c'); }
+  c.ellipse(48, 82, 12, 13, BRONZE, { tex: 0.4 }); skull(c, 48, 78, 1.6, BONE, open ? '#ffd040' : GREEN);
+  moss(c, 18, 110, 9, 8);
+}
+
+/** A flask of the brew of this colour, the same wherever a potion is shown. */
+function flask(colors) {
+  const c = canvas(32, 46);
+  const liquid = ramp('#0a0a10', ...colors), glass = ramp('#06080c', '#1c2430', '#34465a', '#58748c', '#a8c8e0');
+  c.glow(16, 30, 16, colors[2], 0.4);
+  c.ellipse(16, 30, 13, 13, glass);
+  c.ellipse(16, 31, 11, 11, liquid, { tex: 0.35, grain: 3 });
+  c.line(7, 25, 25, 25, colors[3]); c.ellipse(16, 25, 8.6, 1.6, liquid, { edge: false, flat: 0.95 });
+  for (const [x, y] of [[12, 34], [19, 37], [21, 30], [14, 29]]) c.dot(x, y, colors[3]);
+  c.poly([[12, 9], [20, 9], [20, 19], [12, 19]], glass, { round: 3 });
+  c.poly([[10, 16], [22, 16], [22, 19.5], [10, 19.5]], BRONZE, { round: 1.5 });
+  c.poly([[12.5, 3], [19.5, 3], [19, 10], [13, 10]], HIDE, { round: 2, tex: 0.6, grain: 2 });
+  c.tube([[8, 27], [8, 22], [11, 20], [13, 20]], 1.2, 0.8, ramp('#58748c', '#c0e4ff', '#ffffff'), { edge: false });
+  c.dot(9, 30, '#ffffff'); c.dot(9, 32, '#ffffff'); c.dot(22, 38, '#c0e4ff'); c.line(14, 5, 14, 17, '#c0e4ff', 150);
+  c.line(11, 19, 8, 24, '#c0962c'); skull(c, 7, 24, 0.45, BONE);
+  return c;
+}
+const BREWS = {
+  heal: ['#601018', '#a02030', '#e0586a', '#ff98a4'],
+  regen: ['#0e5028', '#1c8a48', '#4fd08a', '#a8ffd0'],
+  strength: ['#7a3004', '#c45a08', '#ff8a28', '#ffc080'],
+  dodge: ['#103868', '#2060a8', '#6ab8ff', '#c0e4ff'],
+  guard: ['#382068', '#6840a8', '#c9a6ff', '#ecdcff'],
+};
+
+/** A flame of four frames side by side. */
+function fire(colors, wide, high) {
+  const c = canvas(wide * 4, high);
+  for (let f = 0; f < 4; f++) {
+    const x = f * wide + wide / 2, base = high - 4;
+    c.glow(x, base - high * 0.22, wide * 0.46, colors === FIRE ? GREEN : '#ff8a20', 0.3);
+    for (const [dx, k, at] of [[-0.18, 0.55, 0], [0.18, 0.62, 2], [0, 0.92, 4], [-0.06, 0.6, 1], [0.08, 0.45, 3]]) flame(c, x + dx * wide * 0.8, base, wide * 0.13, (high - 8) * k, f, at, colors);
+    for (let i = 0; i < 4; i++) c.dot(x + wave(f, i * 2) * wide * 0.2, base - high * (0.55 + 0.1 * i) - f * 2, i % 2 ? '#ffffff' : colors === FIRE ? GREEN : '#ffc040');
+  }
+  return c;
+}
+
+/** Falling ash, repeated over the whole screen. */
+function ash(count, seed, size) {
+  const c = canvas(240, 270);
+  for (let i = 0; i < count; i++) {
+    const x = Math.floor(noise(i, seed) * 238), y = Math.floor(noise(i, seed + 1) * 268), glow = noise(i, seed + 2) > 0.86;
+    const color = rgb(glow ? GREEN : noise(i, seed + 3) > 0.5 ? '#c8c4b8' : '#807c74');
+    for (let dx = 0; dx < size; dx++) for (let dy = 0; dy < size; dy++) c.set(Math.round(x * S) + dx, Math.round(y * S) + dy, color, glow ? 230 : 150);
+  }
+  return c;
+}
+
+/** A darkness that closes in from the edges, reddening as a gatekeeper grows angry. */
+function rage() {
+  const c = canvas();
+  for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) {
+    const d = Math.hypot((x - c.w / 2) / (c.w / 2), (y - c.h / 2) / (c.h / 2));
+    const a = Math.max(0, d - 0.55) / 0.75;
+    if (a > 0) c.set(x, y, rgb('#8a0814'), Math.min(220, Math.floor(a * 6 + BAYER[(y & 3) * 4 + (x & 3)]) * 36));
+  }
+  return c;
+}
+
+save('sky', sky()); save('ground', ground()); save('far', far(), 4);
+save('gate', gateWall()); save('door', door()); save('cracks', cracks()); save('beyond', beyond());
+save('camp', camp()); save('shop', shop()); save('mouth', mouth(), 6);
+for (const [name, c] of Object.entries(things)) save(name, c, 3);
+for (const [name, colors] of Object.entries(BREWS)) save(`flask-${name}`, flask(colors), 4);
+save('greenfire', fire(FIRE, 40, 52), 4); save('campfire', fire(WARM, 56, 68), 4);
+// One plain pixel each, not a finer canvas: a single design pixel would fill only part of that.
+const black = new Fine(1, 1, 1);
+black.set(0, 0, [0, 0, 0]);
+save('shade', black);
+
+// The gatekeeper's three blows, as they land. A bell as large as a house:
+const fallen = canvas(170, 180);
+fallen.ellipse(85, 14, 16, 13, IRON);
+fallen.poly([[58, 20], [112, 20], [128, 52], [132, 104], [162, 150], [8, 150], [38, 104], [42, 52]], BRONZE, { round: 36, tex: 0.5, grain: 4 });
+fallen.ellipse(85, 152, 80, 14, BRONZE, { bias: 0.12 });
+fallen.ellipse(85, 156, 62, 8, IRON);
+fallen.ellipse(85, 168, 13, 11, IRON);
+for (const y of [58, 104, 128]) fallen.line(42 - (y - 52) * 0.3, y, 128 + (y - 52) * 0.3, y, '#1a1002', 200);
+skull(fallen, 85, 82, 3.4, BONE, GREEN);
+crack(fallen, 60, 30, 44, 1.3, 11, '#1a1002', '#dcb848');
+crack(fallen, 118, 74, 36, 2.1, 12, '#1a1002', '#dcb848');
+save('smite-bell', fallen);
+// bone thorns that break out of the whole floor:
+const thorns = canvas(480, 130);
+for (let i = 0; i < 26; i++) {
+  const x = 6 + i * 18.6 + (noise(i, 71) - 0.5) * 12, h = 46 + noise(i, 72) * 76, lean = (noise(i, 73) - 0.5) * 30;
+  thorns.tube([[x, 134], [x + lean * 0.2, 130 - h * 0.45], [x + lean * 0.6, 130 - h * 0.75], [x + lean, 130 - h]], 8 + noise(i, 74) * 4, 0.6, BONE, { tex: 0.5 });
+  if (i % 3 === 0) skull(thorns, x + 7, 118, 1.6, BONE, GREEN);
+}
+save('smite-spikes', thorns);
+// and the face of death itself, rushing at whoever looks.
+const death = canvas(160, 180);
+death.glow(80, 80, 78, '#4ae892', 0.55);
+// Wisps of it trail away in waves.
+for (let i = 0; i < 12; i++) {
+  const a = (i / 12) * Math.PI * 2 + 0.2, reach = 56 + noise(i, 75) * 22, sway = i % 2 ? 16 : -16;
+  const at = (far, off) => [80 + Math.cos(a) * far - Math.sin(a) * off, 82 + Math.sin(a) * far + Math.cos(a) * off];
+  death.tube([at(30, 0), at(reach * 0.7, sway), at(reach * 0.95, -sway), at(reach + 14, sway * 0.3)], 6, 0.4, FIRE, { tex: 0.7 });
+}
+skull(death, 80, 66, 9.6, BONE, '#ff2a30');
+for (const d of [-1, 1]) { death.ellipse(80 + d * 19, 70, 13, 12, IRON); death.glow(80 + d * 19, 70, 17, '#ff2a30', 1); death.ellipse(80 + d * 19, 70, 4, 4, ramp('#8a0810', '#ff2a30', '#ffe8c0'), { flat: 0.9, edge: false }); }
+death.poly([[58, 122], [102, 122], [96, 164], [64, 164]], IRON, { round: 8 });
+for (let x = 62; x < 100; x += 8) { spike(death, x, 122, 90, 12, 3, BONE); spike(death, x + 4, 164, 270, 11, 3, BONE); }
+save('smite-death', death);
+// What a perfect answer puts in their way: a golden ward over the hero, and the stroke of the blade.
+const ward = canvas(150, 92);
+for (let y = 0; y < ward.h; y++) for (let x = 0; x < ward.w; x++) {
+  const d = Math.hypot((x / ward.w) * 2 - 1, (ward.h - y) / ward.h);
+  if (d > 1) continue;
+  const rim = d > 0.93 ? 235 : d > 0.86 ? 150 : d > 0.7 ? 70 : 34;
+  ward.set(x, y, rgb(d > 0.96 ? '#fffbe0' : d > 0.86 ? '#ffd45a' : '#e8a020'), rim);
+}
+for (const a of [0.35, 0.95, 1.57, 2.19, 2.79]) ward.line(100, 120, 100 + Math.cos(a) * 92, 120 - Math.sin(a) * 112, '#fff0a8', 110);
+save('smite-ward', ward);
+const slash = canvas(420, 40);
+slash.poly([[0, 24], [120, 14], [260, 10], [420, 16], [260, 24], [120, 28]], ramp('#8a5a08', '#e8a020', '#ffd45a', '#fff0a8', '#ffffff'), { flat: 0.9, edge: false });
+slash.line(30, 22, 400, 16, '#ffffff');
+slash.glow(300, 18, 20, '#fff0a8', 0.7);
+save('smite-slash', slash);
+const white = new Fine(1, 1, 1);
+white.set(0, 0, [255, 255, 255]);
+save('flash', white);
+// The wave that runs out from a gatekeeper as it changes: a ring, hot inside.
+const wave_ = canvas(128, 128);
+for (let y = 0; y < wave_.h; y++) for (let x = 0; x < wave_.w; x++) {
+  const d = Math.hypot(x - wave_.w / 2 + 0.5, y - wave_.h / 2 + 0.5) / (wave_.w / 2);
+  if (d > 1 || d < 0.6) continue;
+  const a = Math.round(((d - 0.6) / 0.4) * 5) / 5;
+  if (a > 0) wave_.set(x, y, rgb(d > 0.92 ? '#fff6e0' : '#ffb070'), Math.round(a * 230));
+}
+save('ring', wave_);
+save('ash', ash(80, 3, 1)); save('ashnear', ash(34, 11, 2)); save('rage', rage());

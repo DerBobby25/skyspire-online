@@ -1,6 +1,7 @@
 <!-- The climb so far, from the record in the save (game/history.ts): how long it took to get where. -->
 <script lang="ts">
   import { floorInfo } from '../game/floors';
+  import { RAIDS } from '../game/raidContent';
   import type { GameState } from '../game/state';
   import Icon from './Icon.svelte';
 
@@ -31,7 +32,8 @@
     const defeats = new Map<number, number>();
     for (const [floor, outcome] of history.bosses) if (outcome === 0) defeats.set(floor!, (defeats.get(floor!) ?? 0) + 1);
     const wall = [...defeats].sort((a, b) => b[1] - a[1])[0];
-    return { history, milestones, dungeons, wall };
+    const raids = view.raid.cleared.map((raid) => ({ raid, play: history.raids.find((row) => row[0] === raid && row[1] === 1)?.[3] }));
+    return { history, milestones, dungeons, wall, raids };
   });
 
   export function show(): void {
@@ -44,7 +46,7 @@
 
 <dialog bind:this={dialog} aria-labelledby="chronicle-title" onclose={() => (open = false)} onclick={(e) => e.target === dialog && dialog.close()}>
   {#if chronicle}
-    {const { history, milestones, dungeons, wall } = $derived(chronicle)}
+    {const { history, milestones, dungeons, wall, raids } = $derived(chronicle)}
     <div class="content">
       <h2 id="chronicle-title">Chronicle</h2>
       {#if history.from > 1}
@@ -84,6 +86,14 @@
           {/each}
         </section>
       </div>
+      {#if raids.length}
+        <section>
+          <h3>Gatekeepers beaten</h3>
+          {#each raids as { raid, play } (raid)}
+            <p class="row"><span>{RAIDS[raid]?.gatekeeper}</span><b>{play === undefined ? '–' : time(play)}</b></p>
+          {/each}
+        </section>
+      {/if}
       <p class="none">Times are time played until then.</p>
       <div class="buttons"><button class="primary" onclick={() => dialog.close()}>Close</button></div>
     </div>

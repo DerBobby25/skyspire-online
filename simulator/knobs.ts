@@ -2,12 +2,14 @@
 import { BALANCE } from '../src/game/balance';
 import { DUNGEON } from '../src/game/dungeon';
 import { GEAR } from '../src/game/gear';
+import { RAID } from '../src/game/raid';
 
 export type Overrides = Record<string, number>;
 
 const roots: Record<string, any> = {
   balance: BALANCE,
   dungeon: DUNGEON,
+  raid: RAID,
   gear: Object.fromEntries(GEAR.map((g) => [g.id, g])),
 };
 

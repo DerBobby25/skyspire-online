@@ -3,6 +3,7 @@ import Decimal from 'break_infinity.js';
 import { defaultLook, type Look } from './look';
 import { monsterMaxHp } from './balance';
 import { newDungeonProgress, type DungeonProgress } from './dungeon';
+import { newRaidProgress, type RaidProgress } from './raid';
 import { noGear, type GearId } from './gear';
 import { newHistory, type History } from './history';
 import type { Relic } from './relics';
@@ -90,6 +91,7 @@ export interface GameState {
   respawn: number;
   fight: Fight;
   dungeon: DungeonProgress;
+  raid: RaidProgress;
   shop: ShopState;
   /** What happened when, for looking into a save. Nothing in the game reads it. */
   history: History;
@@ -138,6 +140,7 @@ export function newGame(): GameState {
     respawn: 0,
     fight: newFight(1),
     dungeon: newDungeonProgress(),
+    raid: newRaidProgress(),
     shop: newShop(),
     history: newHistory(),
     log: ['Link established. Welcome to Skyspire.'],

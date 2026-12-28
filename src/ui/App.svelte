@@ -57,6 +57,8 @@
   import Relics from './Relics.svelte';
   import SkillTree from './SkillTree.svelte';
   import Raids from './Raids.svelte';
+  import RaidScreen from './RaidScreen.svelte';
+  import { inRaid } from '../game/raid';
 
   /** Told once everything has been shown a first time. */
   let { onready }: { onready: () => void } = $props();
@@ -67,7 +69,17 @@
   const copy = (): GameState => {
     const run = game.dungeon.run;
     const dungeon = { ...game.dungeon, run: run && { ...run, fight: run.fight && { ...run.fight, arts: { ...run.fight.arts } } } };
-    return { ...game, fight: { ...game.fight }, dungeon };
+    // Whatever the rules change in place has to be a new object, or the page does not see it.
+    const way = game.raid.run;
+    const raid = {
+      ...game.raid,
+      run: way && {
+        ...way,
+        effects: { ...way.effects },
+        fight: way.fight && { ...way.fight, arts: structuredClone(way.fight.arts), blow: way.fight.blow && { ...way.fight.blow } },
+      },
+    };
+    return { ...game, fight: { ...game.fight }, dungeon, raid };
   };
   let view = $state.raw(copy());
 
@@ -93,7 +105,7 @@
   let dungeonFigure = $state<HTMLDivElement>();
   let dungeonSprite = $state<HTMLDivElement>();
   // A run in progress is where the player left off.
-  let tab = $state<'tower' | 'dungeon' | 'skills' | 'souls' | 'shop' | 'raids'>(inDungeon(game) ? 'dungeon' : 'tower');
+  let tab = $state<'tower' | 'dungeon' | 'skills' | 'souls' | 'shop' | 'raids'>(inDungeon(game) ? 'dungeon' : inRaid(game) ? 'raids' : 'tower');
   // The gate turns menacing while a boss is being fought.
   let bossFight = $derived(
     tab === 'tower'
@@ -170,6 +182,8 @@
     const fresh = crit && performance.now() - lastCrit >= CRIT_LULL;
     if (crit) lastCrit = performance.now();
     const x = heavy ? (fresh ? 4 : crit ? 2 : 1) : fresh ? 18 : crit ? 8 : 5;
+    // A raid moves its enemy itself.
+    if (inRaid(game)) return;
     const foe = inDungeon(game) ? dungeonSprite : sprite;
     if (!foe?.checkVisibility()) return;
     const timing = { duration: fresh ? 420 : crit ? 240 : 200, easing: 'ease-out' };
@@ -200,7 +214,7 @@
 
   /** A hit on the hero: a short jolt with a red flash. */
   function shakeHero() {
-    const hero = inDungeon(game) ? dungeonFigure : figure;
+    const hero = inRaid(game) ? raidFigure : inDungeon(game) ? dungeonFigure : figure;
     if (stillness() || !hero?.checkVisibility()) return;
     // A new hit ends the last jolt: two at once would have to be worked out on every frame.
     jolt?.cancel();
@@ -265,6 +279,7 @@
   }
 
   let editingHero = $state(false);
+  let raidFigure = $state<HTMLDivElement>();
 
   /** Relics that just dropped. They have their own list, so damage numbers cannot crowd them out. */
   let drops = $state.raw<{ key: number; rarity: number; shift: number }[]>([]);
@@ -345,7 +360,23 @@
   let facingBoss = towerBoss(game);
   let facingDungeonBoss = dungeonBoss(game);
 
+  /** The gatekeeper on screen and its phase, to sound each of its entrances. */
+  const gatekeeper = ({ raid: { run } }: GameState) => (run?.fight && run.steps[run.at] === 'boss' ? run.fight.phase : -1);
+  let facingGatekeeper = gatekeeper(game);
+  let raidOver = game.raid.run?.phase === 'over';
+
+  function watchRaid() {
+    const phase = gatekeeper(game);
+    if (phase > facingGatekeeper) play(game.raid.run!.raid === 0 ? (['bellwarden', 'phase1', 'phase2'] as const)[phase]! : phase === 0 ? 'overlord' : 'arrive');
+    else if (phase === -1 && facingGatekeeper >= 0 && game.raid.run?.phase === 'gate') play('gate');
+    facingGatekeeper = phase;
+    const result = game.raid.run?.result;
+    if (result && !raidOver) play(result.outcome === 'left' ? 'boss' : 'death');
+    raidOver = !!result;
+  }
+
   function watchFight() {
+    watchRaid();
     // A summit's lord has an arrival of its own, further down.
     if ((towerBoss(game) && !facingBoss) || (dungeonBoss(game) && !facingDungeonBoss)) play(towerBoss(game) && !facingBoss && game.floor % FLOORS_PER_THEME === 0 ? 'overlord' : 'arrive');
     facingBoss = towerBoss(game);
@@ -506,7 +537,7 @@
 
 <!-- The skill tree has a hall of its own. The dungeon list shows many landscapes and the raids are not on any floor, so
      behind them there is only a stone wall. The floor's hall is just hidden, not removed: it keeps its place. -->
-<div class={['hall', { gone: walled, covered, asleep: walled || buried }]}>
+<div class={['hall', { gone: walled, covered, asleep: walled || buried || !!view.raid.run }]}>
   <Backdrop theme={scenery.index} boss={bossFight} summit={tab === 'tower' && summit} greater={tab === 'tower' && view.floor % FLOORS_PER_THEME === 0} />
 </div>
 {#if tab === 'skills'}
@@ -529,7 +560,12 @@
   {/key}
 {/if}
 
-<main style:--theme={info.color} class={{ away: tab !== 'tower' }}>
+{#if view.raid.run && !warming}
+  <RaidScreen {view} {act} bind:figure={raidFigure} />
+{/if}
+
+<!-- A raid takes the whole screen: what is behind it is not drawn at all. -->
+<main style:--theme={info.color} style:display={view.raid.run && !warming ? 'none' : null} class={{ away: tab !== 'tower' }}>
   <header>
     <h1>
       <img src={wordmark} alt="Skyspire" />
@@ -595,7 +631,7 @@
 
   {#if tab === 'raids'}
     <section class="page">
-      <Raids highestFloor={view.highestFloor} />
+      <Raids {view} {act} />
     </section>
   {/if}
 
