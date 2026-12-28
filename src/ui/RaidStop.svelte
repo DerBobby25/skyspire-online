@@ -8,13 +8,20 @@
   import { format } from '../game/format';
   import type { GameState } from '../game/state';
   import { motion } from './motion.svelte';
+  import Narrator from './Narrator.svelte';
+  import { STOPS, TALES, TRADER, WAY } from './raidTales';
+  import { sceneOf, type Scene } from './raidScenes';
   import { play } from './sound';
 
-  let { run, act, travel, held = false }: {
+  let { run, act, travel, chosen, told = $bindable(''), held = false }: {
     run: RaidRun;
     act: (action: (s: GameState) => unknown) => void;
     /** Does it behind a darkened screen, with its sound. */
     travel: (kind: 'steps' | 'rest', action: (s: GameState) => unknown) => void;
+    /** An event's choice was taken, and there is something to tell of it. */
+    chosen: (title: string, text: string, scene: Scene, then?: (s: GameState) => unknown) => void;
+    /** What has been told at this stop already, so that it is not told twice. */
+    told?: string;
     /** Holds back what stands behind a fallen gatekeeper while the victory is cheered. */
     held?: boolean;
   } = $props();
@@ -23,11 +30,20 @@
   const art = (name: string) => files[`../assets/raids/ossuary/${name}.png`]!;
   /** What stands for each choice of the events. */
   const THINGS: Record<string, string> = {
-    'Open the pack': 'pack', 'Take the purse': 'purse', 'Draw the blade': 'blade', 'Kneel at the stone': 'stone', 'Walk away': 'road',
-    'Take the left way': 'left', 'Take the right way': 'right', 'Open it': 'reliquary', Drink: 'cup', 'Search the bottom': 'pool',
+    'Open the pack': 'pack', 'Take the purse': 'purse', 'Draw the blade': 'blade', 'Kneel at the stone': 'stone', 'Move on': 'road',
+    'Take the left way': 'left', 'Help her': 'crone', 'Break the lock': 'cage', 'Dig it up': 'grave', 'Pay your respects': 'stone', 'Taste it': 'cauldron',
+    'Fill a flask': 'flask-regen', 'Tend their wounds': 'knight', 'Take their flask': 'flask-heal', 'Roll the dice': 'dice', 'Ring it': 'bonebell', 'Strip the silver': 'purse',
+    'Follow the light': 'lantern', 'Feed it': 'raven', 'Snatch the trinket': 'sack', 'Step inside': 'mushrooms', 'Pick a few': 'cup', 'Search the cart': 'cart',
+    'Look into it': 'mirror', 'Break the glass': 'blade', 'Take the right way': 'right', 'Open it': 'reliquary', Drink: 'cup', 'Search the bottom': 'pool',
   };
 
+  /** An event is told before its choices can be seen, and the trader before the wares. Named by where it happens. */
+  let here = $derived(`${run.raid}:${run.at}`);
+  let tale = $derived(told === here ? undefined : run.phase === 'event' && run.event ? TALES[run.event.title] : run.phase === 'shop' ? TRADER : undefined);
+
   let raid = $derived(RAIDS[run.raid]!);
+  /** What is said on the way: another line with every step, of the forest first and then of the gate. */
+  let way = $derived((run.at + 1 < run.steps.length / 2 ? WAY.forest : WAY.gate)[(run.at + 1) % 4]!);
   let full = $derived(run.potions.length >= RAID.potionSlots);
 
   /** The chest is opened by hand before what is in it can be seen. */
@@ -57,6 +73,21 @@
     play('buy');
     act((s) => takePotion(s, replace));
   }
+  function choose(i: number) {
+    const { title, options } = run.event!;
+    const { label, effects, after } = options[i]!;
+    const scene = after ? sceneOf(title, label, effects) : undefined;
+    // Moving on is walking on: no stop in between where that would have to be said again.
+    if (label === 'Move on') {
+      const go = (s: GameState) => { takeOption(s, i); raidOn(s); };
+      if (scene) chosen(title, after!, scene, go);
+      else travel('steps', go);
+      return;
+    }
+    if (scene) chosen(title, after!, scene);
+    act((s) => takeOption(s, i));
+  }
+  const moveOn = (leave: (s: GameState) => void) => travel('steps', (s) => { leave(s); raidOn(s); });
   function buy(i: number) {
     play('buy');
     act((s) => buyPotion(s, i));
@@ -69,30 +100,36 @@
 {#snippet thing(picture: string, label: string, place: string, onclick: () => void, disabled = false, note = '')}
   <button class="thing" style={place} {disabled} {onclick}>
     <img src={art(picture)} alt="" />
-    <span class="plate">{label}{#if note}<small>{note}</small>{/if}</span>
+    <span class="label">{label}{#if note}<small>{note}</small>{/if}</span>
   </button>
 {/snippet}
 
+{#if tale}
+  <Narrator title={run.phase === 'shop' ? 'A trader in the dark' : run.event!.title} steps={tale} onclose={() => (told = here)} />
+{:else}
 <div class={['set', run.phase, { lively: motion.level === 'full', gentle: motion.level === 'reduced', held }]}>
   {#if run.phase !== 'over'}
     <div class="heading">
       {#if run.phase === 'march'}
         <h3>The way goes on</h3>
+        <p>{way}</p>
       {:else if run.phase === 'loot'}
         <h3>A chest!</h3>
+        {#if !opened}<p>{STOPS.chest}</p>{/if}
         <p>{opened ? (swapping ? 'Choose what you leave behind.' : full ? 'Your flasks are full.' : 'Click the flask to take it.') : 'Click to open it.'}</p>
       {:else if run.phase === 'event' && run.event}
         <h3>{run.event.title}</h3>
         <p>{run.event.story}</p>
       {:else if run.phase === 'shop'}
         <h3>A trader in the dark</h3>
-        <p>{full ? 'Your flasks are full. Throw one away below (✕) to make room.' : 'Click a flask to buy it.'}</p>
+        <p>{STOPS.shop}</p>
+        {#if full}<p>Your flasks are full. Throw one away below (✕) to make room.</p>{/if}
       {:else if run.phase === 'campfire'}
         <h3>Camp</h3>
-        <p>A moment of quiet. The fire is warm.</p>
+        <p>{STOPS.campfire}</p>
       {:else if run.phase === 'gate'}
         <h3>The gate opens</h3>
-        <p>{raid.gatekeeper} has fallen.</p>
+        <p>{STOPS.gate}</p>
       {/if}
       {#if run.notice}<p class="notice">{run.notice}</p>{/if}
     </div>
@@ -102,13 +139,13 @@
     {@render thing('road', 'Walk on', at(240, 232), () => travel('steps', (s) => raidOn(s)))}
   {:else if run.phase === 'event' && run.event}
     {#each run.event.options as option, i (option.label)}
-      {@render thing(THINGS[option.label] ?? 'road', option.label, at(spread(run.event.options.length, i), 228), () => act((s) => takeOption(s, i)), !canTake(run, option.effects))}
+      {@render thing(THINGS[option.label] ?? 'road', option.label, at(spread(run.event.options.length, i), 228), () => choose(i), !canTake(run, option.effects))}
     {/each}
   {:else if run.phase === 'loot' && run.found}
     {const found = $derived(POTIONS[run.found])}
     <button class={['thing', 'chest', { opened }]} style={at(240, 232, 128)} onclick={open}>
       <img src={art(opened ? 'chestopen' : 'chest')} alt={opened ? 'The open chest' : 'A closed chest'} />
-      {#if !opened}<span class="plate">Open the chest</span>{/if}
+      {#if !opened}<span class="label">Open the chest</span>{/if}
     </button>
     {#if opened}
       <button class="thing flask found" style={at(240, 124, 32)} disabled={swapping} onclick={() => (full ? (swapping = true) : take())}>
@@ -125,9 +162,9 @@
           </button>
         {/each}
       {/if}
-      <button class="thing small" style={at(392, 238)} onclick={() => { swapping = false; act((s) => leavePotion(s)); }}>
+      <button class="thing small" style={at(88, 238)} onclick={() => { swapping = false; moveOn(leavePotion); }}>
         <img src={art('road')} alt="" />
-        <span class="plate">Leave it</span>
+        <span class="label">Move on</span>
       </button>
     {/if}
   {:else if run.phase === 'shop'}
@@ -146,19 +183,20 @@
         <small>{potion.price} Glint</small>
       </span>
     {/each}
-    {@render thing('road', 'Leave the trader', at(424, 236), () => act((s) => leaveRaidShop(s)))}
+    <!-- On the left: the map lies over the right edge. -->
+    {@render thing('road', 'Move on', at(58, 240), () => moveOn(leaveRaidShop))}
   {:else if run.phase === 'campfire'}
     <button class="thing fire" style={at(200, 240, 80)} onclick={() => travel('rest', (s) => raidRest(s))}>
-      <span class="plate">Rest by the fire</span>
+      <span class="label">Rest by the fire</span>
     </button>
   {:else if run.phase === 'gate' && !held}
     <div class="late">
       {#if run.raid + 1 < RAIDS.length}
         <button class="thing deeper" style={at(240, 214, 150)} onclick={() => act((s) => goDeeper(s))}>
-          <span class="plate">Go deeper: {RAIDS[run.raid + 1]!.name}<small>Die there and all loot is lost</small></span>
+          <span class="label">Go deeper: {RAIDS[run.raid + 1]!.name}<small>Die there and all loot is lost</small></span>
         </button>
       {/if}
-      {@render thing('sack', 'Leave with your loot', at(396, 236), () => act((s) => leaveWithLoot(s)))}
+      {@render thing('sack', 'Leave with your loot', at(84, 236), () => act((s) => leaveWithLoot(s)))}
     </div>
   {:else if run.phase === 'over' && run.result}
     <div class="end">
@@ -174,6 +212,7 @@
     </div>
   {/if}
 </div>
+{/if}
 
 <style>
   /* The same place on the screen as the painting: as wide as it takes to cover, standing on the lower edge. */
@@ -182,21 +221,21 @@
   h3, p { margin: 0; }
   h3 { font-size: clamp(2rem, 3vw, 3.4rem); font-weight: 400; letter-spacing: 0.16em; margin-right: -0.16em; text-transform: uppercase; color: #cfe8c8; text-shadow: 0 4px 0 #050806, 0 0 18px #000; }
   h3.lost { color: #ff7a7a; }
-  .heading p { font-size: 1.15rem; }
+  .heading p { max-width: 52rem; padding: 0 1rem; font-size: 1.25rem; line-height: 1.5; text-shadow: 0 2px 0 #050806, 0 0 10px #000, 0 0 4px #000; }
   .shop .heading { top: 7%; }
   .notice { margin-top: 0.4rem; padding: 0.3rem 1.2rem; color: var(--gold); background: linear-gradient(90deg, #0000, #000c 15% 85%, #0000); }
 
   .thing { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0; background: none; border: 0; pointer-events: auto; cursor: pointer; }
   .thing:disabled { opacity: 1; cursor: default; }
   img { width: 100%; image-rendering: pixelated; }
-  .thing > img { filter: drop-shadow(0 6px 4px #000b); transition: transform 0.15s, filter 0.15s; }
-  .thing:hover:not(:disabled) > img, .thing:focus-visible > img { filter: drop-shadow(0 0 3px #fff6c0) drop-shadow(0 0 14px #ffd76a); transform: translateY(-4%); }
+  .thing > img { filter: drop-shadow(0 6px 4px #000b); transition: filter 0.15s; }
+  .thing:hover:not(:disabled) > img, .thing:focus-visible > img { filter: drop-shadow(0 0 3px #fff6c0) drop-shadow(0 0 14px #ffd76a); }
   .thing:disabled > img { filter: grayscale(0.7) brightness(0.7); }
-  /* A board with the name of the thing on it. */
-  .plate { position: relative; z-index: 1; margin-top: 0.3rem; padding: 0.35rem 1rem; white-space: nowrap; font-size: 1.15rem; background: #14100cf2; border: 2px solid #8a6a2c; box-shadow: 0 0 0 2px #05040a, 0 4px 10px #000; display: flex; flex-direction: column; align-items: center; }
-  .thing:hover:not(:disabled) .plate { border-color: var(--gold); color: #fff6c0; }
-  .thing:disabled .plate { opacity: 0.5; }
-  .plate small { color: #ff8a96; font-size: 0.85rem; }
+  /* The name of the thing under it: bare words, edged in black so that they read on any ground. */
+  .label { position: relative; z-index: 1; margin-top: 0.3rem; white-space: nowrap; font-size: 1.6rem; letter-spacing: 0.04em; display: flex; flex-direction: column; align-items: center; text-shadow: -2px -2px 0 #05040a, 0 -2px 0 #05040a, 2px -2px 0 #05040a, -2px 0 0 #05040a, 2px 0 0 #05040a, -2px 2px 0 #05040a, 0 2px 0 #05040a, 2px 2px 0 #05040a, 0 0 14px #000; }
+  .thing:hover:not(:disabled) .label, .thing:focus-visible .label { color: #ffd76a; }
+  .thing:disabled .label { opacity: 0.5; }
+  .label small { color: #ff8a96; font-size: 1.05rem; }
   .small { zoom: 1; }
   .small > img { width: 70%; }
 
@@ -205,7 +244,6 @@
   .fire:hover, .fire:focus-visible { background: radial-gradient(closest-side, #ffb04a30, #0000); }
   .deeper { height: 56%; justify-content: center; border-radius: 45% 45% 0 0; }
   .deeper:hover, .deeper:focus-visible { background: radial-gradient(closest-side, #ff8a6a38, #0000); }
-  .deeper .plate { border-color: #c2455a; }
   .late { position: absolute; inset: 0; }
   .gate .late { animation: appear 0.6s both; }
   .gate .heading { animation: appear 0.6s 3s both; }
@@ -224,16 +262,16 @@
   .tip { position: absolute; bottom: 104%; left: 50%; z-index: 2; width: max-content; max-width: 16rem; transform: translateX(-50%); padding: 0.5rem 0.8rem; background: #0a0810f5; border: 2px solid #8a6a2c; color: var(--text); white-space: normal; visibility: hidden; pointer-events: none; }
   .thing:hover .tip, .thing:focus-visible .tip { visibility: visible; }
 
-  .chest .plate { margin-top: 0.3rem; }
+  .chest .label { margin-top: 0.3rem; }
   /* It falls, hits the ground in a puff of ash, and settles. */
   .lively .chest:not(.opened) > img { animation: plunge 0.85s backwards; transform-origin: bottom; }
   .lively .chest:not(.opened)::after { content: ''; position: absolute; left: -20%; right: -20%; bottom: 8%; height: 18%; border-radius: 50%; background: radial-gradient(closest-side, #c8c4b8aa, #0000); animation: dust 0.7s 0.55s both; pointer-events: none; }
-  .lively .chest:not(.opened) .plate { animation: appear 0.2s 0.9s both; }
+  .lively .chest:not(.opened) .label { animation: appear 0.2s 0.9s both; }
   .gentle .chest:not(.opened) { animation: fade 0.5s backwards; }
   @keyframes plunge { 0% { translate: 0 -100vh; animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); } 65% { translate: 0 0; scale: 1.18 0.78; } 78% { translate: 0 -7%; scale: 0.95 1.06; } 90% { translate: 0 0; scale: 1.05 0.95; } 100% { translate: 0 0; scale: 1; } }
   @keyframes dust { from { opacity: 1; scale: 0.4; } to { opacity: 0; scale: 1.5; } }
   .chest.opened { cursor: default; }
-  .chest.opened:hover > img { filter: drop-shadow(0 0 18px #ffd76a); transform: none; }
+  .chest.opened:hover > img { filter: drop-shadow(0 0 18px #ffd76a); }
 
   .end { position: absolute; top: 18%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 1rem; pointer-events: auto; font-size: 1.2rem; }
   .end img { width: 16%; }

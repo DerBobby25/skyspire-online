@@ -5,9 +5,9 @@
 <script lang="ts">
   import {
     DOUBLE_GAP, RAID, abandonRaid, buyPotion, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
-    pressBlow, raidArtReady, raidFighting, raidOn, raidRest, raidStats, raidStep, releaseBlow, takeOption, takePotion, useRaidArt,
+    pressBlow, raidArtReady, raidFighting, raidOn, raidRest, raidStats, raidStep, raidToll, releaseBlow, takeOption, takePotion, useRaidArt,
   } from '../game/raid';
-  import { blowBeats, dropPotion, raidSection } from '../game/raid';
+  import { blowBeats, dropPotion, holdRaid, raidSection } from '../game/raid';
   import { POTIONS, RAIDS } from '../game/raidContent';
   import { buffDef } from '../game/dungeonBuffs';
   import { curseDef } from '../game/dungeonEvents';
@@ -17,12 +17,18 @@
   import Bar from './Bar.svelte';
   import DamageNumbers from './DamageNumbers.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
+  import Icon from './Icon.svelte';
   import MonsterStage from './MonsterStage.svelte';
+  import Narrator from './Narrator.svelte';
+  import { KEEPER, LURKING, MONSTERS } from './raidTales';
+  import RaidMap from './RaidMap.svelte';
+  import type { Scene } from './raidScenes';
+  import RaidSplash from './RaidSplash.svelte';
   import RaidStop from './RaidStop.svelte';
   import SkillIcon from './SkillIcon.svelte';
   import { ossuaryScene, type Look } from './gfx/raid/ossuary';
   import { stage } from './gfx/stage';
-  import { play, hushBlow, ringBlow, setAmbience, setBattleTheme, setFire, setWildTheme, speak } from './sound';
+  import { play, hushBlow, prepareBossTheme, ringBlow, setAmbience, setBattleTheme, setWildTheme, speak } from './sound';
   import { onMount, untrack } from 'svelte';
   import { motion } from './motion.svelte';
 
@@ -43,6 +49,20 @@
   /** The first half of the way leads through the forest. */
   let forest = $derived(raidSection(run) < run.steps.filter((step) => step === 'campfire').length / 2);
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  /**
+   * A fight of a painted raid waits until its story is told. A monster is first only heard, then it rises and is
+   * described; one already under way is not told again.
+   */
+  let heard = $state('');
+  /** What is told of the choice just taken at an event. */
+  let outcome = $state<{ title: string; text: string; scene: Scene; then?: (s: GameState) => unknown } | null>(null);
+  /** What has been told at this stop; the trader is not heard before they have been introduced. */
+  let told = $state('');
+  let faced = $state('');
+  let here = $derived(`${run.raid} ${run.at}`);
+  let waiting = $derived(run.raid === 0 && run.phase === 'fight' && !!fight && fight.dying <= 0 && fight.elapsed === 0 && faced !== here);
+  let lurking = $derived(waiting && !boss && (heard !== here || !!outcome));
+  $effect.pre(() => holdRaid(lurking ? 'lurking' : !waiting ? '' : boss ? 'telling' : 'risen'));
   /** Stand-ins: figures borrowed from the tower. */
   let theme = $derived([5, 2, 7][run.raid] ?? 0);
   let swapping = $state(false);
@@ -53,15 +73,54 @@
   const flaskOf = (id: string) => flasks[`../assets/raids/ossuary/flask-${id}.png`];
 
   // Read on every frame by the picture, so it is a plain object.
-  const look: Look = { view: 'field', woods: 0, way: 0, monster: 0, phase: 0, since: 0, hit: 0, struck: 0, born: 0, birth: 1, died: 0, death: 1, turned: 0, talk: null, smite: null };
+  const look: Look = { view: 'field', woods: 0, way: 0, monster: 0, phase: 0, since: 0, hit: 0, struck: 0, born: 0, birth: 1, died: 0, death: 1, turned: 0, toll: 0, laugh: null, talk: null, smite: null };
   let enemyHp = Infinity, heroHp = Infinity, met = '';
   /** The theme plays once for each gatekeeper, as its name appears. */
   let heralded = false;
+  /** The red grey of a bar that is still chained shut. */
+  const LOCKED = '#56393f';
+  /** Where the links of a burst chain fly to: across and down in rem, and how far they spin. */
+  const SHARDS = [[-5, -3, -300], [-3.5, 2.5, 220], [-2, -4, -180], [-1, 3.5, 340], [-0.5, -3, 250], [0.5, 4, -260], [1.5, -4, 300], [2.5, 3, -200], [3.5, -2.5, 280], [5, 2, -320]] as const;
+  /**
+   * How a bar breaks, in percent of it: shards with jagged edges that fit together without a gap, the cracks between
+   * them, and the dust that comes off.
+   */
+  const SHATTER = (() => {
+    const count = 9;
+    const odd = (i: number) => ((i * 37 + 11) % 13) / 13 - 0.5;
+    const upright = Array.from({ length: count + 1 }, (_, i) => {
+      const x = (i * 100) / count, inner = i > 0 && i < count;
+      return [[x + (inner ? odd(i) * 8 : 0), 0], [x + (inner ? odd(i + 4) * 11 : 0), 48 + odd(i + 2) * 38], [x + (inner ? odd(i + 9) * 8 : 0), 100]];
+    });
+    const middle = Array.from({ length: count }, (_, i) => [((i + 0.5) * 100) / count + odd(i + 6) * 5, 50 + odd(i + 1) * 62]);
+    const points = (list: number[][]) => list.map(([x, y]) => `${x!.toFixed(1)}% ${y!.toFixed(1)}%`).join(', ');
+    const shards = middle.flatMap((centre, i) => {
+      const [lt, lm, lb] = upright[i]!, [rt, rm, rb] = upright[i + 1]!;
+      return [[lt!, rt!, rm!, centre, lm!], [lm!, centre, rm!, rb!, lb!]].map((shape, row) => {
+        const n = i * 2 + row;
+        return {
+          shape: points(shape), at: `${(((i + 0.5) * 100) / count).toFixed(1)}% ${row ? 75 : 25}%`,
+          x: odd(n + 3) * 2.4, y: 3.5 + odd(n + 7) * 3 + row, turn: odd(n) * 150,
+          // It gives way from the right, where the last of its life was spent.
+          late: 1.05 + (count - i) * 0.045 + (1 - row) * 0.07 + odd(n + 5) * 0.1,
+        };
+      });
+    });
+    const cracks = [
+      ...upright.slice(1, count).map((line) => line.map((p) => p.join(',')).join(' ')),
+      ...middle.map((centre, i) => [upright[i]![1]!, centre, upright[i + 1]![1]!].map((p) => p.join(',')).join(' ')),
+    ];
+    const dust = Array.from({ length: 14 }, (_, i) => ({ left: 4 + i * 6.7 + odd(i + 1) * 9, top: 50 + odd(i + 5) * 80, size: 3 + (odd(i + 3) + 0.5) * 3, x: odd(i + 2) * 2, y: 2 + odd(i + 8) * 2.4 + 1, late: 1.1 + (14 - i) * 0.03 + odd(i) * 0.25 }));
+    return { shards, cracks, dust };
+  })();
+  /** Whether the gatekeeper's rising has been taken note of, and whether they still laugh after it. */
+  let rising = false;
+  let laughing = $state(false);
   $effect.pre(() => {
     const now = performance.now();
     const kind: Look['view'] =
       run.phase === 'campfire' ? 'camp' : run.phase === 'shop' ? 'shop' : run.phase === 'gate' ? 'opening'
-      : run.phase === 'over' ? 'fallen' : run.phase === 'fight' ? (boss ? 'keeper' : 'fight') : 'field';
+      : run.phase === 'over' ? 'fallen' : run.phase === 'fight' && !lurking ? (boss ? 'keeper' : 'fight') : 'field';
     const key = `${kind} ${run.raid} ${run.at}`;
     if (key !== untrack(() => met)) {
       met = key;
@@ -85,15 +144,30 @@
       // The gatekeeper's intro goes on after it has appeared, while its name stands.
       const from = now - (look.birth + (boss ? RAID.herald * 1000 : 0) - fight.intro * 1000);
       if (!look.born || Math.abs(from - look.born) > 250) look.born = from;
-      if (painted && boss && fight.intro <= RAID.herald && !heralded) {
+      // Once it stands whole, it laughs (as `bellwarden` is heard to), and only then is there anything to read.
+      if (painted && boss && fight.intro > RAID.herald && !rising) {
+        rising = true;
+        const at = now + (fight.intro - RAID.herald) * 1000 + 100;
+        look.laugh = { from: at, finale: at + 2250, until: at + 3350 };
+        laughing = true;
+        setTimeout(() => (laughing = false), look.laugh.until - now);
+      }
+      if (painted && boss && fight.intro <= RAID.herald && !waiting && !heralded) {
         heralded = true;
         untrack(() => play('theme'));
+        // As the banner's music has them laugh.
+        look.laugh = { from: now + 2800, finale: now + 5050, until: now + 6150 };
       }
     }
     // A new phase begins with its pause: the change of shape runs along with it.
     if (fight && boss && fight.pause > 0 && fight.phase > 0) {
-      const from = now - (RAID.phasePause - fight.pause) * 1000;
-      if (!look.turned || Math.abs(from - look.turned) > 250) look.turned = from;
+      const from = now - (RAID.phasePause[fight.phase - 1]! - fight.pause) * 1000;
+      if (!look.turned || Math.abs(from - look.turned) > 250) {
+        look.turned = from;
+        // In time with the sound of the change (`phase1`, `phase2`).
+        const until = from + [6850, 8100][fight.phase - 1]!;
+        look.laugh = { from: from + 2300, finale: until - [1550, 2000][fight.phase - 1]!, until };
+      }
     }
     if (fight && fight.dying > 0) {
       look.death = (boss ? RAID.dying.boss : RAID.dying.monster) * 1000;
@@ -111,31 +185,35 @@
       way: clamp01((run.at + 1 - run.steps.length / 2) / (run.steps.length / 2)),
       monster,
       phase: fight?.phase ?? 0,
+      // Lit from half the hero's life on, brightest at all of it.
+      toll: run.phase === 'fight' && fight && fight.intro <= 0 ? Math.max(0, Math.min(1, (raidToll(run) - RAID.toll.half) / (RAID.toll.full - RAID.toll.half))) : 0,
     });
   });
   const picture = stage((time, width, height) => ossuaryScene(look, time, width, height));
 
   // The place is heard for as long as one is there, its enemy makes itself heard, and the trader talks.
   onMount(() => {
+    // Ready long before the gatekeeper is reached, for one who had no raid yet as the game loaded.
+    void prepareBossTheme();
     let nextNoise = 0, nextTalk = 0;
     const place = setInterval(() => {
-      setAmbience(!painted || run.phase === 'over' ? null : run.phase === 'campfire' ? 'camp' : run.phase === 'shop' ? 'shop' : run.phase === 'gate' || boss ? 'gate' : 'wild');
-      setFire(painted && boss && run.phase === 'fight' && fight && fight.dying <= 0 ? fight.phase : null);
+      setAmbience(!painted || sighting || run.phase === 'over' ? null : run.phase === 'campfire' ? 'camp' : run.phase === 'shop' ? 'shop' : run.phase === 'gate' || boss ? 'gate' : 'wild');
       // Its theme goes on for as long as the fight does, faster with every phase.
       // The way has its own quiet music, gentlest by a fire; the gatekeeper brings their own.
       const fighting = run.phase === 'fight';
-      setWildTheme(!painted || run.phase === 'over' || (fighting && boss) || slain ? null : run.phase === 'campfire' ? 'camp' : fighting && fight && fight.dying <= 0 ? 'fight' : 'calm');
-      setBattleTheme(painted && boss && run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 ? fight.phase : null);
+      setWildTheme(!painted || sighting || run.phase === 'over' || slain ? null : fighting && boss ? (waiting ? 'omen' : null) : run.phase === 'campfire' ? 'camp' : fighting && fight && fight.intro <= 0 && fight.dying <= 0 ? 'fight' : 'calm');
+      // Silent while the gatekeeper changes shape; the new phase's music then sets in from its first bar.
+      setBattleTheme(painted && boss && run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 && fight.pause <= 0 ? fight.phase : null);
       const now = performance.now();
       if (!painted) return;
-      if (run.phase === 'fight' && fight && raidFighting(fight)) {
+      if (run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 && fight.pause <= 0) {
         if (!nextNoise) nextNoise = now + 1500;
         if (now >= nextNoise) {
           play(boss ? 'keeperidle' : (['idle0', 'idle1', 'idle2', 'idle3'] as const)[monster]!);
           nextNoise = now + (boss ? 4000 : 2500) + Math.random() * 2500;
         }
       } else nextNoise = 0;
-      if (run.phase !== 'shop') nextTalk = 0;
+      if (run.phase !== 'shop' || (painted && told !== `${run.raid}:${run.at}`)) nextTalk = 0;
       else if (motion.level !== 'minimal') {
         if (!nextTalk) nextTalk = now + 700;
         if (now >= nextTalk) {
@@ -155,11 +233,14 @@
     return () => {
       clearInterval(place);
       setAmbience(null);
-      setFire(null);
       setBattleTheme(null);
       setWildTheme(null);
+      holdRaid('');
     };
   });
+  /** A painted area is first seen whole, before the first step into it. */
+  let seen = $state(false);
+  let sighting = $derived(painted && !seen && run.at === -1 && run.phase === 'march');
   /** A victory is cheered once: its banner stands while the song plays, and only then is the choice given. */
   const CHEER = 9;
   let cheered = -1;
@@ -174,10 +255,11 @@
   let cried = '';
   $effect(() => {
     if (!painted || run.phase !== 'fight' || boss) return;
-    const key = `${run.raid} ${run.at}`;
+    const key = `${run.raid} ${run.at} ${lurking}`;
     if (key === cried) return;
     cried = key;
-    // It cries as its pieces come together.
+    // First it is only heard; it cries as its pieces come together.
+    if (lurking) return untrack(() => play((['idle0', 'idle1', 'idle2', 'idle3'] as const)[monster]!));
     const cry = (['cry0', 'cry1', 'cry2', 'cry3'] as const)[monster]!;
     setTimeout(() => play(cry), 900);
   });
@@ -197,6 +279,14 @@
   /** When the warning of the blow on screen began, on the page's clock: finer than the game's steps. */
   let began = 0;
   let shown = 0;
+  /**
+   * How far into the blow the game already was as its circles came up: the screen only hears of it between two of the
+   * game's steps. Everything drawn and rung sets off that much earlier, so that a ring closes at the very moment a
+   * press is measured against.
+   */
+  let lead = $state(0);
+  /** A moment of the blow as a delay from when its circles came up. */
+  const at = (seconds: number) => `${seconds - lead}s`;
   let holding = $state(false);
   /** The blow on its way, to know it has landed once it is gone; and the one that just did, for the screen. */
   let coming: { id: number; kind: number; elapsed: number; phase: number } | null = null;
@@ -230,9 +320,10 @@
     holding = false;
     if (blow) {
       began = performance.now() - blow.elapsed * 1000;
+      lead = blow.elapsed;
       // The Bellwarden rings its blow in.
       if (painted && blow.elapsed < 0.3) {
-        if (raid.rhythms) ringBlow(blow.kind, blowBeats(run.raid, blow.kind));
+        if (raid.rhythms) ringBlow(blow.kind, blowBeats(run.raid, blow.kind).map((beat) => Math.max(0, beat - blow.elapsed)));
         else play('tolls');
       }
     }
@@ -251,7 +342,8 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (run.phase !== 'fight') return;
+    // While the story is told, the keys belong to its button.
+    if (run.phase !== 'fight' || waiting) return;
     if (e.code === 'Space') {
       e.preventDefault();
       if (!e.repeat) down();
@@ -263,22 +355,39 @@
   /** The moments of the blow on screen, and how long each ring takes to close onto its circle. */
   let beats = $derived(blow ? blowBeats(run.raid, blow.kind) : []);
   let approach = $derived(raid.rhythms ? RAID.approach : RAID.windUp);
-  /** Where the circles of a blow stand, in rem from the middle: strewn anew for each blow, never on one another. */
+  /** How large a ring still is, next to its circle, this many seconds before it closes (it sets off at 4.2, see `close`). */
+  const reach = (seconds: number) => 1 + (3.2 * seconds) / approach;
+  /** Beats no further apart than this, in seconds, share one circle: several circles at once could not be told apart. */
+  const BURST = 0.3;
+  /** The circles of the blow on screen, each with the beats it takes, by their place in the blow. */
+  let circles = $derived(beats.reduce<number[][]>((list, beat, i) => {
+    if (i && beat - beats[i - 1]! <= BURST) list.at(-1)!.push(i);
+    else list.push([i]);
+    return list;
+  }, []));
+  /** The circle that takes a beat. */
+  const circleOf = (beat: number) => circles.findIndex((circle) => circle.includes(beat));
+  /**
+   * Where the circles of a blow stand, in rem from the middle: strewn anew for each blow, and always well apart. The
+   * width is shared out among them, neighbours stand one high and one low, and only then are they dealt to the beats.
+   */
   function scatter(count: number): [x: number, y: number][] {
     if (count < 2) return [[0, 0]];
-    for (;;) {
-      const spots: [number, number][] = [];
-      for (let tries = 0; tries < 100 && spots.length < count; tries++) {
-        const x = (Math.random() - 0.5) * 36, y = (Math.random() - 0.5) * 12;
-        if (spots.every(([ox, oy]) => Math.hypot(x - ox, y - oy) > 9)) spots.push([x, y]);
-      }
-      if (spots.length === count) return spots;
+    const share = 48 / count, high = Math.random() < 0.5 ? 0 : 1;
+    const spots = Array.from({ length: count }, (_, i): [number, number] => [
+      (i + 0.5) * share - 24 + (Math.random() - 0.5) * 3,
+      ((i + high) % 2 ? 1 : -1) * (3.5 + Math.random() * 3),
+    ]);
+    for (let i = count - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [spots[i], spots[j]] = [spots[j]!, spots[i]!];
     }
+    return spots;
   }
   let blowId = $derived(blow?.id ?? 0);
   let spots = $derived.by(() => {
     void blowId;
-    return untrack(() => scatter(beats.length));
+    return untrack(() => scatter(circles.length));
   });
   const HOW = { timed: 'Press SPACE as the ring closes', double: 'Press SPACE twice, as each ring closes', hold: 'Hold SPACE, let go as the ring closes' };
   const GRADE = { perfect: 'Perfect!', good: 'Good', miss: 'Hit!' };
@@ -299,11 +408,6 @@
       <h2>{raid.name}</h2>
       <small>Raid {run.raid + 1} of {RAIDS.length}</small>
     </div>
-    <ol class="way" aria-label="The way to the gate">
-      {#each run.steps as step, i (i)}
-        <li class={[step, { done: i < run.at, here: i === run.at, half: i === run.steps.length / 2 - 0.5 }]} title={step}>{step === 'campfire' ? '🔥' : step === 'boss' ? '☠' : step === 'shop' && i <= run.at ? '$' : i <= run.at && step === 'event' ? '?' : i <= run.at ? '⚔' : '•'}</li>
-      {/each}
-    </ol>
     <div class="loot">
       <span>Carried: <b>{format(run.coins)}</b> coins · <b>{format(run.xp)}</b> XP</span>
       <span>Glint: <b>{run.glint}</b></span>
@@ -319,19 +423,57 @@
       {#if boss}
         <!-- One bar for each phase; the one on the right empties first. -->
         {const share = $derived(fight.enemyHp.div(fight.enemyMaxHp).toNumber())}
-        <div class={['long', { unborn: painted && fight.intro > 0 }]}>
+        {const third = $derived(fight.enemyMaxHp.div(3))}
+        <div class={['long', motion.level, { unborn: painted && fight.intro > 0 }]}>
           {#each [0, 1, 2] as part (part)}
-            <Bar trail="orange" value={Math.max(0, Math.min(1, share * 3 - part))} color="#c2455a" label="" />
+            {const left = $derived(Math.max(0, Math.min(1, share * 3 - part)))}
+            <!-- Those of the phases still to come are dark and keep their numbers to themselves. -->
+            {const ahead = $derived(part < 2 - fight.phase)}
+            <!-- A phase that is over fades away; the next is unlocked while the gatekeeper changes. -->
+            <div class={['stage', { spent: part > 2 - fight.phase, opening: part === 2 - fight.phase && fight.phase > 0 && fight.pause > 0 }]}>
+              <Bar trail="orange" value={left} color={ahead ? LOCKED : '#c2455a'} label={part === 2 - fight.phase ? `${formatHp(third.times(left))} / ${formatHp(third)}` : ''} />
+              {#if ahead || (part === 2 - fight.phase && fight.phase > 0 && fight.pause > 0)}
+                {#if !ahead}<i class="cover" style:background={LOCKED}></i>{/if}
+                <!-- Chained shut: two chains crossed over it, a band around each end and the lock in the middle. -->
+                <span class="chains" aria-hidden="true">
+                  {#each ['falling', 'rising'] as way (way)}<span class={['chain', way]}><i></i><i></i></span>{/each}
+                  <i class="band"></i><i class="band"></i>
+                  {#if !ahead}
+                    {#each SHARDS as [x, y, turn], i (i)}<i class="shard" style="--x:{x}rem;--y:{y}rem;--turn:{turn}deg;left:{8 + i * 9.3}%"></i>{/each}
+                    <i class="burst"></i>
+                  {/if}
+                </span>
+                <span class="lock"><Icon name="lock" size="1.4rem" /></span>
+              {:else if part > 2 - fight.phase}
+                <!-- What stays behind is a broken frame one can see through, with stumps of the shards still in it. -->
+                <svg class="husk" aria-hidden="true" viewBox="0 0 300 28" preserveAspectRatio="none">
+                  <path class="hollow" d="M3 2 L96 1 L104 5 L112 2 L214 2 L219 1 L297 3 L298 11 L293 15 L298 19 L297 26 L188 27 L181 22 L172 26 L58 26 L49 27 L3 26 L2 17 L7 13 L2 9 Z" />
+                  <path class="edge" d="M3 9 L2 2 L42 2 M51 1 L96 1 L104 5 L112 2 L150 2 M163 2 L214 2 L219 1 L262 2 M274 2 L297 3 L298 11 L293 15 L298 19 L297 26 L252 26 M238 27 L188 27 L181 22 L172 26 L128 26 M112 26 L58 26 L49 27 L3 26 L2 17 L7 13" />
+                  <path class="stumps" d="M3 2 L26 2 L17 7 L12 5 L8 12 L3 9 Z M297 26 L268 26 L276 21 L283 23 L289 16 L297 19 Z M118 2 L141 2 L131 8 Z M196 27 L212 20 L224 27 Z M3 26 L3 19 L11 22 L19 26 Z M283 3 L297 3 L297 10 Z" />
+                  <path class="cracks" d="M42 2 L47 9 L43 13 M150 2 L156 7 L153 12 L160 15 M262 2 L258 10 M112 26 L117 19 L113 16 M238 27 L233 18 L240 13 M70 26 L74 21" />
+                </svg>
+                <!-- What is over breaks: it sets hard, cracks, and falls out of its frame in shards. -->
+                <span class="rubble" aria-hidden="true">
+                  {#each SHATTER.shards as shard, i (i)}
+                    <i class="shard-of" style="clip-path:polygon({shard.shape});transform-origin:{shard.at};--x:{shard.x}rem;--y:{shard.y}rem;--turn:{shard.turn}deg;--late:{shard.late}s"></i>
+                  {/each}
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                    {#each SHATTER.cracks as line, i (i)}<polyline points={line} pathLength="1" style="--late:{0.25 + (i % 5) * 0.09}s" />{/each}
+                  </svg>
+                  {#each SHATTER.dust as grain, i (i)}<i class="dust" style="left:{grain.left}%;top:{grain.top}%;width:{grain.size}px;height:{grain.size}px;--x:{grain.x}rem;--y:{grain.y}rem;--late:{grain.late}s"></i>{/each}
+                </span>
+              {/if}
+            </div>
           {/each}
-          <b>{formatHp(fight.enemyHp)} / {formatHp(fight.enemyMaxHp)}</b>
+          <!-- The name of the blow on its way, right under the life of the one who strikes it. -->
+          {#if blow}
+            {#key blow.id}<b class={['cast', motion.level]}>{raid.blows[blow.kind]}</b>{/key}
+          {/if}
         </div>
       {:else}
         <div class={['short', { unborn: painted && fight.intro > 0 }]}><Bar trail="orange" value={fight.enemyHp.div(fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(fight.enemyHp)} / {formatHp(fight.enemyMaxHp)}" /></div>
       {/if}
       </div>
-      {#if boss}
-        <small class={['hint', { unborn: painted && fight.intro > 0 }]}>Phase {fight.phase + 1} of 3 · The gatekeeper grows stronger the longer the fight lasts.</small>
-      {/if}
       <div class="foe">
         {#if !painted}
           {#if boss}<div class="barred" aria-hidden="true"></div>{/if}
@@ -345,22 +487,43 @@
         {/if}
         {#if blow}
           {#key blow.id}
-            <div class={['warn', { pulse: motion.level === 'full' }]} aria-hidden="true"></div>
-            <div class="qte">
-              <b>{raid.blows[blow.kind]}</b>
+            <!-- A red flash from the edges as it is announced; nothing is darkened. -->
+            <div class={['warn', motion.level]} aria-hidden="true"></div>
+            <div class={['qte', motion.level]}>
               <!-- One circle for each beat, pressed from left to right. -->
-              <div class="targets">
-                {#each beats as beat, i (i)}
-                  <div class={['target', { met: i < blow.hit, lost: blow.grade === 'miss' && i === blow.hit - 1 }]} style:--appear="{beat - approach}s" style:--x="{spots[i]?.[0] ?? 0}rem" style:--y="{spots[i]?.[1] ?? 0}rem">
-                    {#if raid.answer === 'double'}<span class="ring" style:animation-delay="0s" style:animation-duration="{RAID.windUp - DOUBLE_GAP}s"></span>{/if}
-                    <span class="ring" style:animation-delay="{beat - approach}s" style:animation-duration="{approach}s"></span>
-                    <!-- The target lights up for as long as an answer counts. -->
-                    {#if raid.answer === 'double'}<span class="now" style:animation-delay="{RAID.windUp - DOUBLE_GAP - RAID.good}s" style:animation-duration="{RAID.good * 2}s"></span>{/if}
-                    <span class="now" style:animation-delay="{beat - RAID.good}s" style:animation-duration="{RAID.good * 2}s"></span>
+              <div class="targets" style:--good={reach(RAID.good)} style:--perfect={reach(RAID.perfect)}>
+                {#each circles as circle, c (c)}
+                  {const first = $derived(circle[0]!)}
+                  {const done = $derived(Math.max(0, Math.min(circle.length, blow.hit - first)))}
+                  {const lost = $derived(blow.grade === 'miss' && circle.includes(blow.hit - 1))}
+                  <div class={['target', { volley: circle.length > 1, met: done === circle.length && !lost, next: circle.includes(blow.hit) && !blow.grade, lost }]} style:--appear={at(beats[first]! - approach)} style:--x="{spots[c]?.[0] ?? 0}rem" style:--y="{spots[c]?.[1] ?? 0}rem">
+                    {#if raid.answer === 'double'}<span class="ring" style:animation-delay={at(0)} style:animation-duration="{RAID.windUp - DOUBLE_GAP}s"></span>{/if}
+                    <!-- One ring for each beat; a ring goes with the press that answered it. -->
+                    {#each circle as i (i)}
+                      {#if i >= blow.hit}<span class="ring" style:animation-delay={at(beats[i]! - approach)} style:animation-duration="{approach}s"></span>{/if}
+                    {/each}
+                    <!-- The target lights up for as long as an answer counts: green for a good one, gold while it would be perfect. -->
+                    {#if raid.answer === 'double'}<span class="now" style:animation-delay={at(RAID.windUp - DOUBLE_GAP - RAID.good)} style:animation-duration="{RAID.good * 2}s"></span><span class="now gold" style:animation-delay={at(RAID.windUp - DOUBLE_GAP - RAID.perfect)} style:animation-duration="{RAID.perfect * 2}s"></span>{/if}
+                    {#each circle as i (i)}
+                      <span class="now" style:animation-delay={at(beats[i]! - RAID.good)} style:animation-duration="{RAID.good * 2}s"></span>
+                      <span class="now gold" style:animation-delay={at(beats[i]! - RAID.perfect)} style:animation-duration="{RAID.perfect * 2}s"></span>
+                    {/each}
+                    <!-- Within a burst, each press is answered with a flash. -->
+                    {#if circle.length > 1 && done > 0 && done < circle.length}{#key done}<span class="tick"></span>{/key}{/if}
                     {#if holding && raid.answer === 'hold'}<span class="held"></span>{/if}
-                    {#if beats.length > 1}<em>{i + 1}</em>{/if}
+                    {#if circle.length > 1}<em>×{circle.length - done}</em>{:else if circles.length > 1}<em>{c + 1}</em>{/if}
                   </div>
                 {/each}
+                <!-- A spark flies from a circle that is done with to the next, for the eyes to follow. -->
+                {#if blow.hit > 0 && !blow.grade && circleOf(blow.hit) !== circleOf(blow.hit - 1)}
+                  {#key blow.hit}
+                    {const from = $derived(spots[circleOf(blow.hit - 1)] ?? [0, 0])}
+                    {const to = $derived(spots[circleOf(blow.hit)] ?? [0, 0])}
+                    {#each [0, 1, 2, 3, 4] as tail (tail)}
+                      <i class="spark" style="--x0:{from[0]}rem;--y0:{from[1]}rem;--x1:{to[0]}rem;--y1:{to[1]}rem;--size:{1.7 - tail * 0.27}rem;--late:{tail * 0.025}s"></i>
+                    {/each}
+                  {/key}
+                {/if}
               </div>
               <small>{blow.grade ? GRADE[blow.grade] : raid.rhythms ? 'Press SPACE in time, as each ring closes' : HOW[raid.answer]}</small>
             </div>
@@ -387,7 +550,7 @@
           {:else}
             <button class="primary" onclick={() => (swapping = true)}>Swap for one you carry</button>
           {/if}
-          <button onclick={() => { swapping = false; act((s) => leavePotion(s)); }}>Leave it</button>
+          <button onclick={() => { swapping = false; travel('steps', (s) => { leavePotion(s); raidOn(s); }); }}>Move on</button>
         {:else if run.phase === 'event' && run.event}
           <h3>{run.event.title}</h3>
           <p>{run.event.story}</p>
@@ -405,7 +568,7 @@
               <small>{POTIONS[item.id].text} · {item.sold ? 'Sold' : `${POTIONS[item.id].price} Glint`}</small>
             </button>
           {/each}
-          <button class="primary" onclick={() => act((s) => leaveRaidShop(s))}>Leave the trader</button>
+          <button class="primary" onclick={() => travel('steps', (s) => { leaveRaidShop(s); raidOn(s); })}>Move on</button>
         {:else if run.phase === 'campfire'}
           <h3>Camp</h3>
           <p>A moment of quiet. The fire is warm.</p>
@@ -432,13 +595,27 @@
     {/if}
   </main>
 
-  {#if painted && run.phase !== 'fight'}<RaidStop {run} {act} {travel} held={slain} />{/if}
+  {#if painted && run.phase !== 'fight'}<RaidStop {run} {act} {travel} bind:told chosen={(title, text, scene, then) => (outcome = { title, text, scene, then })} held={slain} />{/if}
+  {#if sighting}<RaidSplash name={raid.name} number={run.raid} motto="Where the dead keep their bells" onclose={() => (seen = true)} />{/if}
+  <!-- A monster is told of twice, before and after it rises; the gatekeeper speaks once risen, before its name is shown. -->
+  {#if outcome}
+    <!-- What has been trusted and turns out a foe needs no other warning: it rises once this is read. -->
+    <Narrator title={outcome.title} steps={[{ text: outcome.text, scene: outcome.scene }]} onclose={() => { const next = outcome!.then; if (run.phase === 'fight') heard = here; outcome = null; if (next) travel('steps', next); }} />
+  {:else if lurking}
+    {#key run.at}
+      <Narrator title="Something stirs" steps={[{ text: LURKING[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (heard = here)} />
+    {/key}
+  {:else if waiting && fight!.intro <= (boss ? RAID.herald : 0) && !(boss && laughing)}
+    {#key run.at}
+      <Narrator title={name} steps={boss ? KEEPER : [{ text: MONSTERS[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (faced = here)} />
+    {/key}
+  {/if}
   {#if slain && run.phase === 'gate'}
     <div class={['arrival', 'after', motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
       <div class="herald" style:--herald="{CHEER}s"><b class="title">Gatekeeper Slain</b><b>{raid.gatekeeper}</b></div>
     </div>
   {/if}
-  {#if painted && boss && run.phase === 'fight' && fight && fight.intro > 0 && fight.intro <= RAID.herald}
+  {#if painted && boss && run.phase === 'fight' && !waiting && fight && fight.intro > 0 && fight.intro <= RAID.herald}
     <div class={['arrival', motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
       <div class="herald" style:--herald="{RAID.herald}s"><b class="title over">Gatekeeper</b><b class="name">{raid.gatekeeper}</b><small>of the {raid.name}</small></div>
     </div>
@@ -448,13 +625,19 @@
   {/if}
   {#if veil}<div class={['veil', veil]} aria-hidden="true"></div>{/if}
 
+  <div class="way"><RaidMap {run} /></div>
+
   <footer>
     <div class="hero">
       <div class="portrait">
         <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} look={view.look} relics={view.equipped} /></div>
         <DamageNumbers target="hero" />
       </div>
-      <div class="life">
+      {const toll = $derived(fight && fight.intro <= 0 ? raidToll(run) : 1)}
+      <div class={['life', { tolled: toll > 1, pulse: motion.level === 'full' }]} style:--toll={Math.max(0, toll - 1) * 2}>
+        {#if boss && run.raid === 0 && run.phase === 'fight' && fight && fight.intro <= 0}
+          <p class={['toll', { high: toll > 1 }]}><b>Toll of the Living</b> · damage {Math.round(toll * 100)}%</p>
+        {/if}
         <Bar trail="green" value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="{formatHp(run.hp)} / {formatHp(stats.maxHp)}" />
         <small>
           {#each run.boons as id, i (i)}<span class="boon">{buffDef(id)?.name}</span>{/each}
@@ -500,28 +683,102 @@
   .place-2 { background: radial-gradient(ellipse at 50% 100%, #7a2a10 0, #1a0a2a 40%, #010005 100%); }
   .place { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; image-rendering: pixelated; }
   .painted { isolation: isolate; text-shadow: 0 2px 4px #000, 0 0 2px #000; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  header { position: relative; z-index: 2; pointer-events: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  header button { pointer-events: auto; }
   h2, h3, p { margin: 0; }
-  /* The way is long: small marks, a gap after each fire and a wider one where the forest ends. */
-  .way li.campfire { margin-right: 0.3rem; }
-  .way li.half { margin-right: 1.1rem; }
-  .way { display: flex; gap: 0.1rem; margin: 0; padding: 0; list-style: none; }
-  .way li { display: flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.5rem; font-size: 0.8rem; border: 1px solid #ffffff33; background: #0008; }
-  .way li.done { opacity: 0.45; }
-  .way li.here { border-color: var(--gold); box-shadow: 0 0 8px var(--gold); }
-  .way li.boss { border-color: #c2455a; }
+  /* The map stands at the right edge, between the loot carried and the flasks. */
+  .way { position: absolute; top: 4.2rem; bottom: 7.4rem; right: 1.2rem; width: clamp(14rem, 18vw, 19rem); z-index: 2; }
   .loot { display: flex; gap: 1rem; align-items: center; }
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
   h3 { font-size: 1.6rem; }
   /* A bright orange with a black edge all round, so that it stands clear of the red behind it. */
   h3.greater { color: #ffa326; font-size: 2.7rem; letter-spacing: 0.04em; text-shadow: -3px -3px 0 #160200, 0 -3px 0 #160200, 3px -3px 0 #160200, -3px 0 0 #160200, 3px 0 0 #160200, -3px 3px 0 #160200, 0 3px 0 #160200, 3px 3px 0 #160200, 0 7px 0 #000a; }
   .crest { display: contents; }
-  .crest.greater { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; width: min(96rem, 100%); padding: 1.2rem 0 2.6rem; margin: -0.8rem 0 -2.2rem; background: radial-gradient(50% 50% at 50% 50%, #e0180cf2 0, #b00c0ad9 35%, #80000870 68%, #5a000000 100%); }
-  .long, .short { position: relative; width: min(70rem, 92vw); }
+  .crest.greater { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; width: min(96rem, 100%); padding: 0.4rem 0 1.6rem; margin: -3.4rem 0 -1.4rem; background: radial-gradient(50% 50% at 50% 50%, #e0180cf2 0, #b00c0ad9 35%, #80000870 68%, #5a000000 100%); }
+  /* As wide as leaves the map free on the right, and the same on the left to stay in the middle. */
+  .long, .short { position: relative; width: min(70rem, 100vw - 2 * (clamp(14rem, 18vw, 19rem) + 2rem)); }
   .short { width: min(28rem, 80vw); }
-  .hint { position: relative; z-index: 1; padding: 0.1rem 0.6rem; background: #000c; }
   .long { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .long b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-shadow: 0 1px 3px #000, 0 0 3px #000; pointer-events: none; }
+  .stage { position: relative; }
+  .lock { position: absolute; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; color: #e8d0d4; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000); pointer-events: none; }
+  .chains, .rubble { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .chains i, .rubble i { position: absolute; display: block; }
+  .chain { position: absolute; left: -4px; right: -4px; top: calc(50% - 6px); height: 12px; }
+  .chain.falling { rotate: 3.4deg; }
+  .chain.rising { rotate: -3.4deg; }
+  .chain i { top: 0; bottom: 0; width: 50%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='12'%3E%3Cellipse cx='6' cy='6' rx='5' ry='3.8' fill='none' stroke='%23140e12' stroke-width='4'/%3E%3Cellipse cx='6' cy='6' rx='5' ry='3.8' fill='none' stroke='%23b4a6aa' stroke-width='1.9'/%3E%3Crect x='9.5' y='4.4' width='9' height='3.2' rx='1.6' fill='%238c7e84' stroke='%23140e12' stroke-width='1'/%3E%3C/svg%3E") repeat-x; }
+  .chain i:first-child { left: 0; transform-origin: left; }
+  .chain i:last-child { right: 0; transform-origin: right; }
+  /* A band is a short piece of chain stood on end. */
+  .band { left: calc(17% - 20px); top: calc(50% - 6px); width: 40px; height: 12px; rotate: 96deg; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='12'%3E%3Cellipse cx='6' cy='6' rx='5' ry='3.8' fill='none' stroke='%23140e12' stroke-width='4'/%3E%3Cellipse cx='6' cy='6' rx='5' ry='3.8' fill='none' stroke='%23b4a6aa' stroke-width='1.9'/%3E%3Crect x='9.5' y='4.4' width='9' height='3.2' rx='1.6' fill='%238c7e84' stroke='%23140e12' stroke-width='1'/%3E%3C/svg%3E") repeat-x; }
+  .band + .band { left: calc(83% - 20px); rotate: 84deg; }
+  .shard { top: calc(50% - 4px); width: 11px; height: 8px; border: 2px solid #b4a6aa; border-radius: 50%; box-shadow: 0 0 0 1px #140e12; opacity: 0; }
+  .burst { inset: -60% 10%; border-radius: 50%; background: radial-gradient(closest-side, #fff8e0, #ffb060a0 40%, #ff402000); opacity: 0; }
+  /* The bar's own frame gives way to the broken one as the shards let go. */
+  .spent > :global(.bar) { animation: faded 0.15s 1.1s forwards; }
+  .husk { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; animation: set 0.3s 1.1s forwards; }
+  .husk path { vector-effect: non-scaling-stroke; }
+  .husk .hollow { fill: #1a040a59; }
+  .husk .edge { fill: none; stroke: #b98088b3; stroke-width: 2; }
+  .husk .stumps { fill: #7c323ecc; stroke: #2a0a12; stroke-width: 1; }
+  .husk .cracks { fill: none; stroke: #b9808880; stroke-width: 1.2; }
+  .rubble { z-index: 2; }
+  /* The frame stays. In it the spent phase sets hard, cracks, shudders and falls out in shards. */
+  .rubble { animation: shudder 0.5s 0.55s linear; }
+  .shard-of { inset: 1px; background: linear-gradient(#b86a72, #7c323e 45%, #4c1c28); opacity: 0; animation: set 0.2s 0.05s forwards, drop 0.9s var(--late) cubic-bezier(0.55, 0, 0.9, 0.55) forwards; }
+  .rubble svg { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); animation: faded 0.1s 1.1s forwards; }
+  .rubble polyline { fill: none; stroke: #16060a; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; animation: split 0.3s var(--late) ease-out forwards; }
+  .rubble .dust { background: #c89098; opacity: 0; animation: dust 0.8s var(--late) ease-in forwards; }
+  /* The new phase's bar stays chained until the gatekeeper's new shape has landed: the lock shakes and springs, the
+     chains are blown apart and the colour comes back. */
+  .opening .cover { position: absolute; z-index: 1; inset: 1px; border-radius: 8px; animation: faded 0.5s 2.4s ease-out forwards; }
+  .opening .lock { animation: unlock 0.9s 1.7s ease-in forwards; }
+  .opening .chain i:first-child { animation: fly-left 0.8s 2.4s cubic-bezier(0.1, 0.7, 0.5, 1) forwards; }
+  .opening .chain i:last-child { animation: fly-right 0.8s 2.4s cubic-bezier(0.1, 0.7, 0.5, 1) forwards; }
+  .opening .chain.rising i { --up: -1; }
+  .opening .band { animation: fling 0.7s 2.4s ease-out forwards; }
+  .opening .shard { animation: shard 0.9s 2.4s cubic-bezier(0.1, 0.7, 0.5, 1) forwards; }
+  .opening .burst { animation: burst 0.6s 2.4s ease-out forwards; }
+  .opening { animation: swell 0.5s 2.45s ease-out; }
+  @keyframes set { to { opacity: 1; } }
+  @keyframes drop { from { opacity: 1; transform: none; } 65% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--turn)); } }
+  @keyframes split { to { stroke-dashoffset: 0; } }
+  @keyframes shudder { 20% { transform: translate(-3px, 1px); } 40% { transform: translate(3px, -1px); } 60% { transform: translate(-2px, -1px); } 80% { transform: translate(2px, 1px); } }
+  @keyframes dust { from { opacity: 0.9; transform: none; } to { opacity: 0; transform: translate(var(--x), var(--y)); } }
+  @keyframes unlock {
+    10% { transform: rotate(-14deg) scale(1.15); }
+    24% { transform: rotate(14deg) scale(1.25); }
+    38% { transform: rotate(-16deg) scale(1.35); }
+    52% { transform: rotate(16deg) scale(1.45); }
+    70% { transform: scale(1.7); color: #fff; opacity: 1; }
+    100% { transform: translateY(-2rem) scale(2.6) rotate(40deg); opacity: 0; color: #ffd98a; }
+  }
+  @keyframes fly-left { to { transform: translate(-5rem, calc(var(--up, 1) * -2.5rem)) rotate(calc(var(--up, 1) * -38deg)); opacity: 0; } }
+  @keyframes fly-right { to { transform: translate(5rem, calc(var(--up, 1) * 2.5rem)) rotate(calc(var(--up, 1) * 38deg)); opacity: 0; } }
+  @keyframes fling { to { transform: translate(-2.5rem, 0) scale(1.6); opacity: 0; } }
+  @keyframes shard { from { opacity: 1; transform: none; } 60% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--turn)); } }
+  @keyframes burst { 15% { opacity: 1; } from { transform: scale(0.3); } to { opacity: 0; transform: scale(1.3); } }
+  @keyframes swell { 35% { transform: scale(1.04, 1.3); filter: brightness(1.6); } }
+  /* Reduced motion only fades; without motion it is simply so. */
+  .reduced .rubble { animation: none; }
+  .reduced .spent > :global(.bar) { animation-delay: 0.9s; }
+  .reduced .husk { animation-delay: 0.9s; }
+  .minimal .spent > :global(.bar) { visibility: hidden; animation: none; }
+  .minimal .husk { opacity: 1; animation: none; }
+  .reduced .shard-of { animation: set 0.2s 0.05s forwards, faded 0.6s 0.9s forwards; }
+  .reduced .rubble svg, .reduced .dust, .reduced .shard, .reduced .burst { display: none; }
+  .reduced .opening { animation: none; }
+  .reduced .opening .chain i, .reduced .opening .band, .reduced .opening .lock { animation: faded 0.5s 2.4s forwards; }
+  .minimal .rubble, .minimal .opening .cover, .minimal .opening .chains, .minimal .opening .lock { display: none; }
+  .minimal .opening { animation: none; }
+  @keyframes faded { to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .rubble { display: none; }
+    .stage.spent > :global(.bar) { visibility: hidden; animation: none; }
+    .stage .husk { opacity: 1; animation: none; }
+    .stage.opening { animation: none; }
+    .opening .cover, .opening .chains, .opening .lock { display: none; }
+  }
   .foe { position: relative; flex: 1; min-height: 0; width: min(70rem, 100%); }
   .figure { position: absolute; inset: 14% 15% 0; }
   /* The closed gate behind a gatekeeper: a stand-in. */
@@ -549,28 +806,58 @@
   @keyframes herald { 0% { opacity: 0; transform: scale(1.6); } 6%, 92% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
   @keyframes fade-in-out { 0%, 100% { opacity: 0; } 6%, 92% { opacity: 1; } }
   /* Not before the new shape stands. */
-  .call.late { animation: show 0.3s 2.2s both; }
+  /* (Below the gatekeeper's face, which is laughing just then.) */
+  .call.late { top: 66%; animation: show 0.3s 2.2s both; }
   @keyframes show { from { opacity: 0; transform: scale(2); } }
-  /* A blow is coming: the edges darken and redden, so that the eye goes to the middle. */
-  .warn { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(circle at 50% 50%, #0000 14rem, #0009 30rem); box-shadow: inset 0 0 9rem 2rem #e01c20; }
-  .warn.pulse { animation: warn 0.45s ease-in-out infinite alternate; }
-  @keyframes warn { from { opacity: 0.55; } to { opacity: 1; } }
-  .qte { z-index: 5; }
-  .qte { position: fixed; top: calc(50% - 15rem); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-shadow: 0 2px 6px #000; pointer-events: none; }
-  .qte b { font-size: 2.8rem; color: #ffdf8a; text-shadow: 0 0 14px #e01c20, 0 3px 4px #000; }
+  /* A blow is coming: the edges flash red, once. */
+  .warn { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; box-shadow: inset 0 0 9rem 2rem #ff2418; animation: warn 0.7s ease-out; }
+  .warn.minimal { animation: none; opacity: 0.6; }
+  @keyframes warn { 15% { opacity: 1; } from { opacity: 0.3; } to { opacity: 0; } }
+  .qte { z-index: 5; position: fixed; top: calc(50% - 15rem); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-shadow: 0 2px 6px #000; pointer-events: none; }
+  /* The blow's name slams in on a red streak. */
+  .cast { position: absolute; z-index: 8; top: calc(100% + 0.3rem); left: 50%; translate: -50% 0; white-space: nowrap; padding: 0 7rem; font-size: 2.8rem; line-height: 1.3; color: #fff2c0; -webkit-text-stroke: 6px #2a0404; paint-order: stroke fill; text-shadow: 0 0 18px #ff3018, 0 4px 4px #000; background: linear-gradient(90deg, #0000, #d01408e0 30% 70%, #0000); pointer-events: none; animation: slam 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+  .cast.reduced { animation: appear-soft 0.2s both; }
+  .cast.minimal { animation: none; }
+  @keyframes slam { from { opacity: 0; transform: scale(2.6); } }
   .qte small { padding: 0.4rem 1.2rem; background: #000e; border: 2px solid #6ff6ff; font-size: 1.35rem; font-weight: 800; }
   /* The ring closes onto the circle at the moment to answer. */
-  .target { position: absolute; left: calc(50% + var(--x) - 3rem); top: calc(50% + var(--y) - 3rem); width: 6rem; height: 6rem; border: 5px solid #fff; border-radius: 50%; background: #000d; box-sizing: border-box; box-shadow: 0 0 0 3px #000, inset 0 0 0 3px #000, 0 0 24px #fff; }
+  .target { position: absolute; left: calc(50% + var(--x) - 3.4rem); top: calc(50% + var(--y) - 3.4rem); width: 6.8rem; height: 6.8rem; border: 6px solid #fff2c0; border-radius: 50%; background: radial-gradient(circle, #8a1410, #2a0406 72%); box-sizing: border-box; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000; }
   .targets { position: relative; width: 46rem; height: 19rem; }
+  /* Around each circle, where the ring is while an answer counts: gold for a perfect one, green for a good one. */
+  .target::before { content: ''; position: absolute; inset: calc((var(--good) - 1) * -3.4rem - 6px); border-radius: 50%; opacity: 0.6; background: radial-gradient(closest-side, #0000 calc(100% / var(--good)), #ffd23ad9 calc(100% / var(--good) + 1%), #ffd23a80 calc(100% * var(--perfect) / var(--good)), #5dff9aa6 calc(100% * var(--perfect) / var(--good) + 1%), #5dff9a66 94%, #0000); }
+  .target.next::before { opacity: 1; }
+  .spark { position: absolute; z-index: 3; left: calc(50% - var(--size) / 2); top: calc(50% - var(--size) / 2); width: var(--size); height: var(--size); border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #7ff6ff, 0 0 18px 6px #38f0ff; opacity: 0; animation: fly 0.26s var(--late) cubic-bezier(0.35, 0, 0.25, 1) both; }
+  .reduced .spark:not(:first-of-type), .minimal .spark { display: none; }
+  @keyframes fly { from { opacity: 1; transform: translate(var(--x0), var(--y0)); } 80% { opacity: 1; } to { opacity: 0; transform: translate(var(--x1), var(--y1)); } }
+  /* It flashes bright as it appears. Nothing of it grows or shrinks: that would be taken for the ring, and the timing is
+     read from that. */
+  .target::after { content: ''; position: absolute; z-index: 1; inset: -11px; border-radius: 50%; background: #fff6b0; box-shadow: 0 0 30px 12px #ffd23a; opacity: 0; }
+  .full .target::after { animation: flash 0.4s var(--appear) ease-out; }
+  @keyframes flash { from, 25% { opacity: 1; } to { opacity: 0; } }
   /* A circle of a rhythm shows only when its ring sets off. */
-  .targets .target { animation: appear 0.12s var(--appear) both; }
-  @keyframes appear { from { opacity: 0; } }
-  .target em { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; font-size: 2rem; font-style: normal; font-weight: 900; }
-  .target.met { border-color: var(--gold); background: #5a4400; box-shadow: 0 0 0 5px #000, 0 0 40px var(--gold); }
-  .target.met .ring, .target.met .now { display: none; }
+  .targets .target { animation: appear-soft 0.08s var(--appear) both; }
+  .reduced .targets .target { animation-duration: 0.2s; }
+  .minimal .targets .target { animation-duration: 0.01s; }
+  @keyframes appear-soft { from { opacity: 0; } }
+  .target em { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; font-size: 2.4rem; font-style: normal; font-weight: 900; color: #fff; -webkit-text-stroke: 5px #000; paint-order: stroke fill; }
+  /* One that has been answered flashes once and is gone. */
+  .targets .target.met { border-color: #fff; background: #fff6c0; box-shadow: 0 0 46px 20px #ffe27a; animation: gone 0.16s ease-out forwards; }
+  .targets .target.met em { display: none; }
+  .minimal .targets .target.met { animation-duration: 0.01s; }
+  @keyframes gone { from, 35% { opacity: 1; } to { opacity: 0; } }
+  .target.met .ring, .target.met .now, .target.met::before, .target.lost::before { display: none; }
   .target.lost { border-color: #ff3030; background: #5a0000; }
-  .ring { position: absolute; z-index: 1; inset: -5px; border: 4px solid #38f0ff; border-radius: 50%; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000, 0 0 16px #38f0ff; animation: close linear both; }
+  /* The one whose turn it is stands a little brighter, for who missed it flashing up. */
+  .target.next { border-color: #fff; background: radial-gradient(circle, #b8241c, #420a0c 72%); }
+  .target.next .ring:first-of-type { border-color: #c4fcff; box-shadow: 0 0 0 1.5px #000, inset 0 0 0 1.5px #000, 0 0 18px 3px #7ff6ff; }
+  .ring { position: absolute; z-index: 1; inset: -4px; border: 3px solid #22c2dc; border-radius: 50%; box-shadow: 0 0 0 1.5px #000, inset 0 0 0 1.5px #000, 0 0 10px #22c2dc; opacity: 0; animation: close linear forwards; }
+  /* The circle of a burst has a double rim, and counts down what it still takes. */
+  .target.volley { border-style: double; border-width: 12px; }
+  .target.volley em { font-size: 2.1rem; }
+  .tick { position: absolute; inset: -6px; border-radius: 50%; background: #fff6b0; box-shadow: 0 0 30px 12px #ffd23a; opacity: 0; animation: gone 0.16s ease-out; }
   .now { position: absolute; inset: 0; border-radius: 50%; background: #3dff8a; box-shadow: 0 0 50px 14px #3dff8a; opacity: 0; animation: now linear; }
+  .now.gold { background: #ffd23a; box-shadow: 0 0 50px 14px #ffd23a; animation-name: flash-gold; }
+  @keyframes flash-gold { from, to { opacity: 1; } }
   @keyframes now { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
   /* The blow has landed. */
   .smitten { position: fixed; inset: 0; z-index: 6; pointer-events: none; background: radial-gradient(circle, #ff1a1a22 30%, #c00010cc 100%); animation: smitten 0.9s ease-out both; }
@@ -578,7 +865,7 @@
   .parried { position: fixed; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 10rem 2rem #ffd45a; animation: smitten 0.9s ease-out both; }
   @keyframes smitten { from { opacity: 1; } to { opacity: 0; } }
   @keyframes quake { 0%, 100% { translate: 0 0; } 15% { translate: -18px 10px; } 30% { translate: 16px -12px; } 45% { translate: -12px -8px; } 60% { translate: 10px 7px; } 80% { translate: -5px 3px; } }
-  @keyframes close { from { transform: scale(2.4); opacity: 0.7; } 30%, to { opacity: 1; } to { transform: scale(1); } }
+  @keyframes close { from { transform: scale(4.2); opacity: 0.8; } 20%, to { opacity: 1; } to { transform: scale(1); } }
   .held { position: absolute; inset: 0.4rem; border-radius: 50%; background: var(--gold); opacity: 0.7; }
   .grade { position: absolute; top: 45%; left: 0; right: 0; text-align: center; font-size: 2.2rem; font-weight: 900; text-shadow: 0 3px 8px #000; animation: fade 1.2s both; pointer-events: none; }
   .grade.perfect { color: var(--gold); }
@@ -595,7 +882,13 @@
   .hero { display: flex; align-items: flex-end; gap: 0.8rem; flex: 1; min-width: 16rem; }
   .portrait { position: relative; width: 6rem; height: 7rem; }
   .jolt { height: 100%; }
-  .life { flex: 1; max-width: 28rem; }
+  .life { position: relative; flex: 1; max-width: 28rem; }
+  /* The Bellwarden's toll: the hero's life glows red the more of it there is. */
+  .toll { margin: 0 0 0.3rem; font-size: 0.95rem; color: #b8c8d8; text-shadow: 0 1px 3px #000; }
+  .toll.high { color: #ff8a70; }
+  .life.tolled > :global(.bar) { box-shadow: 0 0 calc(var(--toll) * 1.6rem) calc(var(--toll) * 0.3rem) #e0180c; }
+  .life.tolled.pulse > :global(.bar) { animation: toll 0.9s ease-in-out infinite alternate; }
+  @keyframes toll { to { filter: brightness(1.35) saturate(1.3); } }
   .boon { margin-right: 0.5rem; color: #7ee0a0; }
   .curse { margin-right: 0.5rem; color: #ff8a96; }
   .arts, .potions { display: flex; gap: 0.5rem; align-items: stretch; position: relative; }

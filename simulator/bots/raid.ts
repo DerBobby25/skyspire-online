@@ -52,8 +52,11 @@ function fight(s: GameState, run: RaidRun, style: DungeonStyle, seen: { blow: nu
     if (run.potions.length && random() < 0.01) drinkPotion(s, Math.floor(random() * run.potions.length));
     return;
   }
-  if (hp < 0.45) drink('heal') || drink('regen') || drink('guard') || drink('dodge');
-  else if (hp < 0.65) drink('regen');
+  // The Bellwarden strikes harder the more life there is (Toll of the Living): those who reckon with it heal later, just above what a single blow takes,
+  // against them.
+  const tolled = boss && run.raid === 0 && style === 'wise';
+  if (hp < (tolled ? 0.4 : 0.45)) drink('heal') || drink('regen') || drink('guard') || drink('dodge');
+  else if (hp < (tolled ? 0.5 : 0.65)) drink('regen');
   if (!boss) return;
   // The careful keep their potions for the last phase.
   if (style === 'normal' || fight.phase === 2) {
@@ -89,7 +92,7 @@ export function raidTurn(s: GameState, style: DungeonStyle, deeper: boolean, see
     case 'event': {
       const open = run.event!.options.map((option, i) => ({ option, i })).filter(({ option }) => canTake(run, option.effects));
       // What an option holds is not told, so it is a guess; the careful walk past when they are badly hurt.
-      const walk = open.find(({ option }) => option.label === 'Walk away');
+      const walk = open.find(({ option }) => option.label === 'Move on');
       const hurt = run.hp.lt(raidStats(run).maxHp.times(0.4));
       return takeOption(s, (style !== 'wild' && hurt && walk ? walk : open[Math.floor(random() * open.length)]!).i);
     }

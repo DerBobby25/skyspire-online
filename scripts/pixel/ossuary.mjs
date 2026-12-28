@@ -51,7 +51,7 @@ function chain(c, x0, y0, x1, y1, r = 3.4, colors = ASH) {
   }
 }
 /** A skull seen from the front, with fire in its eyes. */
-function skull(c, x, y, s, jaw = 0) {
+function skull(c, x, y, s, jaw = 0, gaping = false) {
   c.poly([[x - 8 * s, y + 3 * s], [x + 8 * s, y + 3 * s], [x + 6 * s, y + 13 * s + jaw], [x - 6 * s, y + 13 * s + jaw]], BONE, { round: 4, bias: -0.12 });
   c.ellipse(x, y - 2 * s, 11 * s, 10 * s, BONE, { tex: 0.35, grain: 3 });
   for (const d of [-1, 1]) {
@@ -60,7 +60,19 @@ function skull(c, x, y, s, jaw = 0) {
     c.ellipse(x + d * 4.6 * s, y - s, 1.4 * s, 1.4 * s, FIRE, { flat: 0.9, edge: false });
   }
   c.poly([[x, y + 2 * s], [x + 2 * s, y + 6 * s], [x - 2 * s, y + 6 * s]], BLACK, { round: 1 });
-  for (let i = -2; i <= 2; i++) c.line(x + i * 2.2 * s, y + 8 * s, x + i * 2.2 * s, y + 11 * s + jaw, '#1c1814');
+  if (!gaping) {
+    for (let i = -2; i <= 2; i++) c.line(x + i * 2.2 * s, y + 8 * s, x + i * 2.2 * s, y + 11 * s + jaw, '#1c1814');
+    return;
+  }
+  // The mouth torn open: a black hole with the fire far back in it, and teeth above and below.
+  const top = y + 8 * s, low = y + 11 * s + jaw;
+  c.poly([[x - 6.4 * s, top], [x + 6.4 * s, top], [x + 4.6 * s, low], [x - 4.6 * s, low]], BLACK, { round: 2 });
+  c.glow(x, (top + low) / 2 + 2, 3 + jaw * 0.35, GREEN, 0.9);
+  c.ellipse(x, (top + low) / 2 + 2, 2.5 * s, 1 + jaw * 0.18, FIRE, { flat: 0.85, edge: false });
+  for (let i = -2; i <= 2; i++) {
+    spike(c, x + i * 2.3 * s, top, 90, 3.6 * s, 1.1 * s, BONE);
+    spike(c, x + i * 1.8 * s, low, 270, 3 * s, 0.9 * s, BONE);
+  }
 }
 /** A bell hanging from its crown, `s` wide at the lip. */
 function bell(c, x, y, s, swing = 0, lit = false) {
@@ -273,10 +285,13 @@ function executioner(c, f) {
 
 // The Bellwarden: the dead giant who rings for those who come to the gate. A yoke hung with bells lies on its
 // shoulders, a great bell swings from a chain in its fist, and its chest is a belfry full of cold fire.
-function bellwarden(c, f, rage = 0) {
+function bellwarden(c, f, rage = 0, laughing = false) {
   burnAs(rage);
   // The angrier, the more it heaves and the wilder its bells swing.
-  const CX = 150, G = 200, b = Math.round(wave(f) * (2 + rage)), s = wave(f, 1), swing = wave(f) * (5 + rage * 6);
+  // Laughing, its jaws snap open and shut from one picture to the next and its shoulders jump with every bark.
+  const beat = Math.round(f * 2) % 8, gape = [4, 17, 6, 20, 4, 18, 9, 23][beat];
+  const CX = 150, G = 200, s = wave(f, 1), swing = wave(f) * (5 + rage * 6);
+  let b = laughing ? (beat % 2 ? -5 : 1) : Math.round(wave(f) * (2 + rage));
   const { limb, poly } = tools(c, CX);
   shadow(c, CX, G, 122);
   c.glow(CX, 108 + b, 104 + rage * 14, GREEN, 0.18 + rage * 0.07);
@@ -319,12 +334,14 @@ function bellwarden(c, f, rage = 0) {
   c.ellipse(CX + 104, 101 + b, 14, 13, BONE, { tex: 0.4 });
   for (const x of [-9, -1, 7]) limb(1, [[104 + x, 100 + b], [106 + x, 108 + b], [104 + x, 112 + b], [100 + x, 114 + b]], 4, 1.6, BONE);
   // The other arm, reaching out.
-  const reach = pose([0, -4, -7, -3], f);
-  limb(-1, [[58, 62 + b], [96, 72 + b], [104, 108 + reach], [96, 128 + reach]], 17, 10, ASH, { tex: 0.8, grain: 4, seed: 6 });
-  c.ellipse(CX - 96, 130 + reach, 13, 12, BONE, { tex: 0.4 });
-  for (const [a, len] of [[62, 24], [84, 30], [106, 28], [130, 20]]) spike(c, CX - 96, 134 + reach, a, len, 4, BONE);
-  c.glow(CX - 96, 134 + reach, 20, GREEN, 0.5);
-  chain(c, CX - 88, 118 + reach, CX - 112, 176, 3.4);
+  // (Laughing, it holds its belly with that hand, which shakes along.)
+  const reach = laughing ? (beat % 2) * -5 : pose([0, -4, -7, -3], f);
+  const hand = laughing ? 46 : 96, low = laughing ? 114 : 128;
+  limb(-1, laughing ? [[58, 62 + b], [108, 80 + b], [96, 132 + reach], [hand, low + reach]] : [[58, 62 + b], [96, 72 + b], [104, 108 + reach], [96, 128 + reach]], 17, 10, ASH, { tex: 0.8, grain: 4, seed: 6 });
+  c.ellipse(CX - hand, low + 2 + reach, 13, 12, BONE, { tex: 0.4 });
+  for (const [a, len] of laughing ? [[-20, 26], [2, 30], [24, 28], [48, 20]] : [[62, 24], [84, 30], [106, 28], [130, 20]]) spike(c, CX - hand, low + 6 + reach, a, len, 4, BONE);
+  c.glow(CX - hand, low + 6 + reach, 20, GREEN, 0.5);
+  chain(c, CX - hand + 8, low - 10 + reach, CX - 112, 176, 3.4);
   // The yoke across the shoulders, with bells that swing.
   if (rage < 2) c.tube([[CX - 116, 46 + b], [CX - 48, 66 + b], [CX + 48, 66 + b], [CX + 116, 46 + b]], 8, 8, RUST, { tex: 0.9, grain: 3 });
   else sides((d) => {
@@ -342,16 +359,18 @@ function bellwarden(c, f, rage = 0) {
     skull(c, CX + d * 50, 60 + b, 0.85);
     for (const a of [-125, -95]) spike(c, CX + d * 52, 48 + b, d > 0 ? a + 40 : 140 - a, 24, 5, BONE);
   });
-  // The head under a hood, and the crown of a belfry.
+  // The head under a hood, and the crown of a belfry. Laughing, it is thrown back.
+  const body = b;
+  if (laughing) b -= 4 + (beat % 2) * 4;
   poly(1, [[-28, 60 + b], [-26, 32 + b], [-10, 16 + b], [10, 16 + b], [26, 32 + b], [28, 60 + b], [14, 68 + b], [-14, 68 + b]], CLOTH, { round: 14, tex: 0.7 });
   c.ellipse(CX, 42 + b, 17, 21, BLACK);
   if (rage > 0) sides((d) => {
     const k = rage === 2 ? 1.5 : 1;
     c.tube([[CX + d * 18, 34 + b], [CX + d * 40 * k, 34 + b], [CX + d * 46 * k, 16 + b], [CX + d * 34 * k, 2 + b - rage * 3]], 6 * k, 0.8, BONE, { tex: 0.4 });
   });
-  skull(c, CX, 40 + b, 1.3, 2 + Math.max(0, s) * 5 + rage * 6);
+  skull(c, CX, 40 + b, 1.3, laughing ? gape + rage * 3 : 2 + Math.max(0, s) * 5 + rage * 6, laughing);
   // Fire in its throat.
-  if (rage > 0) { c.glow(CX, 54 + b + rage * 3, 9 + rage * 4, GREEN, 0.9); c.ellipse(CX, 54 + b + rage * 3, 5, 2 + rage * 2, FIRE, { flat: 0.85, edge: false }); }
+  if (rage > 0 && !laughing) { c.glow(CX, 54 + b + rage * 3, 9 + rage * 4, GREEN, 0.9); c.ellipse(CX, 54 + b + rage * 3, 5, 2 + rage * 2, FIRE, { flat: 0.85, edge: false }); }
   if (rage < 2) {
     c.tube([[CX - 24, 26 + b], [CX - 10, 18 + b], [CX + 10, 18 + b], [CX + 24, 26 + b]], 4, 4, BRONZE);
     for (const [x, h] of [[-20, 16], [-10, 22], [0, 30], [10, 22], [20, 16]]) crystal(c, CX + x, 20 + b - (x === 0 ? 2 : 0), 270 + x * (0.8 + rage * 0.6), h * (1 + rage * 0.2), 4, BRONZE);
@@ -363,6 +382,7 @@ function bellwarden(c, f, rage = 0) {
     for (const [x, y, a] of [[-34, 12, 220], [36, 12, 320], [-16, 8, 250], [22, 8, 290]]) crystal(c, CX + x, y + b + wave(f, x) * 3, a, 12, 3, BRONZE);
   }
   if (rage > 0) sides((d) => c.line(CX + d * 8, 26 + b, CX + d * 14, 44 + b, GREEN));
+  b = body;
   bolt(c, CX - 26, 114 + b, CX - 60, 96 + b, f, PALE_FIRE);
   bolt(c, CX + 26, 118 + b, CX + 56, 140 + b, f + 2, PALE_FIRE);
   // Runes on the great bell and glowing seams in the robe.
@@ -392,4 +412,5 @@ function bellwarden(c, f, rage = 0) {
   burnAs(0);
 }
 
-build('ossuary', [['reaver', reaver, 200, 168], ['wraith', wraith, 200, 168], ['hound', hound, 200, 168], ['executioner', executioner, 200, 168], ['bellwarden', bellwarden, 300, 212], ['bellwarden2', (c, f) => bellwarden(c, f, 1), 300, 212], ['bellwarden3', (c, f) => bellwarden(c, f, 2), 300, 212]], 4 / 3);
+build('ossuary', [['reaver', reaver, 200, 168], ['wraith', wraith, 200, 168], ['hound', hound, 200, 168], ['executioner', executioner, 200, 168], ['bellwarden', bellwarden, 300, 212], ['bellwarden2', (c, f) => bellwarden(c, f, 1), 300, 212], ['bellwarden3', (c, f) => bellwarden(c, f, 2), 300, 212],
+  ...['', '2', '3'].map((n, rage) => [`bellwarden${n}laugh`, (c, f) => bellwarden(c, f, rage, true), 300, 212])], 4 / 3);

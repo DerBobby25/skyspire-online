@@ -34,6 +34,12 @@ export const RAID = {
   /** The stretches of the way, each ending at a fire. The first half leads through the forest. */
   sections: 6,
   heroShare: 0.7,
+  /** A gatekeeper never has less health than the hero's blows deal in this many seconds, however far beyond them they are. */
+  bossMinSeconds: 4 * 60,
+  /** Toll of the Living: what the Bellwarden's harm is multiplied by with the hero at no, at half and at all health. */
+  toll: { empty: 0.7, half: 1, full: 1.5 },
+  /** Each of the Bellwarden's ordinary hits takes at least this share of max HP, however well the hero blocks. */
+  bossBite: 0.02,
   /** Seconds after which an enemy hits twice as hard as at the start. */
   growthSeconds: 60,
   bossGrowthSeconds: 240,
@@ -45,19 +51,22 @@ export const RAID = {
   bossHaste: [1.15, 1.4, 1.7] as [number, number, number],
   windUp: 1.8,
   /** How long the ring of a rhythm's beat takes to close. */
-  approach: 0.7,
+  approach: 1.1,
   /** How far off an answer may be, in seconds. */
-  perfect: 0.09,
-  good: 0.22,
+  perfect: 0.11,
+  good: 0.26,
+  /** Share of a blow that still lands after a good answer; a perfect one takes all of it away. */
+  goodShare: 0.33,
   /** Seconds an enemy takes to appear and to fall. Nothing else happens meanwhile. */
   spawn: { monster: 2.5, boss: 4 },
   /** How long the name of the gatekeeper stands once it has appeared; only then does the fight begin. */
-  herald: 7.2,
+  herald: 8,
   dying: { monster: 2.2, boss: 3.5 },
   /** How much of a soul's freeze takes hold of a gatekeeper: in full, a fast hero would keep it from ever striking. */
   bossFreeze: 0.25,
   /** Nobody strikes while a gatekeeper changes. */
-  phasePause: 4,
+  /** Into the second and into the third phase: as long as the gatekeeper is heard changing shape. */
+  phasePause: [7.2, 8.4],
   /** Every so many raids, a later run may start from. */
   checkpoint: 3,
   first: { coinSeconds: 8 * 60, xpSeconds: 60 * 60, levels: 8 },
@@ -133,6 +142,8 @@ export interface RaidRun {
   found: PotionId | null;
   shop: { id: PotionId; sold: boolean }[];
   event: RaidEvent | null;
+  /** The titles of the events met in this run: none comes twice. */
+  seen: string[];
   notice: string;
   /** What is carried: lost on death, the hero's once they leave. */
   coins: Decimal;
@@ -172,15 +183,21 @@ const shuffled = <T>(list: T[]): T[] => {
   return list;
 };
 
-/** Sections of three steps with a fire after each, then the gatekeeper. */
+/**
+ * Sections of four steps with a fire after each, then the gatekeeper. One or two of the four are fights, the rest events,
+ * and now and then a trader: at most one in two sections.
+ */
 export function raidPath(): RaidStep[] {
-  const sections = Array.from({ length: RAID.sections }, (_, i) => i);
-  // Two or three shops, never in the first section.
-  const shops = shuffled(sections.slice(1)).slice(0, Math.random() < 0.5 ? 2 : 3);
-  return sections
+  // Two or three traders, never in the first section and never in two sections side by side.
+  const wanted = Math.random() < 0.5 ? 2 : 3;
+  let shops: number[];
+  do shops = shuffled(Array.from({ length: RAID.sections - 1 }, (_, i) => i + 1)).slice(0, wanted);
+  while (shops.some((section) => shops.includes(section + 1)));
+  return Array.from({ length: RAID.sections }, (_, section) => section)
     .flatMap((section): RaidStep[] => {
-      const steps: RaidStep[] = ['monster', Math.random() < 0.5 ? 'monster' : 'event', Math.random() < 0.5 ? 'monster' : 'event'];
-      if (shops.includes(section)) steps[2] = 'shop';
+      const fights = Math.random() < 0.5 ? 1 : 2;
+      const steps: RaidStep[] = Array.from({ length: 4 }, (_, i) => (i < fights ? 'monster' : 'event'));
+      if (shops.includes(section)) steps[3] = 'shop';
       return [...shuffled(steps), 'campfire'];
     })
     .concat('boss');
@@ -191,7 +208,7 @@ export function enterRaid(s: GameState, raid = 0): void {
   const hero = snapshot(s);
   s.raid.run = {
     raid, hero, steps: raidPath(), at: -1, phase: 'march', hp: hero.maxHp, potions: [], effects: {}, glint: 0, boons: [], curses: [],
-    found: null, shop: [], event: null, notice: '', coins: new Decimal(0), xp: new Decimal(0), beaten: [], fight: null,
+    found: null, shop: [], event: null, seen: [], notice: '', coins: new Decimal(0), xp: new Decimal(0), beaten: [], fight: null,
     critMeter: 0, heroMissMeter: 0, enemyMissMeter: 0, result: null,
   };
   addLog(s, `Entered the raid on ${RAIDS[raid]!.name}.`);
@@ -227,8 +244,9 @@ function newFight(run: RaidRun, boss: boolean): RaidFight {
   const perSecond = afterBlock(attack, enemyBlock(floor)).times((1 + critChance * (critMultiplier - 1)) / attackInterval);
   const fixed = enemyMaxHp(floor).times(boss ? RAID.hp.boss : RAID.hp.monster);
   const fitted = perSecond.times(boss ? RAID.seconds.boss : RAID.seconds.monster);
-  const hp = Decimal.pow(10, (1 - RAID.heroShare) * fixed.log10() + RAID.heroShare * fitted.log10())
+  const mixed = Decimal.pow(10, (1 - RAID.heroShare) * fixed.log10() + RAID.heroShare * fitted.log10())
     .times(boss ? 1 : 1 + RAID.perSection.hp * raidSection(run));
+  const hp = boss ? Decimal.max(mixed, perSecond.times(RAID.bossMinSeconds)) : mixed;
   return {
     enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, elapsed: 0, landed: 0, haste: 0,
     arts: { cleave: { cooldown: 0 }, wind: { cooldown: 0 }, rush: { cooldown: 0 } },
@@ -248,7 +266,8 @@ export function raidOn(s: GameState): void {
     run.shop = shuffled([...POTION_IDS]).slice(0, 3).map((id) => ({ id, sold: false }));
     run.phase = 'shop';
   } else if (step === 'event') {
-    run.event = rollRaidEvent();
+    run.event = rollRaidEvent(run.seen);
+    run.seen = [...run.seen, run.event.title];
     run.phase = 'event';
   } else {
     run.fight = newFight(run, step === 'boss');
@@ -326,7 +345,7 @@ function wound(s: GameState, run: RaidRun, damage: Decimal, crit: boolean, kind:
     if (fight.enemyHp.lte(floor)) {
       fight.enemyHp = floor;
       fight.phase += 1;
-      fight.pause = RAID.phasePause;
+      fight.pause = RAID.phasePause[fight.phase - 1]!;
       fight.blow = null;
       fight.burn = 0;
       fight.nextBlow = RAID.blowEvery[fight.phase]! / 2;
@@ -341,7 +360,7 @@ function wound(s: GameState, run: RaidRun, damage: Decimal, crit: boolean, kind:
 }
 
 /** Whether the two can get at each other: not while the enemy appears or falls. */
-export const raidFighting = (fight: RaidFight): boolean => fight.intro <= 0 && fight.dying <= 0;
+export const raidFighting = (fight: RaidFight): boolean => !held && fight.intro <= 0 && fight.dying <= 0;
 
 /** The hero's swing. Reports whether it ended the fight or a phase of it. */
 function strike(s: GameState, run: RaidRun, damage: Decimal): boolean {
@@ -469,7 +488,12 @@ export function takeOption(s: GameState, index: number): void {
       run.hp = Decimal.max(Decimal.min(maxHp, run.hp.plus(maxHp.times(effect.share))), Decimal.min(run.hp, 1));
     }
   }
-  run.notice = option.effects.length ? option.effects.map(describeRaid).join(' · ') : option.label === 'Walk away' ? 'You walk away.' : 'Nothing happens.';
+  run.notice = option.effects.length ? option.effects.map(describeRaid).join(' · ') : option.label === 'Move on' ? 'You walk away.' : 'Nothing happens.';
+  // Last, with whatever else the choice has done to the hero already counted.
+  if (option.effects.some((effect) => effect.type === 'fight')) {
+    run.fight = newFight(run, false);
+    run.phase = 'fight';
+  }
 }
 
 export function raidRest(s: GameState): void {
@@ -545,7 +569,7 @@ function land(s: GameState, run: RaidRun): void {
   fight.last = grade;
   if (grade === 'perfect') return addHit(s, 'hero', new Decimal(0), false, 'miss');
   const stats = raidStats(run);
-  const share = RAID.blows[blow.kind]! * (grade === 'good' ? 0.5 : 1) * stats.damageTaken * (stats.bossWard ?? 1);
+  const share = RAID.blows[blow.kind]! * (grade === 'good' ? RAID.goodShare : 1) * stats.damageTaken * (stats.bossWard ?? 1) * raidToll(run);
   hurt(s, run, stats.maxHp.times(share));
 }
 
@@ -565,6 +589,17 @@ function hurt(s: GameState, run: RaidRun, damage: Decimal): void {
   finish(s, run, 'died');
 }
 
+/**
+ * The Bellwarden rings for the living: the more life the hero holds, the harder they strike, and they grow gentler as it
+ * runs out. So nobody sits out this fight at full health. 1 in every other fight.
+ */
+export function raidToll(run: RaidRun): number {
+  if (run.raid !== 0 || raidStep(run) !== 'boss') return 1;
+  const share = Math.max(0, Math.min(1, run.hp.div(raidStats(run).maxHp).toNumber()));
+  const { empty, half, full } = RAID.toll;
+  return share < 0.5 ? empty + (half - empty) * share * 2 : half + (full - half) * (share - 0.5) * 2;
+}
+
 /** What the enemy of the current fight hits for right now, before the hero's block. */
 export function raidEnemyAttack(run: RaidRun): Decimal {
   const boss = raidStep(run) === 'boss';
@@ -575,14 +610,25 @@ export function raidEnemyAttack(run: RaidRun): Decimal {
 }
 
 /** Advances the current raid fight by `dt` seconds. HP only regenerates here. */
+/**
+ * While the story of a fight is being told, nothing is struck: the enemy is still `lurking` and does not rise, or it has
+ * `risen` and waits. A gatekeeper's story is `telling`: they rise, and their name is only shown once it is over. Only the
+ * screen holds it, so it is no part of the run: without a screen, as in the simulation,
+ * fights begin at once.
+ */
+let held: '' | 'lurking' | 'risen' | 'telling' = '';
+export const holdRaid = (as: typeof held): void => void (held = as);
+
 export function raidTick(s: GameState, dt: number): void {
   const run = s.raid.run;
   if (!run || run.phase !== 'fight') return;
   const fight = run.fight!;
+  if (held === 'lurking') return;
   if (fight.intro > 0) {
-    fight.intro = Math.max(0, fight.intro - dt);
+    fight.intro = Math.max(held === 'telling' ? RAID.herald : 0, fight.intro - dt);
     return;
   }
+  if (held) return;
   if (fight.dying > 0) {
     fight.dying = Math.max(0, fight.dying - dt);
     if (fight.dying <= 0.001) winFight(s, run);
@@ -656,6 +702,9 @@ export function raidTick(s: GameState, dt: number): void {
     addHit(s, 'hero', new Decimal(0), false, 'miss');
     return;
   }
-  hurt(s, run, afterBlock(raidEnemyAttack(run), stats.block).times(stats.damageTaken * (boss ? (stats.bossWard ?? 1) : 1)));
+  const blocked = afterBlock(raidEnemyAttack(run), stats.block);
+  // Potions and wards still soften the Bellwarden's least bite; block does not.
+  const bitten = boss && run.raid === 0 ? Decimal.max(blocked, stats.maxHp.times(RAID.bossBite)) : blocked;
+  hurt(s, run, bitten.times(stats.damageTaken * (boss ? (stats.bossWard ?? 1) * raidToll(run) : 1)));
   if (run.fight === fight && fight.dying <= 0 && stats.counter) strike(s, run, stats.attack.times(stats.counter));
 }

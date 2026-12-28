@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, raidEnemyAttack, releaseBlow,
-} from './raid';
+  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, takeOption, raidEnemyAttack, releaseBlow, holdRaid, raidToll, raidStats } from './raid';
+import { afterBlock, enemyBlock } from './balance';
+import { RAIDS, rollRaidEvent } from './raidContent';
 import { deserialize, serialize } from './save';
 import { newGame, type GameState } from './state';
 
@@ -45,17 +46,33 @@ describe('raids', () => {
   it('keep their way to the rules', () => {
     for (let n = 0; n < 500; n++) {
       const path = raidPath();
-      expect(path).toHaveLength(25);
-      const sections = Array.from({ length: 6 }, (_, i) => path.slice(i * 4, i * 4 + 3));
+      expect(path).toHaveLength(31);
+      const sections = Array.from({ length: 6 }, (_, i) => path.slice(i * 5, i * 5 + 4));
       for (const section of sections) {
-        expect(section).toContain('monster');
-        expect(section.filter((step) => step === 'shop').length).toBeLessThanOrEqual(1);
+        const fights = section.filter((step) => step === 'monster').length;
+        expect(fights).toBeGreaterThanOrEqual(1);
+        expect(fights).toBeLessThanOrEqual(2);
       }
-      expect(sections[0]).not.toContain('shop');
-      expect(path.filter((step) => step === 'shop').length).toBeGreaterThan(0);
-      expect(path.filter((_, i) => i % 4 === 3)).toEqual(Array(6).fill('campfire'));
+      const shops = sections.map((section) => section.filter((step) => step === 'shop').length);
+      expect(shops[0]).toBe(0);
+      expect(shops.every((count, i) => count + (shops[i + 1] ?? 0) <= 1)).toBe(true);
+      expect(shops.some(Boolean)).toBe(true);
+      expect(path.filter((_, i) => i % 5 === 4)).toEqual(Array(6).fill('campfire'));
       expect(path.at(-1)).toBe('boss');
     }
+  });
+
+  it('meet no event twice, and can be attacked by one', () => {
+    const titles: string[] = [];
+    for (let n = 0; n < 17; n++) titles.push(rollRaidEvent(titles).title);
+    expect(new Set(titles).size).toBe(17);
+    const s = atRaid();
+    const run = s.raid.run!;
+    Object.assign(run, { at: 0, phase: 'event', event: { title: 'Old Woman', story: '', options: [{ label: 'Help her', effects: [{ type: 'fight' }] }] } });
+    run.steps[0] = 'event';
+    takeOption(s, 0);
+    expect(run.phase).toBe('fight');
+    expect(run.fight!.enemyHp.gt(0)).toBe(true);
   });
 
   it('grow their monsters stronger from section to section, but not the gatekeeper', () => {
@@ -67,12 +84,64 @@ describe('raids', () => {
       raidOn(s);
       return { hp: run.fight!.enemyMaxHp.toNumber(), attack: raidEnemyAttack(run).toNumber(), section: raidSection(run) };
     };
-    const first = at(0), last = at(20);
+    const first = at(0), last = at(25);
     expect(last.section).toBe(5);
     expect(last.hp / first.hp).toBeCloseTo(1 + 5 * RAID.perSection.hp);
     expect(last.attack / first.attack).toBeCloseTo(1 + 5 * RAID.perSection.damage);
-    const boss = at(24);
+    const boss = at(30);
     expect(boss.hp / first.hp).toBeGreaterThan(last.hp / first.hp);
+  });
+
+  it('let the Bellwarden strike harder the more life the hero holds, and never fall quickly', () => {
+    const s = atRaid();
+    const run = s.raid.run!;
+    run.at = run.steps.length - 2;
+    run.hero.attack = run.hero.attack.times(1e30);
+    raidOn(s);
+    const { attack, attackInterval, critChance, critMultiplier } = run.hero;
+    const perSecond = afterBlock(attack, enemyBlock(RAIDS[0]!.floor)).times((1 + critChance * (critMultiplier - 1)) / attackInterval);
+    // Far beyond the gatekeeper, their health is that of four minutes of blows.
+    expect(run.fight!.enemyMaxHp.div(perSecond).toNumber()).toBeCloseTo(RAID.bossMinSeconds, 3);
+    const toll = (share: number) => {
+      run.hp = raidStats(run).maxHp.times(share);
+      return raidToll(run);
+    };
+    expect(toll(1)).toBeCloseTo(RAID.toll.full);
+    expect(toll(0.5)).toBeCloseTo(RAID.toll.half);
+    expect(toll(0)).toBeCloseTo(RAID.toll.empty);
+    run.steps[run.at] = 'monster';
+    expect(toll(1)).toBe(1);
+  });
+
+  it('let no hero be so hard that the Bellwarden\'s hits do not tell', () => {
+    const s = atRaid();
+    const run = s.raid.run!;
+    run.at = run.steps.length - 2;
+    run.hero.block = run.hero.block.plus(1e30);
+    run.hero.evasion = 0;
+    raidOn(s);
+    run.fight!.intro = 0;
+    run.fight!.nextBlow = 1e9;
+    run.hero.attackInterval = 1e9;
+    run.hp = raidStats(run).maxHp.times(0.5);
+    run.hero.regen = 0;
+    const before = run.hp;
+    for (let i = 0; i < 40 && run.hp.gte(before); i++) raidTick(s, 0.05);
+    const lost = before.minus(run.hp).div(raidStats(run).maxHp).toNumber();
+    expect(lost).toBeCloseTo(RAID.bossBite * raidStats(run).damageTaken * RAID.toll.half, 3);
+  });
+
+  it('hold back the name of a gatekeeper until their story is told', () => {
+    const s = atRaid();
+    const run = s.raid.run!;
+    run.at = run.steps.length - 2;
+    raidOn(s);
+    holdRaid('telling');
+    for (let i = 0; i < 400; i++) raidTick(s, 0.05);
+    expect(run.fight!.intro).toBe(RAID.herald);
+    holdRaid('');
+    for (let i = 0; i < 161; i++) raidTick(s, 0.05);
+    expect(run.fight!.intro).toBe(0);
   });
 
   it('grade the answer to a blow by its moment, and only the first one', () => {

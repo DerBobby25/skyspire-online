@@ -20,6 +20,8 @@ const KEEPERS = [['bellwarden', 300, 212, 200], ['bellwarden2', 300, 212, 200], 
 const AURAS: Record<string, string> = { bellwarden2: '#c86a10', bellwarden3: '#d01820' };
 /** How long it takes to change from one to the next, in milliseconds. */
 const TURN = 4000;
+/** The gatekeeper's shapes while they laugh. */
+const LAUGHS = KEEPERS.map(([name, w, h, ground]) => [`${name}laugh`, w, h, ground] as const);
 
 /** What the screen is asked to show. Times are those of the page's clock; 0 is never. */
 export interface Look {
@@ -41,6 +43,10 @@ export interface Look {
   death: number;
   /** When the gatekeeper began to change into the shape of its phase. */
   turned: number;
+  /** Toll of the Living: how brightly the great bell burns with the hero's life, from 0 to 1. */
+  toll: number;
+  /** The gatekeeper's laughter: from when to when, and from when the head is thrown back. */
+  laugh: { from: number; finale: number; until: number } | null;
   /** The blow that has just come down: which of the three, and when. */
   smite: { kind: number; at: number; dodged: boolean } | null;
   /** What the trader is saying: from when, and each syllable in seconds after that. */
@@ -61,7 +67,7 @@ function auraOf(img: HTMLImageElement, name: string, shown: number, wide: number
   return paintedOnce(`aura ${name} ${shown}`, wide + AURA * 2, high + AURA * 2, (c) => {
     // Only the shadow lands on this canvas: the figure itself is drawn beyond its edge.
     c.shadowOffsetX = wide + AURA * 2;
-    for (const [colour, blur] of [['#000', 29], ['#000', 29], [AURAS[name] ?? '#1c8a5a', 12]] as const) {
+    for (const [colour, blur] of [['#000', 29], ['#000', 29], [AURAS[name.replace('laugh', '')] ?? '#1c8a5a', 12]] as const) {
       c.shadowColor = colour;
       c.shadowBlur = blur;
       c.drawImage(img, shown * wide, 0, wide, high, -wide - AURA, AURA, wide, high);
@@ -69,12 +75,23 @@ function auraOf(img: HTMLImageElement, name: string, shown: number, wide: number
   });
 }
 
+/** The red light of the Bellwarden's toll. */
+const tollGlow = () => paintedOnce('toll glow', 128, 128, (c) => {
+  const light = c.createRadialGradient(64, 64, 4, 64, 64, 64);
+  light.addColorStop(0, '#ff5030d0');
+  light.addColorStop(0.45, '#e0180c70');
+  light.addColorStop(1, '#a0000000');
+  c.fillStyle = light;
+  c.fillRect(0, 0, 128, 128);
+});
+
 /** The pixels of one frame of a figure drawn in `w` by `h`. */
 const frameOf = (w: number, h: number) => [Math.ceil(w * S) + Math.round(PAD * S) * 2, Math.ceil(h * S) + Math.round(PAD * S) * 2] as const;
 
 /** Paints the auras ahead of time, behind the loading screen. */
 export function prepareOssuary(): void {
-  for (const [name, w, h] of [...MONSTERS, ...KEEPERS]) {
+  tollGlow();
+  for (const [name, w, h] of [...MONSTERS, ...KEEPERS, ...LAUGHS]) {
     const img = image(`monsters/ossuary/${name}`);
     if (img) for (let shown = 0; shown < FRAMES; shown++) auraOf(img, name, shown, ...frameOf(w, h));
   }
@@ -92,21 +109,30 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
   const flame = (name: string, x: number, base: number, wide: number, high: number, grow = 1, alpha = 1) =>
     add(place(name), x - (wide * grow) / 2, base - (high - 4) * grow, wide * grow, high * grow, { from: [(frame % 4) * Math.ceil(wide * S), 0, Math.ceil(wide * S), Math.ceil(high * S)], alpha });
   const figure = (spec: readonly [string, number, number, number], folder: string) => {
-    const [name, w, h, ground] = spec;
+    const [still_, w, h, ground] = spec;
+    // Laughing at its own entrance or over a blow that landed. Without motion it stands as it always does.
+    const keeper = look.view === 'keeper';
+    const jeer = keeper && !calm && !look.died && look.laugh && time >= look.laugh.from && time < look.laugh.until ? look.laugh : null;
+    const smirk = keeper && !calm && !look.died && !!look.smite && !look.smite.dodged && time - look.smite.at > 300 && time - look.smite.at < 1800;
+    const laughing = !!jeer || smirk;
+    const thrown = !!jeer && time >= jeer.finale;
+    const name = laughing ? `${still_}laugh` : still_;
     const img = image(`${folder}/${name}`);
     const [px, py] = frameOf(w, h), wide = px / S, high = py / S;
     // Arrives from below, lunges when it strikes, is thrown aside when struck.
-    const keeper = look.view === 'keeper';
     const rise = clamp(age / (keeper ? 1800 : 300));
     const lunge = full ? Math.max(0, 1 - (time - look.struck) / 220) : 0;
     const jolt = calm ? 0 : Math.max(0, 1 - (time - look.hit) / 160);
     // A gatekeeper is drawn a little smaller than painted, so that its bar stays clear above it.
-    const grow = (keeper ? 0.86 : 1) * (1 + 0.07 * lunge);
-    const x = W / 2 - (wide * grow) / 2 + Math.sin(time / 18) * jolt * (keeper ? 1.5 : 4);
+    // With its head thrown back it swells and shakes.
+    const grow = (keeper ? 0.86 : 1) * (1 + 0.07 * lunge + (thrown && full ? 0.05 : 0));
+    const x = W / 2 - (wide * grow) / 2 + Math.sin(time / 18) * jolt * (keeper ? 1.5 : 4) + (thrown && full ? Math.sin(time / 16) * 3 : 0);
     // Its blow has landed: it shakes with laughter.
     const gloat = keeper && look.smite && !look.smite.dodged && full ? Math.max(0, 1 - (time - look.smite.at - 300) / 1500) : 0;
-    const y = (keeper ? FEET + 4 : FEET) - (ground + PAD) * grow + (1 - rise) * 24 + lunge * 6 - Math.abs(Math.sin(time / 70)) * Math.min(1, gloat) * 9;
-    const shown = frame % FRAMES;
+    const y = (keeper ? FEET + 4 : FEET) - (ground + PAD) * grow + (1 - rise) * 24 + lunge * 6 - Math.abs(Math.sin(time / 70)) * Math.max(Math.min(1, gloat), jeer && full ? 0.6 : 0) * 9;
+    // The jaws keep time with the barking; at the end they stay wide and tremble.
+    const bark = Math.floor(time / (full ? 75 : 130));
+    const shown = !laughing ? frame % FRAMES : thrown ? (bark % 2 ? 7 : 3) : bark % FRAMES;
     const from = [shown * px, 0, px, py] as const;
     if (!img) return;
     // How far it has appeared and how far it has fallen, each from 0 to 1.
@@ -306,11 +332,11 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
   switch (look.view) {
     case 'camp':
       add(place('camp'), 0, 0);
-      flame('campfire', 200, FLOOR + 20, 56, 68);
+            flame('campfire', 200, FLOOR + 20, 56, 68);
       break;
     case 'shop': {
       add(place('shop'), 0, 0);
-      // The mouth opens with each syllable.
+            // The mouth opens with each syllable.
       const said = look.talk ? (time - look.talk.from) / 1000 : -1;
       const open = look.talk?.syllables.some(([at, length]) => said >= at && said < at + length) ? 1 + (Math.floor(time / 90) % 2) : 0;
       add(place('mouth'), 228, 108, 24, 18, { from: [open * 32, 0, 32, 24] });
@@ -333,6 +359,12 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
         if (phase > 0) add(place('rage'), 0, 0, undefined, undefined, { alpha: phase === 1 ? 0.45 : 0.9 });
         add(place('shade'), 0, 0, W, H, { alpha: 0.4 });
         figure(KEEPERS[phase]!, 'monsters/ossuary');
+        if (look.toll > 0 && !look.died) {
+          const beat = full ? 0.75 + 0.25 * Math.sin(time / 170) : 1;
+          const size = (96 + look.toll * 40) * (full ? 0.96 + 0.04 * beat : 1);
+          // Around the bell in their chest, which hangs almost still.
+          add(tollGlow() as unknown as HTMLImageElement, W / 2 - size / 2, 155 - size / 2, size, size, { alpha: look.toll * beat, smooth: true });
+        }
         blast();
       }
       break;
@@ -343,13 +375,13 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
         const near = 0.6 + look.way * 1.5;
         add(place('far'), W / 2 - 60 * near, FLOOR - 4 - 100 * near, 120 * near, 100 * near);
         add(place('ground'), 0, 0);
-      } else {
+              } else {
         add(place('wood'), 0, 0);
-        // The forest thins: in its last stretch the gate shows between the trees.
+                // The forest thins: in its last stretch the gate shows between the trees.
         if (look.woods >= 2) add(place('far'), W / 2 - 35, FLOOR - 72, 70, 58);
         else add(place('woodmid'), 0, 0, undefined, undefined, { flip: look.woods === 1 });
         add(place('woodground'), 0, 0);
-      }
+              }
       for (const x of [86, 394]) flame('greenfire', x, FLOOR - 24, 40, 52);
       if (look.view === 'fight') figure(MONSTERS[look.monster % MONSTERS.length]!, 'monsters/ossuary');
       if (look.view === 'fallen') add(place('rage'), 0, 0);

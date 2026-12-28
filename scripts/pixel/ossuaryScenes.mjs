@@ -42,7 +42,7 @@ const rgb = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 /** Bands of colour from top to bottom, dithered into one another. */
 function fade(c, y0, y1, colors, x0 = 0, x1 = W) {
-  const list = colors.map(rgb), top = Math.round(y0 * S), bottom = Math.round(y1 * S);
+  const S = c.S, list = colors.map(rgb), top = Math.round(y0 * S), bottom = Math.round(y1 * S);
   for (let y = top; y < bottom; y++) for (let x = Math.round(x0 * S); x < Math.round(x1 * S); x++) {
     const at = ((y - top) / Math.max(1, bottom - top - 1)) * (list.length - 1), i = Math.min(list.length - 2, Math.floor(at));
     c.set(x, y, list[at - i > BAYER[(y & 3) * 4 + (x & 3)] ? i + 1 : i]);
@@ -429,6 +429,115 @@ function woodground() {
   return c;
 }
 
+/**
+ * The first sight of the area, shown on entering: over the dead forest to the gate, and what waits behind it. Painted
+ * finer than the places, as it is looked at rather than fought in.
+ */
+function splash() {
+  const c = new Fine(W, H, 2);
+  fade(c, 0, 150, ['#020403', '#07100d', '#10261a', '#1f4430', '#3a6a46']);
+  fade(c, 150, H, ['#3a6a46', '#142418', '#080e0a', '#040605']);
+  // The moon, huge and sick, behind it all.
+  c.glow(240, 76, 150, '#9fe8ac', 0.22);
+  c.ellipse(240, 76, 54, 54, ramp('#27402e', '#4c6c52', '#77997a', '#a6c4a2', '#d4ead0'), { tex: 0.8, grain: 8, edge: false });
+  for (const [dx, dy, r] of [[-20, -14, 10], [18, 8, 13], [-6, 24, 7], [27, -20, 6], [-30, 14, 5]]) c.ellipse(240 + dx, 76 + dy, r, r * 0.9, ramp('#35523c', '#587a5e', '#789a7c'), { edge: false, flat: 0.5, tex: 0.5 });
+  for (let i = 0; i < 140; i++) c.dot(noise(i, 301) * W, noise(i, 302) * 100, noise(i, 303) > 0.8 ? '#d8f8d0' : '#3e5a48');
+  // Something colossal stands behind the gate: only its outline and its eyes.
+  const SHADE = ramp('#030806', '#06100b', '#091710', '#0d2016');
+  c.poly([[176, 150], [188, 96], [206, 70], [222, 62], [258, 62], [274, 70], [292, 96], [304, 150]], SHADE, { round: 14, edge: false });
+  c.ellipse(240, 52, 19, 21, SHADE, { edge: false });
+  for (const d of [-1, 1]) {
+    c.tube([[240 + d * 14, 40], [240 + d * 34, 32], [240 + d * 46, 14], [240 + d * 42, -2]], 6, 1, SHADE, { edge: false });
+    c.tube([[240 + d * 40, 78], [240 + d * 80, 66], [240 + d * 106, 72], [240 + d * 124, 62]], 5, 2, SHADE, { edge: false });
+    for (const [at, drop] of [[76, 20], [100, 28], [118, 16]]) {
+      const x = 240 + d * at, y = 70 + drop;
+      c.line(x, 68, x, y - 7, '#0d2016');
+      c.poly([[x - 3, y - 7], [x + 3, y - 7], [x + 7, y + 6], [x - 7, y + 6]], SHADE, { round: 3, edge: false });
+      c.glow(x, y + 7, 5, GREEN, 0.3);
+    }
+    c.glow(240 + d * 7, 50, 9, GREEN, 1); c.ellipse(240 + d * 7, 50, 2.6, 2, FIRE, { flat: 0.9, edge: false });
+  }
+  for (let i = 0; i < 5; i++) spike(c, 226 + i * 7, 34, 90, 12 + (i % 2) * 6, 3, SHADE, { edge: false });
+  // The mountain of black stone that bears the gate.
+  const ROCK = ramp('#050b08', '#0a140f', '#101e17', '#182c21', '#223c2d');
+  c.poly([[60, 190], [104, 150], [132, 156], [160, 122], [186, 128], [200, 104], [280, 104], [296, 130], [322, 120], [348, 156], [380, 148], [424, 190]], ROCK, { round: 10, tex: 0.9, grain: 4 });
+  for (const [x, high, wide] of [[188, 74, 16], [292, 74, 16], [168, 48, 12], [312, 48, 12]]) spire(c, x, 152, wide, high, ROCK, x);
+  c.poly([[200, 150], [200, 106], [214, 88], [240, 78], [266, 88], [280, 106], [280, 150]], ROCK, { round: 8, tex: 0.6 });
+  c.poly([[214, 150], [214, 114], [225, 99], [240, 93], [255, 99], [266, 114], [266, 150]], IRON, { round: 3, tex: 0.5 });
+  c.glow(240, 126, 40, GREEN, 0.45);
+  c.line(240, 95, 240, 149, '#c8ffe0'); c.line(241, 95, 241, 149, GREEN);
+  for (let i = 0; i <= 12; i++) { const a = Math.PI + (i / 12) * Math.PI; skull(c, 240 + Math.cos(a) * 33, 116 + Math.sin(a) * 33, 0.7, OLD, i % 3 === 0 ? GREEN : undefined); }
+  skull(c, 240, 80, 2.2, BONE, GREEN);
+  // The dead forest below, rank before rank, with fog between.
+  for (const [count, base, high, thick, colors, seed] of [
+    [46, 170, 20, 1.3, ramp('#102a1c', '#163624', '#1d442e', '#265238'), 400],
+    [30, 192, 30, 2.2, ramp('#0b1d13', '#10281a', '#163422', '#1d422c'), 500],
+    [20, 218, 46, 3.4, ramp('#06120c', '#0a1a11', '#0f2418', '#163020'), 600],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const x = (i + noise(i, seed)) * (W / count);
+      // The way runs open through the middle.
+      if (Math.abs(x - 240 - (base - 190) * 0.4) <= 22 + (base - 150) * 0.8) continue;
+      const foot = base + noise(i, seed + 1) * 8, tall = high * (0.6 + noise(i, seed + 2) * 0.9);
+      // Most still carry a ragged crown; the rest are bare.
+      trunk(c, x, foot, tall, thick, colors, seed + i);
+      if (i % 3) for (let k = 0; k < 3; k++) c.ellipse(x + (noise(i, seed + 8 + k) - 0.5) * tall * 0.5, foot - tall * (0.75 + k * 0.14), tall * (0.3 - k * 0.06), tall * 0.14, colors, { tex: 1.5, grain: 3, seed: i + k, edge: false });
+    }
+    for (let i = 0; i < 16; i++) c.ellipse(noise(i, seed + 4) * W, base - 2 + noise(i, seed + 5) * 10, 30 + noise(i, seed + 6) * 36, 3 + noise(i, seed + 7) * 3, ramp('#24402c', '#335a3e', '#447452', '#5a9068'), { edge: false, alpha: 80, tex: 0.9 });
+  }
+  // The path of pale stones that winds up to the gate, lit by green lamps.
+  const way = [[262, 252], [228, 232], [206, 214], [232, 196], [264, 182], [252, 168], [238, 156], [240, 150]];
+  for (let i = 0; i < way.length - 1; i++) {
+    const [x0, y0] = way[i], [x1, y1] = way[i + 1], wide = 17 - i * 2.2;
+    c.tube([[x0, y0], [x0 + (x1 - x0) / 3, y0 + (y1 - y0) / 3], [x0 + (2 * (x1 - x0)) / 3, y0 + (2 * (y1 - y0)) / 3], [x1, y1]], Math.max(1, wide), Math.max(0.8, wide - 2.2), ramp('#141a14', '#242c22', '#384232', '#4e5a42'), { tex: 1.3, grain: 2, edge: false });
+    c.glow(x0 - wide - 3, y0 - 3, 9 - i, GREEN, 0.8); c.dot(x0 - wide - 3, y0 - 3, '#e8fff0');
+    c.glow(x0 + wide + 3, y0 - 3, 9 - i, GREEN, 0.8); c.dot(x0 + wide + 3, y0 - 3, '#e8fff0');
+  }
+  // Ravens about the gate.
+  for (const [x, y, k] of [[150, 66, 1.2], [168, 52, 0.8], [132, 88, 0.7], [318, 48, 1], [340, 66, 0.7], [358, 40, 0.6], [200, 30, 0.6]]) {
+    c.line(x - 7 * k, y - 3 * k, x, y + k, '#020403'); c.line(x, y + k, x + 7 * k, y - 3 * k, '#020403'); c.line(x - 2, y + k, x + 2, y + 2 * k, '#020403');
+  }
+  // The foreground: ribs of a giant arch over the view, and a ledge of rock and bone.
+  rib(c, -14, 262, 118, 222, 15, OLD);
+  rib(c, 20, 258, 66, 140, 8, ramp('#0a0908', '#1c1914', '#2a261e', '#3a342a'));
+  rib(c, W + 14, 262, -118, 212, 15, OLD);
+  rib(c, W - 26, 258, -60, 128, 8, ramp('#0a0908', '#1c1914', '#2a261e', '#3a342a'));
+  const LEDGE = ramp('#020303', '#060907', '#0b100c', '#121a13', '#1c2619');
+  c.poly([[0, H], [0, 214], [34, 210], [62, 218], [96, 212], [134, 224], [150, 244], [196, 258], [290, 262], [340, 248], [392, 240], [438, 224], [W, 228], [W, H]], LEDGE, { round: 8, tex: 1, grain: 3 });
+  heap(c, 408, 262, 130, 40, 21);
+  heap(c, 34, 268, 80, 30, 22);
+  for (let i = 0; i < 30; i++) tuft(c, noise(i, 701) * 150, 216 + noise(i, 702) * 30, i);
+  for (const [x, y, h] of [[388, 240, 8], [398, 242, 5], [444, 230, 7]]) candle(c, x, y, h, '#4ae892');
+  // The hero, seen from behind, looking out over all of it: cloak, sword across the back. Drawn a part larger than
+  // its measures, about the spot between its feet.
+  const hero = new Fine(W, H, 2 * 1.35);
+  const paintHero = (c) => {
+  const CLOAK = ramp('#04060a', '#0a1018', '#121c2a', '#1d2c40', '#2e4462');
+  c.tube([[92, 214], [91, 204], [90, 196], [91, 190]], 3.2, 3, IRON); c.tube([[104, 214], [104, 204], [103, 196], [101, 190]], 3.2, 3, IRON);
+  c.poly([[88, 166], [108, 166], [112, 184], [122, 205], [110, 201], [104, 208], [96, 200], [86, 205], [85, 184]], CLOAK, { round: 7, tex: 0.6 });
+  c.ellipse(98, 158, 8, 8.5, CLOAK); c.ellipse(98, 156, 7, 6, ramp('#1a0e08', '#3a2012', '#5c3820', '#7c5030'), { tex: 0.8, grain: 2 });
+  c.tube([[80, 198], [92, 184], [102, 172], [114, 158]], 1.8, 1.8, ramp('#14181c', '#2a3238', '#4a5860', '#90a8b0'));
+  c.tube([[112, 160], [115, 156], [118, 153], [121, 149]], 1.6, 1.6, BRONZE); c.line(110, 153, 119, 164, '#dcb848');
+  // The moon catches the edge of cloak and hair.
+  c.line(108, 167, 112, 184, '#8ad8a4'); c.line(112, 184, 122, 205, '#8ad8a4'); c.line(104, 151, 106, 158, '#8ad8a4');
+  };
+  paintHero(hero);
+  const dx = Math.round(98 * 2 - 98 * hero.S), dy = Math.round(216 * 2 - 214 * hero.S);
+  for (let y = 0; y < hero.h; y++) for (let x = 0; x < hero.w; x++) {
+    const from = (y * hero.w + x) * 4, tx = x + dx, ty = y + dy;
+    if (!hero.px[from + 3] || tx < 0 || ty < 0 || tx >= c.w || ty >= c.h) continue;
+    c.px.set(hero.px.subarray(from, from + 3), (ty * c.w + tx) * 4);
+  }
+  // Darkness below, where the name will stand.
+  for (let y = Math.round(196 * c.S); y < c.h; y++) for (let x = 0; x < c.w; x++) {
+    const a = Math.min(1, (y / c.S - 196) / 70) * 0.55 * (1 - Math.min(1, Math.max(0, Math.abs(x / c.S - 240) - 120) / 60));
+    if (a <= 0) continue;
+    const i = (y * c.w + x) * 4;
+    for (let k = 0; k < 3; k++) c.px[i + k] = Math.round(c.px[i + k] * (1 - a));
+  }
+  return c;
+}
+
 /** The camp: a hollow under the ribs of a fallen giant, with a tent of hide. The fire burns in front of it. */
 function camp() {
   const c = canvas();
@@ -559,7 +668,7 @@ function mouth() {
 }
 
 /** The things to be clicked, each on its own picture of 96 by 112, standing on its lower edge. */
-const prop = (draw) => { const c = canvas(96, 112); draw(c); return c; };
+const prop = (draw) => { const c = canvas(96, 112); draw(c); c.draw = draw; return c; };
 const PURPLE = ramp('#0c0410', '#2a0a4a', '#4a1c80', '#7a3cc0', '#c090ff');
 const things = {
   pack: prop((c) => {
@@ -642,6 +751,107 @@ const things = {
     c.ellipse(46, 84, 25, 24, HIDE, { tex: 0.8, grain: 3 }); c.ellipse(46, 57, 11, 7, HIDE, { tex: 0.5 }); c.tube([[33, 62], [40, 66], [52, 66], [59, 62]], 2.4, 2.4, BRONZE);
     for (const [x, y] of [[68, 104], [76, 108], [62, 108], [82, 102], [18, 106], [26, 108], [72, 96], [40, 46], [52, 48]]) { c.ellipse(x, y, 5, 3.2, BRONZE, { bias: 0.3 }); c.dot(x - 1, y - 1, '#fff6c0'); }
     c.glow(46, 84, 10, '#ffd040', 0.5); c.ellipse(46, 86, 7, 7, BRONZE, { bias: 0.2 }); skull(c, 46, 84, 0.8, OLD);
+  }),
+  crone: prop((c) => {
+    const CLOTH = ramp('#08060a', '#181220', '#2a2034', '#40304a', '#5a4664');
+    for (let i = 0; i < 9; i++) c.tube([[20 + i * 4, 46 - (i % 3) * 3], [44 + i * 2, 40], [66, 44 + i], [78, 50 + i]], 1.8, 1.2, HIDE, { tex: 0.7 });
+    c.tube([[46, 46], [50, 62], [50, 62], [52, 78]], 4, 4, HIDE);
+    c.poly([[30, 108], [36, 70], [46, 54], [60, 50], [68, 62], [72, 108]], CLOTH, { round: 10, tex: 0.9, grain: 3 });
+    c.ellipse(36, 56, 12, 12, CLOTH, { tex: 0.7 }); c.ellipse(32, 60, 7, 8, BONE, { tex: 0.5 });
+    c.glow(29, 58, 3, GREEN, 0.8); c.dot(29, 58, '#e8fff0'); c.tube([[27, 61], [23, 64], [23, 64], [25, 66]], 1.4, 0.8, BONE); c.line(29, 67, 36, 66, '#140c08');
+    c.tube([[40, 70], [30, 80], [30, 80], [22, 82]], 3.4, 2, CLOTH); c.tube([[20, 78], [21, 92], [21, 92], [19, 108]], 1.6, 1.6, HIDE, { tex: 0.8 }); c.ellipse(21, 81, 3, 3, BONE);
+    c.ellipse(40, 109, 7, 3, IRON); c.ellipse(62, 109, 8, 3, IRON);
+  }),
+  cage: prop((c) => {
+    for (let y = 0; y < 26; y += 5) c.ellipse(48, y + 2, 2, 3.4, IRON, { bias: 0.3 });
+    c.ellipse(48, 30, 26, 8, IRON, { bias: 0.2 });
+    skull(c, 46, 56, 2.2, BONE, GREEN); for (const d of [-1, 1]) bone(c, 46 + d * 4, 72, 46 + d * 20, 62, 2); c.poly([[36, 70], [58, 70], [62, 94], [32, 94]], RED, { round: 6, tex: 0.9 });
+    for (const x of [24, 33, 43, 54, 64, 72]) c.tube([[48 + (x - 48) * 0.5, 28], [x, 40], [x, 70], [x, 96]], 1.6, 1.6, IRON, { bias: 0.35 });
+    c.ellipse(48, 98, 27, 8, IRON, { bias: 0.15 }); c.ellipse(64, 72, 5, 6, BRONZE); c.ellipse(64, 73, 1.4, 2.4, IRON);
+  }),
+  grave: prop((c) => {
+    c.glow(48, 92, 38, GREEN, 0.3);
+    tombstone(c, 48, 98, 3.2, 17);
+    c.ellipse(48, 104, 34, 10, SOIL, { tex: 1.3, grain: 2 });
+    for (let i = 0; i < 7; i++) wisp(c, 22 + noise(i, 171) * 52, 62 + noise(i, 172) * 34);
+    candle(c, 18, 108, 9, '#4ae892'); bone(c, 62, 108, 84, 102, 2.2);
+  }),
+  cauldron: prop((c) => {
+    for (const d of [-1, 0, 1]) flame(c, 48 + d * 14, 110, 14, 22 - Math.abs(d) * 4, d + 1, 0, WARM);
+    c.ellipse(48, 76, 30, 26, IRON, { tex: 0.6, grain: 3, bias: 0.15 });
+    c.ellipse(48, 56, 30, 8, IRON, { bias: 0.35 }); c.ellipse(48, 56, 25, 5, FIRE, { flat: 0.8, edge: false }); c.glow(48, 52, 30, GREEN, 0.6);
+    for (const [x, y, r] of [[36, 52, 4], [56, 48, 3], [48, 38, 2.4], [62, 30, 2], [42, 24, 1.6]]) c.ellipse(x, y, r, r, FIRE, { flat: 0.6 });
+    skull(c, 48, 76, 1.8, OLD);
+  }),
+  knight: prop((c) => {
+    c.poly([[24, 100], [26, 64], [38, 52], [58, 52], [70, 64], [72, 100]], IRON, { round: 9, tex: 0.6, bias: 0.3 });
+    c.poly([[60, 58], [76, 70], [72, 106], [62, 100]], RED, { round: 3, tex: 0.9 });
+    c.ellipse(46, 38, 14, 15, IRON, { bias: 0.4 }); c.poly([[36, 34], [56, 34], [54, 39], [38, 39]], ramp('#040406', '#040406'), { flat: 1 }); c.line(46, 39, 46, 52, '#040406'); spike(c, 46, 24, 270, 13, 3, RED);
+    for (const x of [28, 68]) c.ellipse(x, 62, 9, 8, IRON, { bias: 0.45 });
+    c.tube([[28, 66], [30, 82], [30, 82], [46, 86]], 5, 4, IRON, { bias: 0.35 });
+    c.line(14, 90, 82, 84, '#c4c8d8'); c.line(14, 91, 82, 85, '#6a6e80'); c.line(24, 84, 26, 96, '#dcb848'); c.ellipse(15, 90, 3, 3, BRONZE);
+    c.ellipse(40, 104, 16, 7, IRON, { bias: 0.3 }); c.ellipse(66, 106, 15, 6, IRON, { bias: 0.3 });
+  }),
+  dice: prop((c) => {
+    c.ellipse(48, 100, 34, 10, HIDE, { tex: 1, grain: 2 }); c.poly([[18, 100], [78, 100], [72, 112], [24, 112]], HIDE, { round: 4, tex: 0.9 });
+    skull(c, 48, 46, 3, BONE, '#ffd040'); c.poly([[30, 34], [66, 34], [60, 30], [58, 18], [38, 18], [36, 30]], HIDE, { round: 3, tex: 0.8 });
+    c.poly([[36, 66], [60, 66], [64, 96], [32, 96]], RED, { round: 7, tex: 0.9 }); for (let y = 70; y < 90; y += 6) c.line(42, y, 54, y, '#c4ba98');
+    for (const d of [-1, 1]) { bone(c, 48 + d * 12, 70, 48 + d * 26, 82, 2.2); bone(c, 48 + d * 26, 82, 48 + d * 16, 96, 2); }
+    for (const [x, y] of [[34, 98], [60, 97]]) { c.poly([[x - 5, y - 8], [x + 4, y - 9], [x + 5, y + 1], [x - 4, y + 2]], BONE, { round: 2, bias: 0.3 }); for (const [dx, dy] of [[-2, -5], [1, -2]]) c.dot(x + dx, y + dy, '#1a0204'); }
+  }),
+  bonebell: prop((c) => {
+    c.tube([[4, 14], [30, 8], [56, 16], [92, 6]], 5, 2.4, ramp('#0a0c08', '#1a1c14', '#2c2e22', '#44452f'), { tex: 0.8 });
+    c.line(48, 14, 48, 34, '#8a5e38'); c.line(49, 14, 49, 34, '#4a2e1c');
+    c.glow(48, 66, 36, GREEN, 0.3); c.poly([[40, 36], [56, 36], [62, 56], [72, 82], [24, 82], [34, 56]], BONE, { round: 9, tex: 0.5 });
+    c.poly([[22, 80], [74, 80], [74, 86], [22, 86]], STONE, { round: 2, bias: 0.6 }); c.poly([[38, 40], [58, 40], [59, 45], [37, 45]], STONE, { round: 1, bias: 0.6 });
+    c.ellipse(48, 92, 6, 6, BONE); skull(c, 48, 62, 1.2, OLD);
+  }),
+  lantern: prop((c) => {
+    c.glow(48, 56, 46, '#ffc040', 0.55);
+    c.tube([[36, 34], [40, 20], [56, 20], [60, 34]], 2, 2, IRON, { bias: 0.4 });
+    c.poly([[30, 40], [66, 40], [56, 30], [40, 30]], IRON, { round: 3, bias: 0.3 });
+    c.poly([[34, 40], [62, 40], [64, 76], [32, 76]], WARM, { round: 8 });
+    flame(c, 48, 74, 9, 28, 1, 0, WARM);
+    for (const x of [33, 48, 63]) c.line(x, 40, x, 76, '#101016');
+    c.poly([[28, 76], [68, 76], [62, 86], [34, 86]], IRON, { round: 3, bias: 0.3 }); c.ellipse(48, 90, 3, 4, IRON);
+  }),
+  raven: prop((c) => {
+    const PLUME = ramp('#020204', '#0a0a12', '#14141f', '#22222e', '#3a3a50');
+    c.poly([[44, 112], [46, 78], [54, 78], [56, 112]], HIDE, { round: 3, tex: 1 }); c.ellipse(50, 77, 12, 4, HIDE);
+    for (const x of [44, 54]) c.line(x, 66, x - 1, 76, '#dcb848');
+    c.poly([[56, 50], [88, 74], [80, 78], [52, 64]], PLUME, { round: 4, tex: 0.6 });
+    c.ellipse(50, 52, 18, 15, PLUME, { tex: 0.7, grain: 3 }); c.ellipse(36, 34, 11, 11, PLUME, { tex: 0.6 });
+    c.poly([[27, 32], [8, 40], [28, 42]], BRONZE, { round: 2 }); c.glow(33, 31, 4, '#ff5040', 0.9); c.dot(33, 31, '#fff0e0');
+    c.poly([[46, 46], [68, 54], [72, 68], [48, 60]], PLUME, { round: 3, bias: 0.3 });
+    c.glow(10, 45, 8, '#ffd040', 0.9); c.ellipse(10, 45, 3.4, 3.4, BRONZE, { bias: 0.4 });
+  }),
+  mushrooms: prop((c) => {
+    c.glow(48, 92, 44, '#c060ff', 0.3);
+    c.ellipse(48, 100, 40, 10, ramp('#081408', '#122412', '#1e3a1c', '#30542a'), { tex: 1.4, grain: 2 });
+    for (const [x, y, s] of [[20, 96, 1.1], [34, 90, 0.8], [52, 88, 0.7], [70, 91, 0.85], [80, 98, 1.2], [64, 108, 1.4], [36, 109, 1.3]]) {
+      c.tube([[x, y], [x - 1, y - 8 * s], [x - 1, y - 8 * s], [x, y - 14 * s]], 2.6 * s, 2 * s, BONE);
+      c.ellipse(x, y - 16 * s, 9 * s, 5.4 * s, ramp('#2a0a2a', '#6a1c5a', '#a03a80', '#d070a8', '#f8c0e0'), { tex: 0.4 });
+      for (const d of [-1, 0.6]) c.ellipse(x + d * 4 * s, y - 17 * s, 1.4 * s, 1.1 * s, BONE, { bias: 0.5 });
+    }
+    for (let i = 0; i < 6; i++) c.dot(24 + noise(i, 181) * 48, 50 + noise(i, 182) * 34, '#f0d0ff');
+  }),
+  cart: prop((c) => {
+    const WOOD = ramp('#100804', '#2a180c', '#462a16', '#644022', '#8a5c34');
+    c.poly([[14, 72], [70, 54], [80, 92], [26, 108]], WOOD, { round: 5, tex: 0.9, grain: 3 });
+    for (const k of [0.33, 0.66]) c.line(14 + 12 * k, 72 + 36 * k, 70 + 10 * k, 54 + 38 * k, '#100804');
+    c.poly([[10, 72], [30, 50], [62, 44], [72, 54], [42, 66]], ramp('#14100a', '#3a2c1c', '#5a4630', '#7c6648', '#9c8660'), { round: 7, tex: 1, grain: 2 });
+    const wheel = (x, y, r) => { c.ellipse(x, y, r, r, IRON, { bias: 0.35 }); c.ellipse(x, y, r - 3.4, r - 3.4, ramp('#060608', '#101016')); for (let i = 0; i < 8; i++) c.line(x, y, x + Math.cos(i * 0.785) * (r - 3), y + Math.sin(i * 0.785) * (r - 3), '#8a5c34'); c.ellipse(x, y, 3, 3, BRONZE); };
+    wheel(72, 88, 18);
+    c.ellipse(16, 104, 9, 8, HIDE, { tex: 0.8 }); c.ellipse(32, 108, 7, 5, HIDE);
+    for (const [x, y] of [[46, 108], [53, 110], [40, 111]]) c.ellipse(x, y, 3.4, 2.2, BRONZE, { bias: 0.3 });
+  }),
+  mirror: prop((c) => {
+    c.glow(48, 56, 46, '#c060ff', 0.25);
+    c.ellipse(48, 56, 28, 46, BRONZE, { tex: 0.5 });
+    c.ellipse(48, 56, 22, 39, ramp('#040408', '#0c0e1c', '#1a2038', '#2c3658', '#46587c'), { flat: 0.5, tex: 0.5 });
+    c.line(36, 34, 46, 24, '#a8c8e0', 200); c.line(34, 46, 40, 40, '#a8c8e0', 150);
+    skull(c, 49, 50, 2, ramp('#0c0e1c', '#1a2038', '#2c3658', '#46587c'), '#c8a0ff'); c.poly([[38, 66], [60, 66], [64, 90], [34, 90]], ramp('#0c0e1c', '#161c30', '#222a44'), { round: 6 });
+    skull(c, 48, 10, 1.6); c.poly([[34, 100], [62, 100], [70, 112], [26, 112]], STONE, { round: 4, tex: 0.8 });
   }),
   chest: prop((c) => chest(c, false)),
   chestopen: prop((c) => chest(c, true)),
@@ -744,9 +954,197 @@ function rage() {
   return c;
 }
 
+// The pictures of the tales told before an event: small scenes of 192 by 108, one for every step of the telling.
+const TW = 192, TH = 108;
+/** Puts one of the things of the events into a picture: the middle of it and its foot, and how large. */
+function stamp(c, thing, x, foot, size = 1) {
+  const p = new Fine(96, 112, c.S * size);
+  thing.draw(p);
+  const dx = Math.round(x * c.S - 48 * p.S), dy = Math.round(foot * c.S - 112 * p.S);
+  for (let py = 0; py < p.h; py++) for (let px = 0; px < p.w; px++) {
+    const from = (py * p.w + px) * 4, a = p.px[from + 3] / 255, tx = px + dx, ty = py + dy;
+    if (!a || tx < 0 || ty < 0 || tx >= c.w || ty >= c.h) continue;
+    const to = (ty * c.w + tx) * 4;
+    for (let k = 0; k < 3; k++) c.px[to + k] = Math.round(p.px[from + k] * a + c.px[to + k] * (1 - a));
+    c.px[to + 3] = 255;
+  }
+}
+/** The dead wood a tale plays in, with a clear floor in front; `gap` leaves the middle open. */
+function glade(seed, gap = 30, floor = 82) {
+  const c = new Fine(TW, TH, 10 / 3);
+  fade(c, 0, floor, ['#030705', '#0a1610', '#152c1f', '#2a5038'], 0, TW);
+  fade(c, floor, TH, ['#1c3022', '#101a12', '#080d09'], 0, TW);
+  for (const [count, base, high, thick, colors, at] of [
+    [20, floor - 3, 50, 1.6, ramp('#102a1c', '#163624', '#1d442e', '#265238'), 700],
+    [9, floor + 2, 84, 3.4, ramp('#06120c', '#0a1a11', '#0f2418', '#163020'), 800],
+  ]) for (let i = 0; i < count; i++) {
+    const x = (i + noise(i, seed + at)) * (TW / count);
+    if (Math.abs(x - TW / 2) > gap) trunk(c, x, base, high * (0.7 + noise(i, seed + 2) * 0.6), thick, colors, seed + at + i);
+  }
+  for (let i = 0; i < 9; i++) c.ellipse(noise(i, seed + 5) * TW, floor - 1 + noise(i, seed + 6) * 5, 24, 4, ramp('#16301f', '#1f4230', '#2a5540'), { tex: 1.6, grain: 3, seed: i, edge: false });
+  for (let i = 0; i < 26; i++) tuft(c, noise(i, seed + 7) * TW, floor + 4 + noise(i, seed + 8) * 22, seed + i);
+  for (let i = 0; i < 5; i++) wisp(c, noise(i, seed + 9) * TW, 14 + noise(i, seed + 10) * 48);
+  return c;
+}
+/** One who did not make it: leaning back where they fell, armour split. */
+function corpse(c, x, foot, s) {
+  const p = (dx, dy) => [x + dx * s, foot + dy * s];
+  for (const d of [1, 2]) { bone(c, ...p(2, -4 - d), ...p(18, -6 + d * 2), 2 * s); bone(c, ...p(18, -6 + d * 2), ...p(30, -1 + d), 1.8 * s); }
+  c.poly([p(-12, -2), p(-14, -24), p(-6, -31), p(6, -27), p(8, -4)], IRON, { round: 5 * s, tex: 0.8 });
+  c.poly([p(-13, -22), p(-19, -2), p(-9, -4)], RED, { round: 2, tex: 0.9 });
+  c.line(...p(-4, -28), ...p(1, -8), '#040406'); for (let i = 0; i < 4; i++) c.line(...p(-6, -22 + i * 4), ...p(3, -20 + i * 4), '#c4ba98');
+  bone(c, ...p(2, -24), ...p(14, -14), 1.8 * s); bone(c, ...p(14, -14), ...p(22, -6), 1.5 * s);
+  skull(c, ...p(-6, -38), 1.7 * s);
+  c.poly([p(-16, -40), p(-13, -49), p(-4, -50), p(3, -42), p(-6, -44)], IRON, { round: 3 * s });
+}
+const spear = (c, x0, y0, x1, y1) => { c.line(x0, y0, x1, y1, '#4a2e1c'); c.line(x0 + 1, y0, x1 + 1, y1, '#2e1c12'); spike(c, x1, y1, (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI, 9, 2.4, STONE, { bias: 0.4 }); };
+/** Eyes that watch from the dark. */
+const eyes = (c, x, y, color = '#ff5040') => { for (const d of [-1, 1]) { c.glow(x + d * 3, y, 4, color, 0.9); c.dot(x + d * 3, y, '#fff0e0'); } };
+
+const tales = {
+  // Fallen raider: stumbling over them, seeing what was done to them, what they carried.
+  'tale-raider-1': () => {
+    const c = glade(11);
+    c.ellipse(100, 94, 40, 9, SOIL, { tex: 1.2, grain: 3 });
+    skull(c, 112, 86, 2.2, BONE, GREEN);
+    for (let i = 0; i < 4; i++) c.tube([[80 + i * 4, 92], [76 + i * 4, 84], [82 + i * 4, 80], [86 + i * 4, 86]], 1.1, 0.8, BONE);
+    bone(c, 118, 96, 144, 90, 2.4); heap(c, 70, 98, 40, 8, 12);
+    // Your own boot, caught on it.
+    c.poly([[18, 108], [24, 84], [38, 82], [42, 96], [62, 99], [66, 108]], HIDE, { round: 6, tex: 0.7, grain: 3 });
+    c.line(22, 106, 64, 106, '#140c08'); c.ellipse(52, 101, 2, 2, BRONZE);
+    return c;
+  },
+  'tale-raider-2': () => {
+    const c = glade(23, 22);
+    deadTree(c, 74, 92, 76, 5, ramp('#0a0c08', '#1a1c14', '#2c2e22', '#44452f'));
+    corpse(c, 90, 94, 1.25);
+    spear(c, 118, 100, 176, 66);
+    heap(c, 56, 98, 30, 8, 24);
+    return c;
+  },
+  'tale-raider-3': () => {
+    const c = glade(31, 36);
+    corpse(c, 96, 84, 0.9);
+    stamp(c, things.purse, 50, 106, 0.78);
+    stamp(c, things.pack, 142, 108, 0.8);
+    return c;
+  },
+  // The shrine: candles in the wood, the blade and the stone, something that listens.
+  'tale-shrine-1': () => {
+    const c = glade(41, 40);
+    stamp(c, things.stone, 96, 88, 0.55);
+    for (let i = 0; i < 9; i++) { const d = i % 2 ? 1 : -1; candle(c, 96 + d * (22 + i * 5), 88 + i * 2, 4 + noise(i, 42) * 5, '#4ae892'); }
+    heap(c, 40, 102, 44, 10, 43); heap(c, 154, 102, 44, 10, 44);
+    return c;
+  },
+  'tale-shrine-2': () => {
+    const c = glade(47, 44);
+    c.glow(96, 56, 60, GREEN, 0.14);
+    stamp(c, things.stone, 130, 102, 0.8);
+    stamp(c, things.blade, 62, 104, 0.82);
+    return c;
+  },
+  'tale-shrine-3': () => {
+    const c = glade(53, 34);
+    c.glow(96, 42, 52, GREEN, 0.4);
+    c.ellipse(96, 40, 15, 19, ramp('#06301c', '#0c5a30', '#1c8a48', '#4fd08a'), { flat: 0.6, tex: 1.4, grain: 3, edge: false });
+    eyes(c, 96, 36, GREEN); c.ellipse(96, 50, 4, 5, IRON, { edge: false });
+    stamp(c, things.stone, 96, 108, 0.62);
+    return c;
+  },
+  // The hexed path: the fork, and what is carved by the ways.
+  'tale-path-1': () => {
+    const c = glade(61, 16);
+    for (const d of [-1, 1]) c.tube([[96, 112], [96 + d * 4, 96], [96 + d * 34, 88], [96 + d * 56, 80]], 13, 4, SOIL, { tex: 1.2, grain: 3 });
+    stamp(c, things.road, 96, 90, 0.5);
+    for (const d of [-1, 1]) for (let i = 0; i < 3; i++) wisp(c, 96 + d * (22 + i * 14), 84 - i * 3);
+    return c;
+  },
+  'tale-path-2': () => {
+    const c = glade(67, 8);
+    stamp(c, things.left, 52, 104, 0.8); stamp(c, things.right, 140, 104, 0.8);
+    eyes(c, 52, 72, '#c060ff'); eyes(c, 140, 74, '#ff8a3a');
+    return c;
+  },
+  // The reliquary: the mound it stands on, and the knock from inside.
+  'tale-reliquary-1': () => {
+    const c = glade(71, 40);
+    c.ellipse(96, 100, 62, 22, SOIL, { tex: 1.1, grain: 4 });
+    heap(c, 96, 96, 100, 20, 72);
+    stamp(c, things.reliquary, 96, 86, 0.6);
+    return c;
+  },
+  'tale-reliquary-2': () => {
+    const c = glade(73, 46);
+    stamp(c, things.reliquary, 96, 108, 0.92);
+    for (const d of [-1, 1]) for (const k of [0, 1, 2]) c.line(96 + d * (38 + k * 5), 62 + k * 9, 96 + d * (48 + k * 7), 58 + k * 11, '#e0b8ff', 220);
+    return c;
+  },
+  // Still water: the pool, the face in it, the glimmer below.
+  'tale-water-1': () => {
+    const c = glade(83, 40);
+    stamp(c, things.pool, 96, 108, 0.9);
+    return c;
+  },
+  'tale-water-2': () => {
+    const c = glade(89, 60, 30);
+    c.ellipse(96, 66, 84, 34, STONE, { tex: 0.9, grain: 4 });
+    c.ellipse(96, 64, 72, 27, ramp('#04100c', '#082018', '#0e3428', '#1c5a44', '#4ae892'), { flat: 0.45, tex: 0.3 });
+    // What looks back is not your face.
+    skull(c, 96, 60, 3.4, ramp('#06301c', '#0e3428', '#1c5a44', '#2c7a58', '#4fa878'), '#c8ffe0');
+    for (const [y, w] of [[50, 34], [70, 46], [80, 30]]) c.line(96 - w, y, 96 + w, y, '#4ae892', 90);
+    return c;
+  },
+  'tale-water-3': () => {
+    const c = glade(97, 60, 30);
+    c.ellipse(96, 68, 88, 36, STONE, { tex: 0.9, grain: 4 });
+    c.ellipse(96, 66, 76, 29, ramp('#04100c', '#082018', '#0e3428', '#1c5a44', '#4ae892'), { flat: 0.45, tex: 0.3 });
+    for (let i = 0; i < 22; i++) { const x = 58 + noise(i, 98) * 76, y = 56 + noise(i, 99) * 24; c.ellipse(x, y, 3, 1.6, BRONZE, { bias: 0.2 }); if (i % 4 === 0) { c.glow(x, y, 6, '#ffd040', 0.8); c.dot(x, y, '#fff6c0'); } }
+    for (let i = 0; i < 4; i++) c.tube([[128 + i * 6, 70], [124 + i * 5, 58], [118 + i * 5, 58], [114 + i * 5, 64]], 1.4, 0.8, BONE);
+    return c;
+  },
+};
+/** Raised, so that what a picture shows stands clear of the lines told below it. */
+function raise(c, by = 18) {
+  c.px.copyWithin(0, Math.round(by * c.S) * c.w * 4);
+  fade(c, TH - by, TH, ['#080d09', '#040605'], 0, TW);
+  for (let i = 0; i < 22; i++) tuft(c, noise(i, 911) * TW, TH - by + 3 + noise(i, 912) * (by - 4), i, '#2a3422');
+  return c;
+}
+// The others are each first seen from a distance among the trees, then close before one.
+['crone', 'cage', 'grave', 'cauldron', 'knight', 'dice', 'bonebell', 'lantern', 'raven', 'mushrooms', 'cart', 'mirror'].forEach((name, i) => {
+  tales[`tale-${name}-1`] = () => {
+    const c = glade(131 + i * 7, 30);
+    stamp(c, things[name], i % 2 ? 112 : 82, 90, 0.48);
+    return c;
+  };
+  tales[`tale-${name}-2`] = () => {
+    const c = glade(137 + i * 11, 40);
+    stamp(c, things[name], 96, 108, 0.92);
+    return c;
+  };
+});
+// The trader's stall seen from the way, before one is there.
+tales['tale-trader'] = () => {
+  const c = glade(409, 44);
+  c.glow(96, 62, 46, '#ffb040', 0.22);
+  c.poly([[74, 50], [118, 50], [118, 82], [74, 82]], ramp('#080504', '#140c08', '#22160e', '#301f14'), { round: 2, tex: 0.6 });
+  c.poly([[89, 78], [91, 62], [96, 58], [101, 62], [103, 78]], ramp('#08060a', '#181020', '#261a30', '#382844', '#4c3a58'), { round: 5, tex: 0.8 });
+  for (const d of [-1, 1]) { c.glow(96 + d * 2, 65, 3, '#ffd040', 0.9); c.dot(96 + d * 2, 65, '#fff0c0'); }
+  c.poly([[68, 48], [96, 40], [124, 48], [122, 55], [113, 52], [104, 57], [96, 51], [88, 57], [79, 52], [70, 55]], RED, { round: 3, tex: 0.9 });
+  c.poly([[72, 74], [120, 74], [118, 86], [74, 86]], HIDE, { round: 3, tex: 0.8 });
+  for (const x of [72, 120]) { c.glow(x, 62, 11, '#ffb040', 0.6); c.ellipse(x, 62, 2, 3, WARM, { flat: 0.8 }); }
+  for (const x of [80, 112]) candle(c, x, 74, 5);
+  return c;
+};
+// The stage for what comes of a choice: the game puts the thing on it.
+tales['tale-after'] = () => glade(311, 52);
+for (const [name, paint] of Object.entries(tales)) save(name, raise(paint()), 1);
+
 save('sky', sky()); save('ground', ground()); save('far', far(), 4);
 save('gate', gateWall()); save('door', door()); save('cracks', cracks()); save('beyond', beyond());
 save('wood', wood()); save('woodmid', woodmid()); save('woodground', woodground());
+save('splash', splash(), 2);
 save('camp', camp()); save('shop', shop()); save('mouth', mouth(), 6);
 for (const [name, c] of Object.entries(things)) save(name, c, 3);
 for (const [name, colors] of Object.entries(BREWS)) save(`flask-${name}`, flask(colors), 4);

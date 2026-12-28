@@ -1,6 +1,7 @@
 // Gets everything ready before it is shown, so that nothing pops in or stutters on the first visit: behind the loading
 // screen all pictures are fetched and unpacked, and whatever is painted by the game itself is painted.
 import { floorInfo, isSummit } from '../game/floors';
+import { raidsOpen } from '../game/raid';
 import type { GameState } from '../game/state';
 import { RARITIES } from '../game/relics';
 import { RELIC_KINDS, type RelicKind } from '../game/relicNames';
@@ -10,6 +11,7 @@ import { prepareOssuary } from './gfx/raid/ossuary';
 import { fetched, forget } from './gfx/pictures';
 import { orbit } from './gfx/monster/effects';
 import { paintAhead } from './pixel/painter';
+import { prepareBossTheme } from './sound';
 import { dropArtOf } from './RelicDrop.svelte';
 import { iconOf } from './RelicIcon.svelte';
 import { loopOf } from './RelicSlot.svelte';
@@ -64,7 +66,7 @@ export function loadAll(save: GameState, onProgress: (share: number) => void): P
   waits.push(...paintAhead(save.gear, save.look, save.equipped));
   let arrived = 0;
   for (const wait of waits) void wait.then(() => onProgress(++arrived / waits.length));
-  return Promise.race([Promise.all(waits).then(() => Promise.all(Object.values(files).map((url) => unpack(url)))).then(() => paintScenes(save)).then(() => prepareOssuary()).catch(() => {}), new Promise<void>((done) => setTimeout(done, PATIENCE))]);
+  return Promise.race([Promise.all(waits).then(() => Promise.all(Object.values(files).map((url) => unpack(url)))).then(() => paintScenes(save)).then(() => prepareOssuary()).then(() => (save.raid.run || raidsOpen(save) ? prepareBossTheme() : undefined)).catch(() => {}), new Promise<void>((done) => setTimeout(done, PATIENCE))]);
 }
 
 /** The hero as made just now, before the game shows them. */

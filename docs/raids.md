@@ -21,7 +21,7 @@ Von Hand im Kampf benutzt.
 ## Gatekeeper
 - 3–5 Minuten, viele HP, wenig Schaden, der langsam wächst. Eine lange HP-Leiste in drei Dritteln = drei Phasen mit
   kurzer Pause dazwischen; Schaden stoppt an der Grenze. Phase 2 bringt einen zweiten, Phase 3 einen dritten Angriff.
-- Angekündigte Angriffe mit Quicktime-Event (Leertaste/Klick): perfekt = 0, gut = halber, verpasst = voller Schaden.
+- Angekündigte Angriffe mit Quicktime-Event (Leertaste/Klick): perfekt = 0, gut = ein Drittel (`RAID.goodShare`), verpasst = voller Schaden.
   Ein voller Treffer tötet nicht allein. Ein Wanken nach perfekten Antworten gibt es nicht mehr.
   Bellwarden: jeder Angriff ein eigener Rhythmus (`rhythms`), je Schlag ein Kreis: Third Toll drei gleichmäßige
   Schläge, Grave Quake zwei Doppelschläge, Death Knell einer, Pause, drei schnelle. „Perfect“ nur, wenn alle perfekt
@@ -41,22 +41,56 @@ Niveau der 10er-Bosse. Eigene Auftritts-Sounds und Umgebungsklang.
 | 2 | The Festering Deep: lebende Höhle, Sporen, Säure | The Plague Shepherd |
 | 3 | The Chained Abyss: zerbrochene Felsen über dem Nichts, glühende Ketten | The Jailer |
 
+## Ankunft
+Beim Betreten zeigt ein Vollbild das Gebiet (`RaidSplash.svelte`, `splash.png`) mit Name und eigenem Thema
+(`playVista`); ein Klick geht weiter, sonst nach 11 s. Bisher nur für Raid 1.
+
+## Weg und Events
+Sechs Abschnitte mit je vier Schritten und einem Feuer: ein oder zwei Kämpfe, der Rest Events, höchstens ein Händler
+in zwei Abschnitten. 17 Events, in einem Run kommt keins doppelt. Manche Wahl endet im Hinterhalt (`fight`), was
+sich erst nach der Wahl zeigt; jede Wahl wird nacherzählt, mit bewegter Szene
+und Ton (`RaidScene.svelte`, `raidScenes.ts`, `playFate`).
+
+## Karte
+Am rechten Bildrand liegt der Weg als Pergamentstreifen von unten nach oben (`RaidMap.svelte`): Gegangenes rot
+nachgezogen, der Standort eingekreist („You Are Here“). Jeder Raid braucht eigene Landmarken (`raidMaps.ts`);
+bisher hat sie nur Raid 1.
+
+## Erzähler
+Der Raid wird erzählt wie in einem Textadventure (`raidTales.ts`, `Narrator.svelte`): Text am unteren Bildrand,
+bei Events über einem Vollbild je Schritt (`tale-*.png`). Ein Klick irgendwo schreibt den Text zu Ende, der nächste
+geht weiter. Events, Monster und Torwächter warten auf den Klick
+(`holdRaid`; ohne Bildschirm, also im Simulator, geht es sofort los). Monster in zwei Schritten: erst hört man sie
+nur, nach dem Klick erscheinen sie, dann werden sie beschrieben. Weg,
+Der Händler wird wie ein Event vorgestellt, ehe seine Ware zu sehen ist. Truhe, Lager und Tor erzählen oben mit, ohne
+aufzuhalten. „Move on“ (beim Event, Händler und an der Truhe) läuft gleich weiter, ohne Zwischenhalt. Die Folgen einer Wahl werden nicht verraten.
+
 ## Ablauf eines Kampfs
 Jeder Gegner erscheint erst (Monster 2,5 s, Gatekeeper 4 s) und fällt sichtbar (2,2 s / 3,5 s); in der Zeit schlägt
 niemand zu und weder Skills noch Tränke wirken (`RAID.spawn`, `RAID.dying`). Truhen fallen vom Himmel. „Walk on“ und
 das Rasten laufen hinter einer Schwarzblende.
 
-Der Gatekeeper hat je Phase eine eigene Gestalt (grün, orange, rot) und verwandelt sich in der Phasenpause (4 s).
+Der Gatekeeper hat je Phase eine eigene Gestalt (grün, orange, rot) und verwandelt sich in der Phasenpause (7,2 s und 8,4 s,
+so lange wie man ihn dabei hört; die Kampfmusik schweigt solange). Beim Erscheinen hört man, wie er sich zusammensetzt; erst wenn er ganz steht,
+lacht er, und danach beginnt der Dialog. Während er lacht (beim Banner und bei jedem
+Wechsel) reißt er das Maul auf, hält sich den Bauch und wirft am Ende den Kopf zurück (Streifen `bellwarden*laugh`).
+Von den drei Lebensbalken zeigt nur der laufende seine Zahlen; die noch kommenden sind rotgrau und in Ketten gelegt.
+Ein abgearbeiteter Balken reißt und fällt in Scherben heraus; zurück bleibt ein durchsichtiger, brüchiger Rahmen; beim Phasenwechsel springt das Schloss des nächsten auf und sprengt die Ketten.
 Getragene Tränke lassen sich jederzeit wegwerfen. Monster: doppelte HP, Schlag 1,44 statt 1,8 (gemessen mit dem
 Teststand: 25 s statt 9 s je Kampf, rund 17 % HP Verlust statt 0 %).
 
 Auf dem Weg (Laufen, Events, Händler) läuft leise eine ruhige Musik ohne Trommeln (Harfe, gehaltene Töne, ab und zu
-eine Flöte), bei Monsterkämpfen ein eigenes treibendes Stück (Bass im Galopp, Schlagzeug, Horn). Am Lagerfeuer spielt eine eigene, warme Melodie in
+eine Flöte), bei Monsterkämpfen ein gehetztes Stück in d-Moll (Streicher im doppelten Tempo, schwere Trommeln, Chor,
+eine Klagemelodie, ab und zu eine Glocke und ein Schrei). Am Lagerfeuer spielt eine eigene, warme Melodie in
 Dur, mit Knistern und Grillen (`setWildTheme`, `setAmbience`).
 
-Nach dem Spawn steht 7,2 s ein Banner, solange sein eigenes Thema spielt, mit dem Namen des Gatekeepers (`RAID.herald`), erst dann beginnt der Kampf.
-Während des Kampfs läuft eine längere Fassung des Themas leiser in Schleife, je Phase schneller
-(`setBattleTheme`). Ab Phase 2 singt eine Geisterstimme dazu, in Phase 3 eine zweite und ein Cembalo. Seine Flammen lodern hörbar (`setFire`), je Phase lauter und wilder.
+Während der Gatekeeper sich erhebt und spricht, liegt nur eine leise, dünne Bedrohung darunter (tiefer Ton,
+langsamer Herzschlag, eine Stimme, ferne Glocke). Erst wenn der Dialog weggeklickt ist, steht 8 s ein Banner, solange sein eigenes Thema spielt, mit dem Namen des Gatekeepers (`RAID.herald`), erst dann beginnt der Kampf.
+Während des Kampfs läuft sein Kampfthema (`setBattleTheme`): d-Moll, Chöre, große Schläge und ein Galopp, je Phase
+schneller und lauter. Phase 1 ist bewusst schlank; ab Phase 2 kommen Chorschläge, ein zweiter Chor mit eigener
+Melodie und rennende Streicher dazu, in Phase 3 ein dritter Chor, seine Glocken und Trommeln ohne Lücke. Weil das
+zu viel ist, um es beim Spielen zu erzeugen, wird jede Phase vorab als Schleife berechnet (`prepareBossTheme`, etwa
+5 s): hinter dem Ladebildschirm, sobald Raids offen sind, sonst beim Betreten des Raids.
 
 Ein angekündigter Schlag: großer Zielkreis in der Bildmitte, der im Antwortfenster grün aufleuchtet; die Glocken
 läuten an allen anderen Kampfgeräuschen vorbei. Trifft er, fällt je nach Schlag die große Glocke, brechen
@@ -68,3 +102,18 @@ wird das Totengesicht durchgeschnitten; der Held springt zur Seite, der Gatekeep
 `scripts/pixel/ossuary.mjs` (Figuren), `ossuaryScenes.mjs` (Orte), `src/ui/gfx/raid/ossuary.ts` (Szene), Sounds in
 `sound.ts`, Stationen als anklickbare Dinge in `RaidStop.svelte` (keine Textkästen), Ambient-Sound und eigene Schreie je
 Gegner. 3. Nach OK Raids 2 und 3.
+
+## Der Bellwarden
+
+- Er hat nie weniger Leben, als die Schläge des Helden in 4 Minuten austeilen (`RAID.bossMinSeconds`), egal wie
+  überlevelt man ist.
+- Jeder normale Treffer nimmt mindestens 2 % der maximalen HP (`RAID.bossBite`), egal wie viel der Held blockt;
+  Tränke und Wards mildern ihn weiter.
+- **Toll of the Living** (`raidToll`): Sein Schaden hängt an den aktuellen Lebenspunkten: × 1,5 bei voll, × 1,0 bei
+  halb, × 0,7 nahe null. Gilt für Angriffe und Quick-Time-Schläge. Über der halben Leiste glüht die Glocke in seiner Brust rot,
+  der Lebensbalken des Helden leuchtet mit und darüber steht, mit wie viel Prozent er gerade trifft.
+- Ein Quick-Time-Schlag meldet sich laut und auffällig, ohne das Bild zu verdunkeln oder andere Töne zu dämpfen: Name
+  auf rotem Streifen, Kreise (der nächste etwas heller, um jeden ein
+  Schein: gold, wo der Ring „Perfect“ ist, grün, wo er „Good“ ist, der Kreis selbst leuchtet dann grün und im Perfect-Fenster gelb; nach jedem Druck fliegt ein Funke zum nächsten;
+  schnell aufeinander folgende Schläge (bis 0,3 s Abstand) teilen sich einen Kreis mit doppeltem Rand, mit einem Ring je
+  Schlag und dem Zähler „×2“/„×3“), die beim Erscheinen aufblitzen (ohne zu wachsen, damit man das Timing am Ring liest), der Ring kommt von weit außen.

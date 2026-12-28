@@ -9,6 +9,7 @@ function reviveRun(data: any): RaidRun {
   return {
     ...data,
     hp: decimal(data.hp),
+    seen: Array.isArray(data.seen) ? data.seen : [],
     coins: decimal(data.coins),
     xp: decimal(data.xp),
     hero: reviveHero(data.hero),
