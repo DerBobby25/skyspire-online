@@ -5,7 +5,7 @@ Erster Endgame-Bereich, frei nach dem Boss von Floor 100. Der Turm steht währen
 ## Ablauf
 - Fester Weg je Raid: sechs Abschnitte zu drei Schritten, nach jedem ein Lagerfeuer (nur heilen), dann der Gatekeeper.
   Die ersten drei führen durch den Totenwald (im dritten schimmert das Gate durch), in den letzten drei kommt es näher.
-  Monster werden je Abschnitt stärker: +10 % HP und +8 % Schlag (`RAID.perSection`), Abschnitt 6 also 1,5- und 1,4-fach.
+  Monster werden je Abschnitt stärker: +14 % HP und +8 % Schlag (`RAID.perSection`), Abschnitt 6 also 1,7- und 1,4-fach.
 - Schritte: Monster, Event, Shop. Keine Elites, keine Dungeon-Buffs. Jeder Abschnitt hat einen Kampf, je Raid
   zwei bis drei Shops, höchstens einer je Abschnitt, keiner im ersten.
 - Raids laufen nacheinander. Nach jedem Gatekeeper: Lagerfeuer und Wahl zwischen weitergehen und mit Beute gehen.

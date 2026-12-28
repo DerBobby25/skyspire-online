@@ -405,9 +405,10 @@
     }
     return spots;
   }
-  let blowId = $derived(blow?.id ?? 0);
+  // Named by the fight as well: each fight counts its blows anew, and the spots of the last one must not stay.
+  let blowKey = $derived(`${view.raid.run?.at}:${blow?.id}:${circles.length}`);
   let spots = $derived.by(() => {
-    void blowId;
+    void blowKey;
     return untrack(() => scatter(circles.length));
   });
   const HOW = { timed: 'Press SPACE as the ring closes', double: 'Press SPACE twice, as each ring closes', hold: 'Hold SPACE, let go as the ring closes' };

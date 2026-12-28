@@ -16,7 +16,7 @@ const S = 4 / 3;
 const PAD = 12, FRAMES = 8;
 const MONSTERS = [['reaver', 200, 168, 158], ['wraith', 200, 168, 158], ['hound', 200, 168, 158], ['executioner', 200, 168, 158]] as const;
 /** The gatekeeper has a shape of its own for each phase, and an aura in the colour of its fire. */
-const KEEPERS = [['bellwarden', 300, 212, 200], ['bellwarden2', 300, 212, 200], ['bellwarden3', 300, 212, 200]] as const;
+const KEEPERS = [['bellwarden', 340, 248, 236], ['bellwarden2', 340, 248, 236], ['bellwarden3', 340, 248, 236]] as const;
 const AURAS: Record<string, string> = { bellwarden2: '#c86a10', bellwarden3: '#d01820' };
 /** How long it takes to change from one to the next, in milliseconds. */
 const TURN = 4000;

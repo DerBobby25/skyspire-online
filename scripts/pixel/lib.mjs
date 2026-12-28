@@ -14,13 +14,18 @@ export class Fine extends Canvas {
   constructor(w, h, S, pad = 0) {
     super(Math.ceil(w * S), Math.ceil(h * S), Math.round(pad * S));
     this.S = S;
+    /** Where the drawing's own corner lies, for a figure that reaches beyond the measures it was drawn in. */
+    this.dx = 0;
+    this.dy = 0;
   }
-  dot(x, y, color) { super.dot(x * this.S, y * this.S, color); }
-  line(x0, y0, x1, y1, color, alpha) { const S = this.S; super.line(x0 * S, y0 * S, x1 * S, y1 * S, color, alpha); }
-  glow(x, y, r, color, strength) { const S = this.S; super.glow(x * S, y * S, r * S, color, strength); }
-  ellipse(x, y, rx, ry, colors, opts = {}) { const S = this.S; super.ellipse(x * S, y * S, rx * S, ry * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
-  tube(points, r0, r1, colors, opts = {}) { const S = this.S; super.tube(points.map(([x, y]) => [x * S, y * S]), r0 * S, r1 * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
-  poly(points, colors, opts = {}) { const S = this.S; super.poly(points.map(([x, y]) => [x * S, y * S]), colors, { ...opts, round: (opts.round ?? 4) * S, grain: (opts.grain ?? 5) * S }); }
+  X(x) { return (x + this.dx) * this.S; }
+  Y(y) { return (y + this.dy) * this.S; }
+  dot(x, y, color) { super.dot(this.X(x), this.Y(y), color); }
+  line(x0, y0, x1, y1, color, alpha) { super.line(this.X(x0), this.Y(y0), this.X(x1), this.Y(y1), color, alpha); }
+  glow(x, y, r, color, strength) { super.glow(this.X(x), this.Y(y), r * this.S, color, strength); }
+  ellipse(x, y, rx, ry, colors, opts = {}) { const S = this.S; super.ellipse(this.X(x), this.Y(y), rx * S, ry * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
+  tube(points, r0, r1, colors, opts = {}) { const S = this.S; super.tube(points.map(([x, y]) => [this.X(x), this.Y(y)]), r0 * S, r1 * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
+  poly(points, colors, opts = {}) { const S = this.S; super.poly(points.map(([x, y]) => [this.X(x), this.Y(y)]), colors, { ...opts, round: (opts.round ?? 4) * S, grain: (opts.grain ?? 5) * S }); }
 }
 
 /** A PNG file from raw RGBA pixels. */

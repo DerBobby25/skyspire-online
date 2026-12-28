@@ -287,6 +287,9 @@ function executioner(c, f) {
 // shoulders, a great bell swings from a chain in its fist, and its chest is a belfry full of cold fire.
 function bellwarden(c, f, rage = 0, laughing = false) {
   burnAs(rage);
+  // Its spikes, wings and flames reach well beyond the 300 by 212 it is measured in: the frame is that much larger.
+  c.dx = 20;
+  c.dy = 36;
   // The angrier, the more it heaves and the wilder its bells swing.
   // Laughing, its jaws snap open and shut from one picture to the next and its shoulders jump with every bark.
   const beat = Math.round(f * 2) % 8, gape = [4, 17, 6, 20, 4, 18, 9, 23][beat];
@@ -412,5 +415,5 @@ function bellwarden(c, f, rage = 0, laughing = false) {
   burnAs(0);
 }
 
-build('ossuary', [['reaver', reaver, 200, 168], ['wraith', wraith, 200, 168], ['hound', hound, 200, 168], ['executioner', executioner, 200, 168], ['bellwarden', bellwarden, 300, 212], ['bellwarden2', (c, f) => bellwarden(c, f, 1), 300, 212], ['bellwarden3', (c, f) => bellwarden(c, f, 2), 300, 212],
-  ...['', '2', '3'].map((n, rage) => [`bellwarden${n}laugh`, (c, f) => bellwarden(c, f, rage, true), 300, 212])], 4 / 3);
+build('ossuary', [['reaver', reaver, 200, 168], ['wraith', wraith, 200, 168], ['hound', hound, 200, 168], ['executioner', executioner, 200, 168], ['bellwarden', bellwarden, 340, 248], ['bellwarden2', (c, f) => bellwarden(c, f, 1), 340, 248], ['bellwarden3', (c, f) => bellwarden(c, f, 2), 340, 248],
+  ...['', '2', '3'].map((n, rage) => [`bellwarden${n}laugh`, (c, f) => bellwarden(c, f, rage, true), 340, 248])], 4 / 3);

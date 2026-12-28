@@ -23,15 +23,15 @@ export const RAID = {
   /** How often a won fight leaves a chest with a potion behind. */
   chest: 0.45,
   /** Enemy strength relative to a tower monster of the raid's floor. */
-  hp: { monster: 28, boss: 504 },
+  hp: { monster: 34, boss: 504 },
   damage: { monster: 1.44, boss: 1 },
   /**
    * Heroes of the same floor differ many times over in damage, so enemy health follows the hero's for the larger part:
    * `heroShare` of it (0: fixed by the floor, 1: every fight takes the same time). At 1 a fight lasts `seconds`.
    */
-  seconds: { monster: 120, boss: 720 },
+  seconds: { monster: 145, boss: 720 },
   /** How much stronger the monsters of each section are than those of the first, per section. */
-  perSection: { hp: 0.1, damage: 0.08 },
+  perSection: { hp: 0.14, damage: 0.08 },
   /** The stretches of the way, each ending at a fire. The first half leads through the forest. */
   sections: 6,
   heroShare: 0.7,
