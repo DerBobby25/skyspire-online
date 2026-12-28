@@ -67,7 +67,7 @@
       target: '.tools',
       title: 'Currencies and tools',
       text: [
-        'Your coins and Aether, which you spend in the Shop, then the system log and the settings.',
+        'Your coins and Aether, which you spend in the Shop, then your chronicle and the settings.',
         'Behind the gear button are the volume of each sound, and Export save and Import save to move your progress to another device.',
       ],
     },

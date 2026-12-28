@@ -13,6 +13,7 @@
   import { motion } from './motion.svelte';
   import Intro from './Intro.svelte';
   import Tour from './Tour.svelte';
+  import Chronicle from './Chronicle.svelte';
   import HeroDialog from './HeroDialog.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
   import { onMount } from 'svelte';
@@ -315,7 +316,6 @@
   const FLASH_GAP = 1500;
   /** Counts level-up flashes; each new value restarts the animation. */
   let levelFlash = $state(0);
-  let showLog = $state(false);
   let lastLevel = game.level;
   let lastFlash = -FLASH_GAP;
 
@@ -435,7 +435,10 @@
   }
 
   function exportSave() {
-    prompt('Copy your save:', btoa(serialize(game)));
+    const text = btoa(serialize(game));
+    // A long save may be cut short in the box, so it goes to the clipboard as well.
+    void navigator.clipboard?.writeText(text).catch(() => {});
+    prompt('Copy your save (it is in your clipboard too):', text);
   }
 
   function importSave() {
@@ -551,7 +554,7 @@
     <div class="tools">
       <CurrencyPlate kind="coins" amount={format(view.coins)} />
       <CurrencyPlate kind="aether" amount={String(aether(view))} />
-      <button aria-label="System log" title="System log" aria-pressed={showLog} class={["icon-button", { on: showLog }]} onclick={() => (showLog = !showLog)}><Icon name="page" size="1.45em" /></button>
+      <Chronicle {view} />
       <Settings onexport={exportSave} onimport={importSave} onreset={reset} />
       {#if !warming}
   <Intro first={!toured} ontour={() => tour?.start()} />
@@ -745,15 +748,6 @@
     <Relics {view} {act} />
   </section>
 
-  {#if showLog}
-    <section class="panel log">
-      <h2>System log</h2>
-      <ul>
-        {#each view.log as line}<li>{line}</li>{/each}
-      </ul>
-    </section>
-  {/if}
-
 </main>
 
 {#if !warming}
@@ -787,7 +781,6 @@
   small { color: var(--muted); }
   p { margin: 0; }
   .tools { display: flex; align-items: center; gap: 1rem; }
-  .icon-button { display: flex; align-items: center; justify-content: center; width: 39px; height: 34px; padding: 0; }
   .on { border-color: var(--accent); }
   nav { display: flex; gap: 0.3rem; }
   nav .on { background: var(--accent); color: var(--bg); font-weight: 600; }
@@ -840,8 +833,6 @@
   .gear { grid-column: 1; grid-row: 3; align-self: stretch; }
   /* As tall as the panels beside it: it takes its rows' height and scrolls within. */
   .relics { grid-column: 2; grid-row: 2 / span 2; align-self: stretch; contain: size; overflow: auto; }
-  /* The log slides over the right edge, so opening it moves nothing. */
-  .log { position: fixed; z-index: 25; top: 4.5rem; right: 1rem; bottom: 1rem; width: 20rem; background: var(--panel); box-shadow: 0 10px 40px #000a; }
   /* Fixed, so three sword arts never resize the row. */
   .profile { height: calc(31rem + var(--room) + var(--grow)); }
   .monster { flex: 1; min-height: 0; }
@@ -910,9 +901,6 @@
   .tile:last-child:not(:first-child) .tip { left: auto; right: 0; translate: none; }
   /* Not after a mouse click, so the tooltip does not stay in the way of what is under it. */
   .tile:hover .tip, .tile:has(:focus-visible) .tip { display: block; }
-  ul { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted); flex: 1; min-height: 0; overflow: auto; }
-  li { padding: 0.15rem 0; }
-  li:first-child { color: var(--text); }
   @media (min-width: 1700px) {
     main { grid-template-columns: minmax(20rem, calc(23.5rem + var(--grow) * 0.65)) minmax(23rem, calc(28rem + var(--grow) * 0.65)) minmax(24rem, 1fr) 6rem; }
   }

@@ -10,6 +10,7 @@ export const MAX_CATCH_UP = 3600;
 
 /** The tower stands still during a dungeon run. */
 export function advance(s: GameState, dt: number, now: number): void {
+  s.history.play += dt;
   if (inDungeon(s)) dungeonTick(s, dt, now);
   else tick(s, dt);
 }

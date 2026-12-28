@@ -1,4 +1,4 @@
-/** What each version brought, newest first. A new minor version needs an entry here for players to hear of it. */
+/** What each version brought, newest first. A version with an entry here is told to players when they reach it. */
 export interface Release {
   version: string;
   title: string;
@@ -6,6 +6,47 @@ export interface Release {
 }
 
 export const RELEASES: Release[] = [
+  {
+    version: '0.4.1',
+    title: 'The Lords of the Spire Update',
+    sections: [
+      {
+        heading: 'A lord on every tenth floor',
+        items: [
+          'The last floor of every area now has a lord of its own, with a new name, a new figure and a dark aura: from Elderthorn to the Prime Architect.',
+          'They are announced by their own horns, behind a gate crowned with thorns and fire.',
+          'At the summit, Aethon now sits enthroned as king of the tower.',
+        ],
+      },
+      {
+        heading: 'Boss fights without a clock',
+        items: [
+          'The boss timer is gone. Instead, bosses start a little weaker and hit harder and harder the longer a fight lasts. Dungeon monsters do the same, in place of their rage.',
+          'So HP, regeneration and block now decide how long you have. Watch the enemy\'s attack: it flashes as it rises.',
+          'Forced March and World Walker now slow that growth.',
+        ],
+      },
+      {
+        heading: 'A tougher, slower climb',
+        items: [
+          'Bosses hit harder, the lords most of all, healing is weaker against them and evasion cannot dodge them as often.',
+          'Levels take longer and overkill carries you up fewer floors, so dungeons and souls matter more. Dungeons grant fewer level-ups.',
+          'Crescent Cleave is far weaker against bosses.',
+          'New relic effects: HP regeneration and boss resistance.',
+          'Reloading no longer heals you, resets cooldowns or ends a boss fight, and dungeons cannot be entered during one.',
+        ],
+      },
+      {
+        heading: 'A new name and a clearer view',
+        items: [
+          'The game is now called Skyspire, with a new sign to match.',
+          'Boss names glow, dungeon fights show the enemy\'s numbers, and bosses are announced by a sound.',
+          'The boxes of the tower let you see more of the hall.',
+          'The system log made way for the Chronicle: your time played and when you cleared which floors and dungeons. The record stays in your save.',
+        ],
+      },
+    ],
+  },
   {
     version: '0.4.0',
     title: 'The Dungeoneering Update',
@@ -154,11 +195,9 @@ export const allNews = (now: string, releases: Release[] = RELEASES): Release[] 
   releases.filter((r) => compare(r.version, now) <= 0);
 
 /**
- * What a player who last heard of `seen` should be told on reaching `now`: every release since, but only if
- * at least the middle number has risen. Patches alone are not worth a dialog.
+ * What a player who last heard of `seen` should be told on reaching `now`: every release since, patches included. A
+ * version without a note of its own says nothing.
  */
 export function newsSince(seen: string, now: string, releases: Release[] = RELEASES): Release[] {
-  const [was, is] = [parts(seen), parts(now)];
-  if (!(is[0]! > was[0]! || (is[0] === was[0] && is[1]! > was[1]!))) return [];
   return releases.filter((r) => compare(r.version, seen) > 0 && compare(r.version, now) <= 0);
 }

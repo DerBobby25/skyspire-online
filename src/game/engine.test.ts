@@ -1,3 +1,4 @@
+import { advance, STEP } from './loop';
 import Decimal from 'break_infinity.js';
 import { describe, expect, it } from 'vitest';
 import { bossRamp, BALANCE, afterBlock, bossMaxHp, enemyBlock, enemyDamage, enemyEvasion, killCoins, missChance } from './balance';
@@ -527,7 +528,7 @@ describe('version', () => {
       expect(isOutdated(s.appVersion)).toBe(true);
       expect(isOutdated(deserialize(serialize(s)).appVersion)).toBe(true);
     }
-    for (const recent of [APP_VERSION, '0.2.0', '1.0.0']) expect(deserialize(stored(recent)).appVersion).toBe(APP_VERSION);
+    for (const recent of [APP_VERSION, '0.5.0', '1.0.0']) expect(deserialize(stored(recent)).appVersion).toBe(APP_VERSION);
     // A limit that reaches the running version would tell every new game to start over.
     expect(isOutdated(APP_VERSION)).toBe(false);
   });
@@ -627,5 +628,30 @@ describe('skill tree', () => {
     while (!s.fight.saved) tick(s, 0.1);
     expect(s.respawn).toBe(0);
     while (s.respawn === 0) tick(s, 0.1);
+  });
+});
+
+describe('the record of a climb', () => {
+  it('notes a cleared floor and survives a reload', () => {
+    const s = newGame();
+    s.highestFloor = s.floor = 4;
+    s.exploration = 1000;
+    s.gear.blade = 200;
+    challengeBoss(s);
+    for (let i = 0; i < 200 && s.highestFloor === 4; i++) advance(s, STEP, 0);
+    expect(s.history.floors.map((row) => row[0])).toEqual([5]);
+    expect(s.history.bosses.map((row) => row.slice(0, 2))).toEqual([[4, 1]]);
+    expect(s.history.builds.map((b) => b.floor)).toEqual([5]);
+    const back = deserialize(serialize(s));
+    expect(back.history.floors).toEqual(s.history.floors);
+    expect(back.history.play).toBeCloseTo(s.history.play);
+    expect(back.history.sessions).toHaveLength(1);
+  });
+
+  it('starts empty for a save without one', () => {
+    const data = JSON.parse(serialize(newGame()));
+    delete data.history;
+    data.highestFloor = 30;
+    expect(deserialize(JSON.stringify(data)).history.from).toBe(30);
   });
 });

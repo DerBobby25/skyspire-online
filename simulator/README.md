@@ -4,6 +4,11 @@ Spielt das Spiel tausende Male ohne Bildschirm und sagt, wie es läuft: wie schn
 kosten, wo sie hängen bleiben und was Exploits bringen. Die Bots rufen die Funktionen des Spiels selbst auf, es gibt
 also **keine zweite Version der Regeln**.
 
+## Echte Spielstände
+
+Jeder Save führt eine Chronik (`src/game/history.ts`): Floors, Bosskämpfe, Dungeons und alle fünf Floors die Ausrüstung.
+`node simulator/cli.mjs savereport <datei>` zeigt sie, mit `--json` vollständig. Saves bleiben außerhalb des Repos.
+
 ## Dokumente
 
 | Datei | Inhalt |

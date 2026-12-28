@@ -4,6 +4,7 @@ import {
   killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
 import { inDungeon } from './dungeon';
 import { floorInfo, isSummit } from './floors';
+import { noteBoss, noteFloor } from './history';
 import {
   BOSS_DROP_CHANCE, DROP_CHANCE, INVENTORY_SIZE, LEGENDARY, MYTHIC, promoted, RARITIES, RELIC_SLOTS, relicScore, rerolled, rollRelic, sellPrice, type Relic,
 } from './relics';
@@ -59,7 +60,10 @@ export function goToFloor(s: GameState, floor: number): void {
   const target = Math.min(Math.max(1, Math.floor(floor)), s.highestFloor);
   s.retreated = false;
   if (target === s.floor) return;
-  if (s.fight.isBoss) s.bossCooldown = BALANCE.bossRetryDelay;
+  if (s.fight.isBoss) {
+    noteBoss(s, -1, s.fight.enemyHp.div(s.fight.enemyMaxHp).toNumber());
+    s.bossCooldown = BALANCE.bossRetryDelay;
+  }
   s.floor = target;
   s.fight = newFight(target);
   s.wait = 0;
@@ -89,6 +93,7 @@ function freeSlot(inventory: Relic[]): number {
 
 /** Takes in a new relic: sells it, equips it into a free slot, or stores it. */
 export function collectRelic(s: GameState, relic: Relic): void {
+  s.history.totals.relics[relic.rarity]!++;
   const name = `${relic.name} (${RARITIES[relic.rarity]!.name}, Lv ${relic.level})`;
   if (relic.rarity <= s.autoSell) {
     s.coins = s.coins.plus(sellPrice(relic));
@@ -140,6 +145,8 @@ function winFight(s: GameState, count: number): void {
   gainXp(s, reward.xp.times(count));
   if (count > 1) addHit(s, 'enemy', new Decimal(count), false, 'overkill');
   if (stats.soul.devour) s.heroHp = Decimal.min(stats.maxHp, s.heroHp.plus(stats.maxHp.times(stats.soul.devour)));
+  s.history.totals.kills += count;
+  if (boss) noteBoss(s, 1, s.heroHp.div(stats.maxHp).toNumber());
   if (boss && isSummit(s.floor)) {
     if (!repeat) dropMythic(s);
   } else dropRelics(s, boss, count, stats.dropFactor);
@@ -149,6 +156,7 @@ function winFight(s: GameState, count: number): void {
   } else if (boss) {
     addLog(s, `Floor ${s.floor} cleared!`);
     s.highestFloor += 1;
+    noteFloor(s);
     s.floor = s.highestFloor;
     s.exploration = 0;
     s.bossCooldown = 0;
@@ -165,7 +173,11 @@ function winFight(s: GameState, count: number): void {
 
 function loseFight(s: GameState, reason: string): void {
   addLog(s, reason);
-  if (s.fight.isBoss) s.bossCooldown = BALANCE.bossRetryDelay;
+  if (s.fight.isBoss) {
+    noteBoss(s, 0, s.fight.enemyHp.div(s.fight.enemyMaxHp).toNumber());
+    s.bossCooldown = BALANCE.bossRetryDelay;
+  }
+  if (s.heroHp.lte(0)) s.history.totals.deaths++;
   // A defeat ends auto-advance, so nothing is retried until the player says so.
   if (s.autoBoss) {
     s.autoBoss = false;

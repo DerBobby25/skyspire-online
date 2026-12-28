@@ -21,7 +21,7 @@
   background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none;
   border-image: url('../assets/ui/dialog.png') 6 fill / 12px; image-rendering: pixelated;
 }
-#app :is(.tip, .card:not(.rarity-5), .log) {
+#app :is(.tip, .card:not(.rarity-5)) {
   background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none;
   border-image: url('../assets/ui/tip.png') 3 fill / 6px; image-rendering: pixelated;
 }

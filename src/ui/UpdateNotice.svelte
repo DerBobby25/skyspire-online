@@ -27,7 +27,7 @@
       <small>You can export your old save first, to keep a copy of it. It cannot be imported into this version.</small>
     {:else}
       <p>The game has been <b>rebalanced</b> and new things were added since you last played.</p>
-      <p>Carrying on with your old save may cause problems, so we recommend starting over.</p>
+      <p>Carrying on with your old save may cause problems, and its statistics in the Chronicle will be incomplete, so we recommend starting over.</p>
       <small>You can export your old save first, to keep a copy of it.</small>
     {/if}
     <button onclick={onexport}>Export save</button>

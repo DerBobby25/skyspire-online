@@ -9,7 +9,7 @@ export const APP_VERSION: string = version;
  */
 
 /** Up to this version the player is advised to start over, but may carry on with the old save. */
-export const OUTDATED_SAVES_UP_TO = '0.1.2';
+export const OUTDATED_SAVES_UP_TO = '0.4.0';
 
 /** Up to this version the save no longer works with the game: only starting over is left. */
 export const INCOMPATIBLE_SAVES_UP_TO = '0.1.2';

@@ -2,6 +2,7 @@ import Decimal from 'break_infinity.js';
 import { BALANCE, bossMaxHp } from './balance';
 import { reviveDungeon } from './dungeonSave';
 import { noGear, type GearId } from './gear';
+import { noteSession, reviveHistory } from './history';
 import { PREFIXES, RELIC_KINDS, type RelicKind } from './relicNames';
 import { ARTS, inventorySize } from './engine';
 import { reviveShop } from './shop';
@@ -56,6 +57,7 @@ export function serialize(s: GameState): string {
     boss: s.fight.isBoss ? { ...s.fight, enemyHp: s.fight.enemyHp.div(s.fight.enemyMaxHp).toNumber(), enemyMaxHp: undefined } : undefined,
     dungeon: s.dungeon,
     shop: s.shop,
+    history: s.history,
   });
 }
 
@@ -200,6 +202,8 @@ export function deserialize(text: string): GameState {
   const played = typeof data.appVersion === 'string' ? data.appVersion.slice(0, 20) : '';
   s.appVersion = isOutdated(played) ? played : APP_VERSION;
   s.log = ['Save loaded. Welcome back.'];
+  s.history = reviveHistory(data.history, s.highestFloor);
+  noteSession(s);
   if (rebuilt) s.log.unshift('The skill tree was rebuilt: your skill points are free again.');
   return s;
 }

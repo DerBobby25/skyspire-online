@@ -1,6 +1,6 @@
 <!--
-  What is settled before the game starts, over the picture of the loading screen: an old save, what is new since the
-  last visit, and who a new hero is. One after the other; main.ts starts the game once all is done.
+  What is settled before the game starts, over the picture of the loading screen: what is new since the last visit, an old
+  save and who a new hero is. One after the other; main.ts starts the game once all is done.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -24,14 +24,18 @@
   let outdated = $state(untrack(() => isOutdated(game.appVersion)));
   let news = $state(untrack(() => unread));
   let editing = $state(false);
-  let step = $derived(outdated ? 'save' : news ? 'news' : !game.name ? 'hero' : null);
+  // The notes come first, so that they are read even by someone who then starts over.
+  let step = $derived(news ? 'news' : outdated ? 'save' : !game.name ? 'hero' : null);
 
   $effect(() => {
     if (!step) ondone();
   });
 
   function exportSave() {
-    prompt('Copy your save:', btoa(serialize(game)));
+    const text = btoa(serialize(game));
+    // A long save may be cut short in the box, so it goes to the clipboard as well.
+    void navigator.clipboard?.writeText(text).catch(() => {});
+    prompt('Copy your save (it is in your clipboard too):', text);
   }
 
   function reset() {

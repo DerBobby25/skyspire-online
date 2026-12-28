@@ -7,7 +7,8 @@ const all = ['0.3.0', '0.2.1', '0.2.0'].map(release);
 const told = (seen: string, now: string) => newsSince(seen, now, all).map((r) => r.version);
 
 describe('what is new', () => {
-  it('tells of everything since, once the middle number has risen', () => {
+  it('tells of every release since, patches included', () => {
+    expect(told('0.2.0', '0.2.1')).toEqual(['0.2.1']);
     expect(told('0.1.3', '0.2.0')).toEqual(['0.2.0']);
     expect(told('0.1.3', '0.3.0')).toEqual(['0.3.0', '0.2.1', '0.2.0']);
     expect(told('0.2.0', '0.3.0')).toEqual(['0.3.0', '0.2.1']);
@@ -15,8 +16,8 @@ describe('what is new', () => {
     expect(told('', '0.2.0')).toEqual(['0.2.0']);
   });
 
-  it('stays quiet for patches and for a version already seen', () => {
-    expect(told('0.2.0', '0.2.1')).toEqual([]);
+  it('stays quiet for a patch without a note and for a version already seen', () => {
+    expect(told('0.2.1', '0.2.4')).toEqual([]);
     expect(told('0.2.0', '0.2.0')).toEqual([]);
     expect(told('0.3.0', '0.2.0')).toEqual([]);
   });
