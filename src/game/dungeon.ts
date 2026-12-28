@@ -6,6 +6,7 @@ import {
 import { offerBuffs, power, buffDef, type OwnedBuff } from './dungeonBuffs';
 import { GLINT, describe, rollEvent, rollShop, type DungeonEvent, type Effect, type ShopItem } from './dungeonEvents';
 import { generateMap, type Room, type RoomKind } from './dungeonMap';
+import { noteDungeon } from './history';
 import { addLog, ARTS, gainXp, windFits, windShare } from './engine';
 import type { ArtId } from './skills';
 import type { ArtState, GameState, HitEvent } from './state';
@@ -336,6 +337,7 @@ function finish(s: GameState, run: Run, won: boolean, now: number): void {
       if (soul) addLog(s, `The soul of ${soul.boss} is yours.`);
     }
   }
+  noteDungeon(s, run.tier, won, currentRoom(run)?.row ?? 0, run.hp.div(runStats(run).maxHp).toNumber());
   run.result = { won, first, ...gained };
   run.phase = 'over';
   run.fight = null;

@@ -4,6 +4,7 @@ import { defaultLook, type Look } from './look';
 import { monsterMaxHp } from './balance';
 import { newDungeonProgress, type DungeonProgress } from './dungeon';
 import { noGear, type GearId } from './gear';
+import { newHistory, type History } from './history';
 import type { Relic } from './relics';
 import type { ArtId, Ranks } from './skills';
 import { APP_VERSION } from './version';
@@ -90,6 +91,8 @@ export interface GameState {
   fight: Fight;
   dungeon: DungeonProgress;
   shop: ShopState;
+  /** What happened when, for looking into a save. Nothing in the game reads it. */
+  history: History;
   log: string[];
   /** Recent hits, collected and cleared by the UI. */
   hits: HitEvent[];
@@ -136,6 +139,7 @@ export function newGame(): GameState {
     fight: newFight(1),
     dungeon: newDungeonProgress(),
     shop: newShop(),
+    history: newHistory(),
     log: ['Link established. Welcome to Skyspire.'],
     hits: [],
   };
