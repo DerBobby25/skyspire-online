@@ -373,6 +373,11 @@ function startPlace(kind: Ambience): NonNullable<typeof place> {
   return { kind, out, wind, next: now + 0.5 };
 }
 
+/** A cricket's chirp: a few short strokes of one high note. */
+function cricket(at: number, f: number, volume: number): void {
+  for (let i = 0; i < 4; i++) tone('sine', f, f * 0.99, 0.028, volume, at + i * 0.042);
+}
+
 /** Call it several times a second while a place is shown, and with null on leaving. */
 export function setAmbience(kind: Ambience | null): void {
   const on = kind && enabled.combat && !document.hidden && context?.state === 'running';
@@ -391,9 +396,11 @@ export function setAmbience(kind: Ambience | null): void {
   output = place.out;
   const chance = Math.random();
   if (kind === 'camp') {
-    // The fire snaps, now and then loudly.
-    for (let i = 0; i < 6; i++) noise('highpass', 2200 + Math.random() * 3000, 0.015 + Math.random() * 0.03, 0.08 + Math.random() ** 3 * 0.5, Math.random() * 0.4);
-    roar(output, 500, 350, 0, 0.6, 0.08, 0.3);
+    // The fire snaps softly, now and then a little louder, and crickets answer one another.
+    for (let i = 0; i < 5; i++) noise('highpass', 2200 + Math.random() * 3000, 0.015 + Math.random() * 0.03, 0.05 + Math.random() ** 3 * 0.32, Math.random() * 0.4);
+    roar(output, 500, 350, 0, 0.6, 0.07, 0.3);
+    if (chance < 0.6) cricket(Math.random() * 0.2, 4300, 0.03);
+    if (chance > 0.75) cricket(0.15 + Math.random() * 0.2, 5100, 0.018);
     place.next = now + 0.4;
   } else if (kind === 'shop') {
     // Coins and glass now and then; the trader's voice comes with its mouth, from the screen.
@@ -584,6 +591,32 @@ function harpsichord(chord: number[], at: number, step: number): void {
   }
 }
 
+/** A great choir and horns behind the gatekeeper's music: the chord, held wide and swelling. */
+function host(chord: readonly number[], at: number, length: number, volume: number): void {
+  for (const note of chord.slice(0, 3)) sing(note, at, length + 0.25, volume);
+  // Horns on the root and its fifth.
+  for (const note of [chord[0]!, chord[0]! * 1.498]) dread(output, note, at, length + 0.15, volume * 0.9, 1500, length * 0.3, 4);
+}
+
+/** A cymbal that rises out of nothing for `rise` seconds, strikes, and rings off. */
+function cymbal(at: number, rise: number, volume: number): void {
+  const start = context!.currentTime + at;
+  const source = context!.createBufferSource();
+  source.buffer = noiseBuffer;
+  source.loop = true;
+  const thin = context!.createBiquadFilter();
+  thin.type = 'highpass';
+  thin.frequency.value = 5200;
+  const level = context!.createGain();
+  level.gain.setValueAtTime(0.001, start);
+  level.gain.exponentialRampToValueAtTime(volume * 0.5, start + rise);
+  level.gain.linearRampToValueAtTime(volume, start + rise + 0.02);
+  level.gain.exponentialRampToValueAtTime(0.001, start + rise + 1.4);
+  source.connect(thin).connect(level).connect(output);
+  source.start(start);
+  source.stop(start + rise + 1.4);
+}
+
 /** How loud it plays in each phase: the fire and the fighting grow too, and it has to stay over them. */
 const SWELL = [1.7, 2.1, 2.5];
 let battle: { out: GainNode; bar: number; next: number } | undefined;
@@ -620,6 +653,8 @@ export function setBattleTheme(rage: number | null): void {
     shimmer(f, length * 1.25, 0.05, at);
     tone('triangle', f / 2, f / 2, length, 0.045, at);
   }
+  host(chord, at, length, 0.11 + rage * 0.015);
+  if (battle.bar % 4 === 3) cymbal(at + length - 0.9, 0.9, 0.11 + rage * 0.02);
   const harsh = grit(output);
   dread(harsh, chord[0]! / 2, at, length + 0.1, 0.16, 800 + rage * 250, 0.08, 11 + rage * 3);
   // Every other bar the half step above creeps in against it.
@@ -659,6 +694,146 @@ export function setBattleTheme(rage: number | null): void {
 }
 
 document.addEventListener('visibilitychange', () => document.hidden && setBattleTheme(null));
+
+// ---- the quieter music of the way through a raid ----
+
+/** Each bar: a chord from its root up, and what a pipe plays over it, two long notes or nothing. */
+const STROLL: [chord: number[], pipe: [number, number] | null][] = [
+  [[146.8, 220, 293.7, 349.2], null], [[116.5, 174.6, 233.1, 293.7], null], [[174.6, 220, 261.6, 349.2], [440, 523.3]], [[130.8, 196, 261.6, 329.6], [392, 329.6]],
+  [[146.8, 220, 293.7, 349.2], [349.2, 440]], [[98, 196, 233.1, 293.7], [466.2, 392]], [[116.5, 174.6, 233.1, 293.7], [349.2, 293.7]], [[110, 164.8, 220, 277.2], [329.6, 277.2]],
+];
+/** By the fire: warm chords that come to rest, and a pipe that takes its time. */
+const HEARTH: [chord: number[], pipe: [number, number] | null][] = [
+  [[174.6, 220, 261.6, 349.2], [440, 523.3]], [[110, 220, 261.6, 329.6], [493.9, 440]], [[116.5, 174.6, 233.1, 293.7], [466.2, 349.2]], [[130.8, 196, 261.6, 329.6], [392, 392]],
+  [[146.8, 220, 293.7, 349.2], [440, 349.2]], [[116.5, 174.6, 233.1, 293.7], [293.7, 349.2]], [[130.8, 196, 261.6, 329.6], [392, 329.6]], [[174.6, 220, 261.6, 349.2], [349.2, 349.2]],
+];
+/** The fight against a monster has a tune of its own: each bar the root of its chord and eight notes of the horn. */
+const SKIRMISH: [root: number, horn: number[]][] = [
+  [73.4, [587, 0, 440, 587, 622, 0, 587, 440]], [73.4, [415, 0, 0, 415, 440, 622, 587, 440]],
+  [77.8, [622, 0, 587, 622, 0, 466, 392, 0]], [73.4, [587, 0, 622, 740, 0, 622, 587, 523]],
+  [73.4, [587, 0, 440, 587, 698, 0, 831, 880]], [58.3, [932, 880, 698, 622, 587, 0, 466, 0]],
+  [69.3, [554, 0, 659, 784, 932, 0, 784, 659]], [55, [554, 0, 523, 554, 880, 0, 831, 880]],
+];
+/** Seconds between two notes: unhurried on the way, driving in a fight. */
+const AMBLE = { camp: 0.5, calm: 0.4, fight: 0.2 };
+export type Mood = keyof typeof AMBLE;
+
+/** A wooden pipe: a plain note with a slow sway and a little breath. */
+function pipe(f: number, at: number, length: number, volume: number): void {
+  const start = context!.currentTime + at;
+  const sway = context!.createOscillator();
+  const depth = context!.createGain();
+  sway.frequency.value = 4.5;
+  depth.gain.value = f * 0.008;
+  sway.connect(depth);
+  sway.start(start);
+  sway.stop(start + length);
+  const level = swell(output, start, length, volume, length * 0.3);
+  const osc = context!.createOscillator();
+  osc.frequency.value = f;
+  depth.connect(osc.frequency);
+  osc.connect(level);
+  osc.start(start);
+  osc.stop(start + length);
+  noise('bandpass', f * 2, length * 0.6, volume * 0.12, at);
+}
+
+let stroll: { out: GainNode; next: number; mood: Mood } | undefined;
+/** One bar of the fight: galloping low strings, drums, and a horn that calls over them. */
+function skirmish(root: number, horn: number[], at: number, step: number, last: boolean): void {
+  // The bass never rests: it is what drives.
+  const harsh = grit(output);
+  [1, 1, 2, 1, 1, 2, 1.414, 1.059].forEach((ratio, i) => dread(harsh, root * ratio, at + i * step, step * 0.8, i % 4 === 0 ? 0.2 : 0.14, 1000, 0.008, 11));
+  // A low growl under the whole bar.
+  dread(output, root / 2, at, step * 8.4, 0.12, 380, step * 2, 9);
+  // Short brass strokes open the bar and answer in its middle.
+  for (const [when, long] of [[0, 1.6], [3, 0.8], [6, 0.8]] as const) {
+    for (const ratio of [2, 2.828, 4]) dread(harsh, root * ratio, at + when * step, step * long, 0.05, 2400, 0.01);
+  }
+  horn.forEach((note, i) => {
+    if (!note) return;
+    const long = horn[i + 1] === 0 ? step * 1.8 : step * 0.95;
+    dread(harsh, note / 2, at + i * step, long, 0.11, 2800, 0.012);
+    tone('square', note, note, long * 0.8, 0.022, at + i * step);
+  });
+  for (let i = 0; i < 8; i++) {
+    const when = at + i * step;
+    if (i % 2 === 0) tone('sine', 140, 45, 0.16, 0.36, when);
+    // A dry drum on two and four, and a roll into the eighth bar's end.
+    if (i % 4 === 2 || (last && i > 4)) {
+      noise('bandpass', 1800, 0.1, 0.3, when);
+      tone('triangle', 220, 140, 0.09, 0.14, when);
+    }
+    noise('highpass', 6500, 0.03, i % 2 ? 0.05 : 0.08, when);
+  }
+}
+
+/** A ghost that giggles somewhere off in the dark, and its echo after it. */
+function titter(at: number, pitch: number): void {
+  for (const [late, share] of [[0, 1], [0.27, 0.4]] as const) {
+    [1, 1.12, 0.97, 0.86, 0.74].forEach((step, i) => syllable(at + late + i * 0.12, i === 4 ? 0.26 : 0.09, pitch * step, pitch * step * 0.88, i < 3 ? HEE : HA, 0.075 * share));
+  }
+}
+
+/** Where the tune has got to: a change of mood goes on from there. */
+let strolled = 0;
+
+/** Call it several times a second on the way through a raid: how it should sound, or null for silence. */
+export function setWildTheme(mood: Mood | null): void {
+  // By a fire the tune begins anew.
+  if (mood === 'camp' && stroll?.mood !== 'camp') strolled = 0;
+  const on = mood !== null && enabled.combat && !document.hidden && context?.state === 'running';
+  // One mood gives way to the other at once: what is left of the old bar fades under the new one.
+  if (stroll && (!on || stroll.mood !== mood)) {
+    const now = context!.currentTime;
+    stroll.out.gain.cancelScheduledValues(now);
+    stroll.out.gain.setValueAtTime(stroll.out.gain.value, now);
+    stroll.out.gain.linearRampToValueAtTime(0, now + (on ? 0.6 : 1.5));
+    stroll = undefined;
+  }
+  if (!on) return;
+  const now = context!.currentTime;
+  if (!stroll) {
+    const out = context!.createGain();
+    out.gain.setValueAtTime(0.001, now);
+    out.gain.linearRampToValueAtTime(mood === 'fight' ? 1.35 : 1.8, now + 0.8);
+    out.connect(lifted('combat', 1.8));
+    stroll = { out, next: now + 0.1, mood };
+  }
+  stroll.next = Math.max(stroll.next, now);
+  if (stroll.next - now > 0.35) return;
+  const step = AMBLE[mood], at = stroll.next - now, length = step * 8;
+  output = stroll.out;
+  if (mood === 'fight') {
+    const [root, horn] = SKIRMISH[strolled % SKIRMISH.length]!;
+    skirmish(root, horn, at, step, strolled % SKIRMISH.length === SKIRMISH.length - 1);
+    // Twice in the eight bars one of them laughs, a high one and a lower one.
+    if (strolled % SKIRMISH.length === 1) titter(at + step * 4, 720);
+    if (strolled % SKIRMISH.length === 5) titter(at + step * 5, 520);
+    // Every fourth bar something shrieks over it.
+    if (strolled % 4 === 3) screech(1109, at, length, 0.035);
+    strolled += 1;
+    stroll.next += length;
+    return;
+  }
+  const tunes = mood === 'camp' ? HEARTH : STROLL;
+  const [chord, melody] = tunes[strolled % tunes.length]!;
+  // A soft floor of held notes...
+  for (const f of chord.slice(0, 3)) shimmer(f, length * 1.3, 0.07, at);
+  tone('sine', chord[0]! / 2, chord[0]! / 2, length, 0.09, at);
+  // ...a harp that climbs through the chord and comes down again...
+  [0, 1, 2, 3, 2, 3, 2, 1].forEach((n, i) => {
+    const f = chord[n]! * 2, when = at + i * step;
+    tone('triangle', f, f, mood === 'camp' ? 1.3 : 0.9, i === 0 ? 0.13 : 0.09, when);
+    tone('sine', f * 2, f * 2, 0.35, 0.03, when);
+  });
+  // ...and now and then the pipe.
+  melody?.forEach((f, i) => pipe(f, at + i * length / 2, length / 2 + 0.2, 0.11));
+  strolled += 1;
+  stroll.next += length;
+}
+
+document.addEventListener('visibilitychange', () => document.hidden && setWildTheme(null));
 
 // ---- the flames of the gatekeeper, for as long as they burn ----
 
@@ -950,7 +1125,9 @@ const SOUNDS = {
       dread(harsh, notes_[0] / 2, at, length + 0.2, 0.3, 1100, 0.12, 11);
       dread(output, notes_[0] / 2 * 1.06, at + length * 0.45, length * 0.6, 0.1, 700, 0.3);
       impact(output, at, 0.45);
+      host(notes_, at, length, 0.13);
     }
+    for (const [at, rise] of [[0.9, 1.1], [2.8, 0.9], [4, 1.4]] as const) cymbal(at, rise, at === 4 ? 0.32 : 0.16);
     dread(output, 36.7, 0, 7.2, 0.34, 320, 0.8, 5);
     // Bones played like a xylophone: a dry knock on each note.
     const bones = [587, 440, 587, 698, 659, 587, 554, 659, 622, 466, 622, 784, 698, 622, 587, 698, 554, 659, 784, 932, 880, 784, 659, 554];

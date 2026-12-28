@@ -29,6 +29,10 @@ export const RAID = {
    * `heroShare` of it (0: fixed by the floor, 1: every fight takes the same time). At 1 a fight lasts `seconds`.
    */
   seconds: { monster: 120, boss: 600 },
+  /** How much stronger the monsters of each section are than those of the first, per section. */
+  perSection: { hp: 0.1, damage: 0.08 },
+  /** The stretches of the way, each ending at a fire. The first half leads through the forest. */
+  sections: 6,
   heroShare: 0.7,
   /** Seconds after which an enemy hits twice as hard as at the start. */
   growthSeconds: 60,
@@ -167,11 +171,12 @@ const shuffled = <T>(list: T[]): T[] => {
   return list;
 };
 
-/** Three sections of three steps with a fire after each, then the gatekeeper. */
+/** Sections of three steps with a fire after each, then the gatekeeper. */
 export function raidPath(): RaidStep[] {
-  // One or two shops, never in the first section.
-  const shops = shuffled([1, 2]).slice(0, Math.random() < 0.5 ? 1 : 2);
-  return [0, 1, 2]
+  const sections = Array.from({ length: RAID.sections }, (_, i) => i);
+  // Two or three shops, never in the first section.
+  const shops = shuffled(sections.slice(1)).slice(0, Math.random() < 0.5 ? 2 : 3);
+  return sections
     .flatMap((section): RaidStep[] => {
       const steps: RaidStep[] = ['monster', Math.random() < 0.5 ? 'monster' : 'event', Math.random() < 0.5 ? 'monster' : 'event'];
       if (shops.includes(section)) steps[2] = 'shop';
@@ -209,6 +214,9 @@ export function raidStats(run: RaidRun) {
   };
 }
 
+/** The section of the way the hero is in, from 0: the fires behind them. */
+export const raidSection = (run: RaidRun): number => run.steps.slice(0, Math.max(0, run.at)).filter((step) => step === 'campfire').length;
+
 /** The step the hero is at. */
 export const raidStep = (run: RaidRun): RaidStep | undefined => run.steps[run.at];
 
@@ -218,7 +226,8 @@ function newFight(run: RaidRun, boss: boolean): RaidFight {
   const perSecond = afterBlock(attack, enemyBlock(floor)).times((1 + critChance * (critMultiplier - 1)) / attackInterval);
   const fixed = enemyMaxHp(floor).times(boss ? RAID.hp.boss : RAID.hp.monster);
   const fitted = perSecond.times(boss ? RAID.seconds.boss : RAID.seconds.monster);
-  const hp = Decimal.pow(10, (1 - RAID.heroShare) * fixed.log10() + RAID.heroShare * fitted.log10());
+  const hp = Decimal.pow(10, (1 - RAID.heroShare) * fixed.log10() + RAID.heroShare * fitted.log10())
+    .times(boss ? 1 : 1 + RAID.perSection.hp * raidSection(run));
   return {
     enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, elapsed: 0, landed: 0, haste: 0,
     arts: { cleave: { cooldown: 0 }, wind: { cooldown: 0 }, rush: { cooldown: 0 } },
@@ -559,7 +568,7 @@ export function raidEnemyAttack(run: RaidRun): Decimal {
   const boss = raidStep(run) === 'boss';
   const floor = RAIDS[run.raid]!.floor;
   return enemyDamage(floor).times(
-    (boss ? RAID.damage.boss : RAID.damage.monster) * fightGrowth(run.fight!.elapsed, boss ? RAID.bossGrowthSeconds : RAID.growthSeconds) * bossRamp(floor),
+    (boss ? RAID.damage.boss : RAID.damage.monster * (1 + RAID.perSection.damage * raidSection(run))) * fightGrowth(run.fight!.elapsed, boss ? RAID.bossGrowthSeconds : RAID.growthSeconds) * bossRamp(floor),
   );
 }
 

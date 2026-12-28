@@ -3,9 +3,11 @@
 Erster Endgame-Bereich, frei nach dem Boss von Floor 100. Der Turm steht während eines Raids still.
 
 ## Ablauf
-- Fester Weg je Raid: drei Abschnitte zu drei Schritten, nach jedem ein Lagerfeuer (nur heilen), dann der Gatekeeper.
+- Fester Weg je Raid: sechs Abschnitte zu drei Schritten, nach jedem ein Lagerfeuer (nur heilen), dann der Gatekeeper.
+  Die ersten drei führen durch den Totenwald (im dritten schimmert das Gate durch), in den letzten drei kommt es näher.
+  Monster werden je Abschnitt stärker: +10 % HP und +8 % Schlag (`RAID.perSection`), Abschnitt 6 also 1,5- und 1,4-fach.
 - Schritte: Monster, Event, Shop. Keine Elites, keine Dungeon-Buffs. Jeder Abschnitt hat einen Kampf, je Raid
-  mindestens ein Shop, höchstens einer je Abschnitt, keiner im ersten.
+  zwei bis drei Shops, höchstens einer je Abschnitt, keiner im ersten.
 - Raids laufen nacheinander. Nach jedem Gatekeeper: Lagerfeuer und Wahl zwischen weitergehen und mit Beute gehen.
   Beim Tod (oder Aufgeben) ist die Beute weg. Checkpoint nach jedem dritten Raid. HP und Tränke werden mitgenommen,
   jeder Lauf beginnt ohne Tränke. Kein Cooldown (vorerst, zum Testen).
@@ -44,6 +46,10 @@ das Rasten laufen hinter einer Schwarzblende.
 Der Gatekeeper hat je Phase eine eigene Gestalt (grün, orange, rot) und verwandelt sich in der Phasenpause (4 s).
 Getragene Tränke lassen sich jederzeit wegwerfen. Monster: doppelte HP, Schlag 1,44 statt 1,8 (gemessen mit dem
 Teststand: 25 s statt 9 s je Kampf, rund 17 % HP Verlust statt 0 %).
+
+Auf dem Weg (Laufen, Events, Händler) läuft leise eine ruhige Musik ohne Trommeln (Harfe, gehaltene Töne, ab und zu
+eine Flöte), bei Monsterkämpfen ein eigenes treibendes Stück (Bass im Galopp, Schlagzeug, Horn). Am Lagerfeuer spielt eine eigene, warme Melodie in
+Dur, mit Knistern und Grillen (`setWildTheme`, `setAmbience`).
 
 Nach dem Spawn steht 7,2 s ein Banner, solange sein eigenes Thema spielt, mit dem Namen des Gatekeepers (`RAID.herald`), erst dann beginnt der Kampf.
 Während des Kampfs läuft eine längere Fassung des Themas leiser in Schleife, je Phase schneller

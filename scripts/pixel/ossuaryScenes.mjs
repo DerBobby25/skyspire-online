@@ -339,6 +339,96 @@ function beyond() {
   return c;
 }
 
+// The dead forest before the gate, in layers: what is far away, the trunks between, and the ground with the nearest.
+/** A gnarled trunk with roots and bare branches. */
+function trunk(c, x, base, high, thick, colors, seed) {
+  const lean = (noise(seed, 1) - 0.5) * thick * 4;
+  const at = (u) => [x + lean * u + Math.sin(u * 5 + seed) * thick * 0.35, base - high * u];
+  c.tube([at(0), at(0.34), at(0.67), at(1)], thick, thick * 0.45, colors, { tex: 0.9, grain: 3 });
+  for (let i = 0; i < 4; i++) {
+    const d = (i + seed) % 2 ? 1 : -1, u = 0.3 + i * 0.16 + noise(i, seed) * 0.08, [bx, by] = at(u);
+    const far = thick * (3 + noise(i, seed + 2) * 4), up = 10 + noise(i, seed + 3) * 26;
+    const end = [bx + d * far, by - up];
+    c.tube([[bx, by], [bx + d * far * 0.4, by - up * 0.15], [bx + d * far * 0.7, by - up * 0.55], end], thick * 0.34, 0.5, colors, { tex: 0.6 });
+    c.tube([[bx + d * far * 0.5, by - up * 0.3], [bx + d * far * 0.6, by - up * 0.7], [bx + d * far * 0.55, by - up], [bx + d * far * 0.7, by - up * 1.3]], thick * 0.14, 0.4, colors);
+  }
+  for (const d of [-1, -0.4, 0.5, 1]) c.tube([[x, base - thick], [x + d * thick * 1.4, base - thick * 0.3], [x + d * thick * 2.2, base], [x + d * thick * 3, base + 2]], thick * 0.45, 0.6, colors, { tex: 0.6 });
+}
+/** A wisp of green light adrift between the trees. */
+const wisp = (c, x, y) => { c.glow(x, y, 9, GREEN, 0.5); c.dot(x, y, '#e8fff0'); };
+
+/** The depth of the forest: a sick sky through the crowns and rank upon rank of bare trunks. */
+function wood() {
+  const c = canvas();
+  fade(c, 0, FLOOR - 20, ['#030504', '#07100c', '#0f2016', '#1c3826', '#2e5238']);
+  fade(c, FLOOR - 20, H, ['#2e5238', '#0e140f', '#07090a']);
+  c.glow(300, 74, 90, '#a8e8b0', 0.16);
+  c.ellipse(300, 74, 17, 17, ramp('#3a4a3a', '#66806a', '#8aa486', '#a8bc9e'), { tex: 0.7, grain: 6, edge: false });
+  for (const [count, high, thick, colors, seed] of [
+    [44, 120, 1.6, ramp('#14261c', '#1a3024', '#213a2b', '#284634'), 200],
+    [30, 170, 2.8, ramp('#0c1912', '#112218', '#172c20', '#1e3828'), 300],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const x = (i + noise(i, seed)) * (W / count);
+      // A gap in the trees lets the moon through.
+      if (Math.abs(x - 300) > 28) trunk(c, x, FLOOR - 12 + noise(i, seed + 1) * 8, high * (0.7 + noise(i, seed + 2) * 0.6), thick, colors, seed + i);
+    }
+    for (let i = 0; i < 12; i++) c.ellipse(noise(i, seed + 4) * W, FLOOR - 22 + noise(i, seed + 5) * 14, 34 + noise(i, seed + 6) * 40, 3 + noise(i, seed + 7) * 3, ramp('#1c2c22', '#2a4232', '#365440', '#466a50'), { edge: false, alpha: 85, tex: 0.9 });
+  }
+  // The crowns close overhead.
+  for (let i = 0; i < 46; i++) c.ellipse(noise(i, 210) * W, noise(i, 211) ** 2 * 44 - 8, 16 + noise(i, 212) * 30, 6 + noise(i, 213) * 12, ramp('#020403', '#040806', '#07100b', '#0b1810'), { tex: 1.3, grain: 4, seed: i, edge: false });
+  for (let x = -10; x < W; x += 30) c.ellipse(x + noise(x, 1) * 16, FLOOR - 10, 26, 7 + noise(x, 2) * 8, ramp('#060c09', '#0a140f', '#0f1c15', '#15261c'), { tex: 0.9, edge: false });
+  return c;
+}
+
+/** The trunks between: they leave the middle free, where the enemy stands. */
+function woodmid() {
+  const c = canvas();
+  const colors = ramp('#060c09', '#0b140f', '#111f17', '#1a2c20', '#263c2c');
+  for (const [x, thick, seed] of [[62, 8, 1], [112, 5, 2], [150, 4, 3], [338, 4.5, 4], [386, 7, 5], [440, 6, 6]]) trunk(c, x, FLOOR, 250, thick, colors, seed);
+  // Skulls hung on cords, to warn whoever comes this way.
+  for (const [x, y, seed] of [[96, 70, 1], [134, 104, 2], [360, 88, 3], [412, 62, 4]]) {
+    c.line(x, 0, x, y - 4, '#3a342a'); skull(c, x, y, 0.9 + noise(seed, 5) * 0.3, OLD, seed % 2 ? GREEN : undefined);
+    bone(c, x - 3, y + 8, x - 5, y + 18, 1, OLD); bone(c, x + 3, y + 8, x + 4, y + 15, 1, OLD);
+  }
+  for (const [x, y] of [[128, 150], [176, 118], [318, 134], [360, 166], [222, 90]]) wisp(c, x, y);
+  return c;
+}
+
+/** The floor of the forest with its nearest trees, and the bowls of green fire by the path. */
+function woodground() {
+  const c = canvas();
+  const MOULD = ramp('#050806', '#0b110c', '#131b12', '#1e2818', '#2c3820');
+  for (let x = -20; x < W + 20; x += 24) c.ellipse(x + noise(x, 3) * 14, FLOOR - 1, 28, 7 + noise(x, 4) * 5, MOULD, { tex: 1, grain: 3, edge: false });
+  fade(c, FLOOR, H, ['#17200f', '#10160d', '#0a0e09', '#050705']);
+  // A trodden path leads on into the dark.
+  c.poly([[222, FLOOR], [258, FLOOR], [306, H], [174, H]], SOIL, { round: 10, tex: 1.2, grain: 3, edge: false, alpha: 170 });
+  for (let i = 0; i < 700; i++) {
+    const x = noise(i, 221) * W, y = FLOOR - 2 + noise(i, 222) ** 1.5 * (H - FLOOR);
+    c.line(x, y, x + 1 + noise(i, 223) * 3, y - noise(i, 225) * 2, noise(i, 224) > 0.75 ? '#5c4a22' : '#27301c');
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = noise(i, 226) * W, y = FLOOR + 6 + noise(i, 227) * 44;
+    if (i % 5 === 0) skull(c, x, y, 0.8, OLD); else bone(c, x, y, x + 8 + noise(i, 228) * 8, y + noise(i, 229) * 4 - 2, 1.4, OLD);
+  }
+  pebbles(c, FLOOR + 2, H, 60, 230);
+  for (let i = 0; i < 60; i++) tuft(c, noise(i, 231) * W, FLOOR + noise(i, 232) ** 2 * (H - FLOOR - 4), i);
+  // Roots that cross the path.
+  for (const [x, y, reach] of [[40, 250, 120], [460, 244, -130], [96, 228, 60]]) c.tube([[x, y], [x + reach * 0.3, y - 9], [x + reach * 0.65, y + 5], [x + reach, y - 1]], 4, 0.6, ramp('#0a0806', '#16110c', '#241c12', '#342a1a'), { tex: 0.8 });
+  const near = ramp('#030504', '#070c08', '#0d140e', '#162015', '#222e1e');
+  trunk(c, 14, FLOOR + 40, 300, 17, near, 21);
+  trunk(c, 468, FLOOR + 44, 300, 19, near, 22);
+  trunk(c, 50, FLOOR + 8, 150, 6, near, 23);
+  trunk(c, 432, FLOOR + 6, 130, 5.5, near, 24);
+  for (const [x, y, rx] of [[14, 176, 11], [462, 152, 12], [30, FLOOR + 34, 18], [450, FLOOR + 36, 20]]) moss(c, x, y, rx, x);
+  cobweb(c, 0, 0, 58, 1, 1); cobweb(c, W, 0, 50, -1, 1);
+  for (const x of [86, 394]) {
+    c.poly([[x - 3, FLOOR + 4], [x - 6, FLOOR - 22], [x + 6, FLOOR - 22], [x + 3, FLOOR + 4]], IRON, { round: 2 });
+    c.poly([[x - 13, FLOOR - 30], [x + 13, FLOOR - 30], [x + 8, FLOOR - 19], [x - 8, FLOOR - 19]], IRON, { round: 4 });
+  }
+  return c;
+}
+
 /** The camp: a hollow under the ribs of a fallen giant, with a tent of hide. The fire burns in front of it. */
 function camp() {
   const c = canvas();
@@ -656,6 +746,7 @@ function rage() {
 
 save('sky', sky()); save('ground', ground()); save('far', far(), 4);
 save('gate', gateWall()); save('door', door()); save('cracks', cracks()); save('beyond', beyond());
+save('wood', wood()); save('woodmid', woodmid()); save('woodground', woodground());
 save('camp', camp()); save('shop', shop()); save('mouth', mouth(), 6);
 for (const [name, c] of Object.entries(things)) save(name, c, 3);
 for (const [name, colors] of Object.entries(BREWS)) save(`flask-${name}`, flask(colors), 4);

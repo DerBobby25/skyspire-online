@@ -7,7 +7,7 @@
     DOUBLE_GAP, RAID, abandonRaid, buyPotion, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
     pressBlow, raidArtReady, raidFighting, raidOn, raidRest, raidStats, raidStep, releaseBlow, takeOption, takePotion, useRaidArt,
   } from '../game/raid';
-  import { dropPotion } from '../game/raid';
+  import { dropPotion, raidSection } from '../game/raid';
   import { POTIONS, RAIDS } from '../game/raidContent';
   import { buffDef } from '../game/dungeonBuffs';
   import { curseDef } from '../game/dungeonEvents';
@@ -22,7 +22,7 @@
   import SkillIcon from './SkillIcon.svelte';
   import { ossuaryScene, type Look } from './gfx/raid/ossuary';
   import { stage } from './gfx/stage';
-  import { play, setAmbience, setBattleTheme, setFire, speak } from './sound';
+  import { play, setAmbience, setBattleTheme, setFire, setWildTheme, speak } from './sound';
   import { onMount, untrack } from 'svelte';
   import { motion } from './motion.svelte';
 
@@ -40,6 +40,9 @@
   let boss = $derived(raidStep(run) === 'boss');
   let monster = $derived(Math.max(0, run.at) % 4);
   let name = $derived(boss ? raid.gatekeeper : raid.monsters[monster]!);
+  /** The first half of the way leads through the forest. */
+  let forest = $derived(raidSection(run) < run.steps.filter((step) => step === 'campfire').length / 2);
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
   /** Stand-ins: figures borrowed from the tower. */
   let theme = $derived([5, 2, 7][run.raid] ?? 0);
   let swapping = $state(false);
@@ -50,7 +53,7 @@
   const flaskOf = (id: string) => flasks[`../assets/raids/ossuary/flask-${id}.png`];
 
   // Read on every frame by the picture, so it is a plain object.
-  const look: Look = { view: 'field', way: 0, monster: 0, phase: 0, staggered: false, since: 0, hit: 0, struck: 0, born: 0, birth: 1, died: 0, death: 1, turned: 0, talk: null, smite: null };
+  const look: Look = { view: 'field', woods: 0, way: 0, monster: 0, phase: 0, staggered: false, since: 0, hit: 0, struck: 0, born: 0, birth: 1, died: 0, death: 1, turned: 0, talk: null, smite: null };
   let enemyHp = Infinity, heroHp = Infinity, met = '';
   /** The theme plays once for each gatekeeper, as its name appears. */
   let heralded = false;
@@ -103,7 +106,9 @@
     heroHp = own;
     Object.assign(look, {
       view: kind,
-      way: (run.at + 1) / run.steps.length,
+      woods: forest ? raidSection(run) : null,
+      // The gate draws closer over the second half of the way alone.
+      way: clamp01((run.at + 1 - run.steps.length / 2) / (run.steps.length / 2)),
       monster,
       phase: fight?.phase ?? 0,
       staggered: (fight?.stagger ?? 0) > 0,
@@ -118,6 +123,9 @@
       setAmbience(!painted || run.phase === 'over' ? null : run.phase === 'campfire' ? 'camp' : run.phase === 'shop' ? 'shop' : run.phase === 'gate' || boss ? 'gate' : 'wild');
       setFire(painted && boss && run.phase === 'fight' && fight && fight.dying <= 0 ? fight.phase : null);
       // Its theme goes on for as long as the fight does, faster with every phase.
+      // The way has its own quiet music, gentlest by a fire; the gatekeeper brings their own.
+      const fighting = run.phase === 'fight';
+      setWildTheme(!painted || run.phase === 'over' || (fighting && boss) ? null : run.phase === 'campfire' ? 'camp' : fighting && fight && fight.dying <= 0 ? 'fight' : 'calm');
       setBattleTheme(painted && boss && run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 ? fight.phase : null);
       const now = performance.now();
       if (!painted) return;
@@ -150,6 +158,7 @@
       setAmbience(null);
       setFire(null);
       setBattleTheme(null);
+      setWildTheme(null);
     };
   });
   let cried = '';
@@ -258,7 +267,7 @@
     </div>
     <ol class="way" aria-label="The way to the gate">
       {#each run.steps as step, i (i)}
-        <li class={[step, { done: i < run.at, here: i === run.at }]} title={step}>{step === 'campfire' ? '🔥' : step === 'boss' ? '☠' : step === 'shop' && i <= run.at ? '$' : i <= run.at && step === 'event' ? '?' : i <= run.at ? '⚔' : '•'}</li>
+        <li class={[step, { done: i < run.at, here: i === run.at, half: i === run.steps.length / 2 - 0.5 }]} title={step}>{step === 'campfire' ? '🔥' : step === 'boss' ? '☠' : step === 'shop' && i <= run.at ? '$' : i <= run.at && step === 'event' ? '?' : i <= run.at ? '⚔' : '•'}</li>
       {/each}
     </ol>
     <div class="loot">
@@ -445,8 +454,11 @@
   .painted { isolation: isolate; text-shadow: 0 2px 4px #000, 0 0 2px #000; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
   h2, h3, p { margin: 0; }
-  .way { display: flex; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
-  .way li { display: flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border: 1px solid #ffffff33; background: #0008; }
+  /* The way is long: small marks, a gap after each fire and a wider one where the forest ends. */
+  .way li.campfire { margin-right: 0.3rem; }
+  .way li.half { margin-right: 1.1rem; }
+  .way { display: flex; gap: 0.1rem; margin: 0; padding: 0; list-style: none; }
+  .way li { display: flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.5rem; font-size: 0.8rem; border: 1px solid #ffffff33; background: #0008; }
   .way li.done { opacity: 0.45; }
   .way li.here { border-color: var(--gold); box-shadow: 0 0 8px var(--gold); }
   .way li.boss { border-color: #c2455a; }

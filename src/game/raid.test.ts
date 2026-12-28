@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  RAID, abandonRaid, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidTick, releaseBlow,
+  RAID, abandonRaid, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, raidEnemyAttack, releaseBlow,
 } from './raid';
 import { deserialize, serialize } from './save';
 import { newGame, type GameState } from './state';
@@ -45,16 +45,34 @@ describe('raids', () => {
   it('keep their way to the rules', () => {
     for (let n = 0; n < 500; n++) {
       const path = raidPath();
-      expect(path).toHaveLength(13);
-      const sections = [0, 4, 8].map((from) => path.slice(from, from + 3));
+      expect(path).toHaveLength(25);
+      const sections = Array.from({ length: 6 }, (_, i) => path.slice(i * 4, i * 4 + 3));
       for (const section of sections) {
         expect(section).toContain('monster');
         expect(section.filter((step) => step === 'shop').length).toBeLessThanOrEqual(1);
       }
       expect(sections[0]).not.toContain('shop');
       expect(path.filter((step) => step === 'shop').length).toBeGreaterThan(0);
-      expect([path[3], path[7], path[11], path[12]]).toEqual(['campfire', 'campfire', 'campfire', 'boss']);
+      expect(path.filter((_, i) => i % 4 === 3)).toEqual(Array(6).fill('campfire'));
+      expect(path.at(-1)).toBe('boss');
     }
+  });
+
+  it('grow their monsters stronger from section to section, but not the gatekeeper', () => {
+    const at = (step: number) => {
+      const s = atRaid();
+      const run = s.raid.run!;
+      run.steps[step] = step === run.steps.length - 1 ? 'boss' : 'monster';
+      run.at = step - 1;
+      raidOn(s);
+      return { hp: run.fight!.enemyMaxHp.toNumber(), attack: raidEnemyAttack(run).toNumber(), section: raidSection(run) };
+    };
+    const first = at(0), last = at(20);
+    expect(last.section).toBe(5);
+    expect(last.hp / first.hp).toBeCloseTo(1 + 5 * RAID.perSection.hp);
+    expect(last.attack / first.attack).toBeCloseTo(1 + 5 * RAID.perSection.damage);
+    const boss = at(24);
+    expect(boss.hp / first.hp).toBeGreaterThan(last.hp / first.hp);
   });
 
   it('grade the answer to a blow by its moment, and only the first one', () => {

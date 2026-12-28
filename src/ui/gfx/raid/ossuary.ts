@@ -24,7 +24,9 @@ const TURN = 4000;
 /** What the screen is asked to show. Times are those of the page's clock; 0 is never. */
 export interface Look {
   view: 'field' | 'camp' | 'shop' | 'fight' | 'keeper' | 'opening' | 'fallen';
-  /** How far along the way the run is, 0 to 1: the gate comes closer. */
+  /** Which stretch of the forest the run is in, from 0; null once it is behind. */
+  woods: number | null;
+  /** How far along the way to the gate the run is, 0 to 1 once the forest is behind: the gate comes closer. */
   way: number;
   monster: number;
   phase: number;
@@ -337,10 +339,18 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
       break;
     }
     default: {
-      add(place('sky'), 0, 0);
-      const near = 0.6 + look.way * 1.5;
-      add(place('far'), W / 2 - 60 * near, FLOOR - 4 - 100 * near, 120 * near, 100 * near);
-      add(place('ground'), 0, 0);
+      if (look.woods === null) {
+        add(place('sky'), 0, 0);
+        const near = 0.6 + look.way * 1.5;
+        add(place('far'), W / 2 - 60 * near, FLOOR - 4 - 100 * near, 120 * near, 100 * near);
+        add(place('ground'), 0, 0);
+      } else {
+        add(place('wood'), 0, 0);
+        // The forest thins: in its last stretch the gate shows between the trees.
+        if (look.woods >= 2) add(place('far'), W / 2 - 35, FLOOR - 72, 70, 58);
+        else add(place('woodmid'), 0, 0, undefined, undefined, { flip: look.woods === 1 });
+        add(place('woodground'), 0, 0);
+      }
       for (const x of [86, 394]) flame('greenfire', x, FLOOR - 24, 40, 52);
       if (look.view === 'fight') figure(MONSTERS[look.monster % MONSTERS.length]!, 'monsters/ossuary');
       if (look.view === 'fallen') add(place('rage'), 0, 0);
