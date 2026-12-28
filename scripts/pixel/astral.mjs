@@ -1,6 +1,6 @@
 // The monsters of the Astral Throne (floors 91 to 100) and Aethon, who waits at the top.
 // Run with `node scripts/pixel/astral.mjs [preview.png]`.
-import { bolt, build, crystal, dome, gear, motes, plume, ramp, shadow, spike, wave, pose } from './lib.mjs';
+import { bolt, build, crystal, dome, gear, motes, plume, ramp, shadow, spike, wave, pose, Canvas, wing } from './lib.mjs';
 
 const LIGHT = ramp('#3a2810', '#a8884c', '#d0b470', '#f0dc9c', '#fff4cc', '#ffffff');
 const GOLD = ramp('#2a1800', '#7a5006', '#b88410', '#eab82c', '#ffe880', '#fffce0');
@@ -276,6 +276,64 @@ function aethon(c, f) {
   stars(c, [[20, 24], [236, 30], [40, 60], [214, 56], [14, 150], [244, 146], [60, 212], [198, 214], [92, 10], [166, 12]], f);
 }
 
+/** Aethon as the king of the tower: enthroned among pinnacles, with a second, vast pair of wings and a great crown. */
+function king(c, f) {
+  const b = Math.round(wave(f) * 2), s = wave(f, 1), cx = 180, ground = 244;
+  const CLOAK = ramp('#10020c', '#300824', '#58103c', '#881c54', '#c0386c');
+  c.glow(cx, 116, 124, '#8a40ff', 0.2);
+  // The pinnacles of the spire, his throne.
+  for (const [dx, top, w] of [[-150, 112, 11], [-122, 68, 14], [-92, 34, 15], [92, 34, 15], [122, 68, 14], [150, 112, 11]]) {
+    c.poly([[cx + dx - w, ground], [cx + dx - w * 0.7, top + 30], [cx + dx, top], [cx + dx + w * 0.7, top + 30], [cx + dx + w, ground]], NIGHT, { round: w * 0.7, tex: 0.5, grain: 4 });
+    for (const [x0, y0, x1, y1] of [[dx - w, ground, dx - w * 0.7, top + 30], [dx - w * 0.7, top + 30, dx, top], [dx, top, dx + w * 0.7, top + 30], [dx + w * 0.7, top + 30, dx + w, ground]]) c.line(cx + x0, y0, cx + x1, y1, '#c99b3b');
+    for (let y = top + 40; y < ground - 20; y += 22) crystal(c, cx + dx, y + 6, 270, 11, 3, STAR);
+    c.glow(cx + dx, top - 2, 14, '#ffe880', 0.8);
+    c.ellipse(cx + dx, top - 2, 4, 4, GOLD, { bias: 0.25 });
+  }
+  // The great wings.
+  for (const dir of [-1, 1]) wing(c, cx + dir * 34, 118 + b, dir, 134, wave(f) * 12, VOID, GOLD);
+  // The great wheel behind everything of him.
+  for (let a = 0; a < 360; a += 2) {
+    const r = (a * Math.PI) / 180;
+    c.ellipse(cx + Math.cos(r) * 96, 104 + b + Math.sin(r) * 96, 2.2, 2.2, GOLD, { edge: false });
+    if ((a + Math.floor(f) * 4) % 12 < 6) c.dot(cx + Math.cos(r) * 89, 104 + b + Math.sin(r) * 89, '#ffe880');
+  }
+  for (let i = 0; i < 16; i++) { const a = i * 22.5 - f * 5.6, r = (a * Math.PI) / 180; spike(c, cx + Math.cos(r) * 97, 104 + b + Math.sin(r) * 97, a, i % 2 ? 11 : 20, 4, GOLD); }
+  // His mantle, spread to the floor.
+  for (const dir of [-1, 1]) {
+    c.poly([[cx + dir * 30, 102 + b], [cx + dir * 62, 114 + b], [cx + dir * 92, 188], [cx + dir * 118 + s * 3 * dir, ground - 4], [cx + dir * 84, ground - 14], [cx + dir * 64, ground], [cx + dir * 36, ground - 12], [cx + dir * 14, 200]], CLOAK, { round: 16, tex: 0.6, grain: 6 });
+    c.tube([[cx + dir * 62, 114 + b], [cx + dir * 74, 146], [cx + dir * 92, 188], [cx + dir * 118 + s * 3 * dir, ground - 4]], 3.4, 3, GOLD);
+    for (let i = 0; i < 5; i++) c.ellipse(cx + dir * (66 + i * 10), 138 + i * 22, 2.6, 2.6, ROSE, { bias: 0.25 });
+  }
+  // Aethon himself.
+  const self = new Canvas(256, 224, 12);
+  aethon(self, f);
+  for (let y = 0; y < self.h; y++) for (let x = 0; x < self.w; x++) {
+    const i = (y * self.w + x) * 4;
+    if (self.px[i + 3]) c.set(cx - 128 + x - 12, 28 + y - 12, [self.px[i], self.px[i + 1], self.px[i + 2]], self.px[i + 3]);
+  }
+  // The crown of the tower, floating over him.
+  const y = 16 + b + Math.round(s * 2);
+  c.glow(cx, y + 2, 34, '#ffe880', 0.75);
+  c.poly([[cx - 30, y + 16], [cx - 36, y - 8], [cx - 22, y + 2], [cx - 16, y - 16], [cx - 7, y], [cx, y - 22], [cx + 7, y], [cx + 16, y - 16], [cx + 22, y + 2], [cx + 36, y - 8], [cx + 30, y + 16]], GOLD, { round: 6, tex: 0.2 });
+  c.poly([[cx - 31, y + 11], [cx + 31, y + 11], [cx + 29, y + 19], [cx - 29, y + 19]], GOLD, { round: 3, bias: -0.12 });
+  for (const [dx, dy, r] of [[-36, -10, 3], [-16, -18, 3.4], [0, -24, 4.4], [16, -18, 3.4], [36, -10, 3]]) { c.ellipse(cx + dx, y + dy, r, r, STAR); c.glow(cx + dx, y + dy, r * 3, '#80d8ff', 0.6); }
+  for (const [dx, color] of [[-18, ROSE], [0, STAR], [18, ROSE]]) c.ellipse(cx + dx, y + 8, 4, 4.5, color, { bias: 0.2 });
+  // One light for every area he rules, circling.
+  ['#6ee870', '#c89060', '#90e0ff', '#ff8c3a', '#40e0c8', '#b49cff', '#ffcc40', '#ff4060', '#a8c4e0'].forEach((color, i) => {
+    const a = Math.PI * (0.06 + (i / 8) * 0.88) + Math.PI, x = cx + Math.cos(a) * 160, yy = 150 + Math.sin(a) * 134 + wave(f, i * 0.8) * 3;
+    c.glow(x, yy, 13, color, 0.75);
+    c.ellipse(x, yy, 5, 5, ramp('#06030c', color, color, '#ffffff'));
+    c.dot(x - 2, yy - 2, '#ffffff');
+  });
+  // The blades of those who came before, at his feet.
+  for (const [dx, lean, len] of [[-134, -12, 30], [-100, 8, 22], [-46, -6, 18], [50, 10, 20], [104, -8, 24], [138, 14, 28]]) {
+    const r = ((270 + lean) * Math.PI) / 180, x = cx + dx, tx = x + Math.cos(r) * len, ty = ground + 4 + Math.sin(r) * len;
+    c.tube([[x, ground + 4], [x + Math.cos(r) * len * 0.3, ground + 4 + Math.sin(r) * len * 0.3], [x + Math.cos(r) * len * 0.7, ground + 4 + Math.sin(r) * len * 0.7], [tx, ty]], 2.4, 2.4, STONE);
+    c.tube([[tx - 7, ty - lean * 0.2], [tx - 3, ty], [tx + 3, ty], [tx + 7, ty + lean * 0.2]], 1.8, 1.8, GOLD);
+    c.tube([[tx, ty], [tx + Math.cos(r) * 4, ty + Math.sin(r) * 4], [tx + Math.cos(r) * 6, ty + Math.sin(r) * 6], [tx + Math.cos(r) * 9, ty + Math.sin(r) * 9]], 1.8, 1.8, CLOAK);
+  }
+}
+
 build('astral', [
   ['seraph', seraph, 128, 128],
   ['wraith', wraith, 128, 128],
@@ -284,4 +342,5 @@ build('astral', [
   ['comet', comet, 128, 128],
   ['rift', rift, 128, 128],
   ['aethon', aethon, 256, 224],
+  ['king', king, 360, 252],
 ]);

@@ -4,7 +4,7 @@ import { bezier } from '../bezier';
 import { paintedOnce } from '../pictures';
 import type { Sprite } from '../scene';
 
-export type Rank = 'monster' | 'elite' | 'boss' | 'ancient' | 'summit';
+export type Rank = 'monster' | 'elite' | 'boss' | 'overlord' | 'ancient' | 'summit';
 type Box = readonly [x: number, y: number, width: number, height: number];
 /** Where a point of the drawing lies on the canvas, and how large a unit is there. */
 export type Place = { x: (units: number) => number; y: (units: number) => number; k: number };
