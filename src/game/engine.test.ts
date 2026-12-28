@@ -76,15 +76,15 @@ describe('engine', () => {
     expect(s.floor).toBe(s.highestFloor);
   });
 
-  it('starts a cooldown when the boss timer runs out', () => {
+  it('ends a fight that drags on, since the boss keeps getting stronger', () => {
     const s = newGame();
     s.highestFloor = s.floor = 40;
-    s.gear.coat = 200; // survives, but does far too little damage
+    s.gear.coat = 100; // lasts a while, but does far too little damage
     s.autoBoss = true;
     s.exploration = BALANCE.killsPerFloor;
-    play(s, BALANCE.bossTimeLimit + 1);
+    play(s, 600);
     expect(s.highestFloor).toBe(40);
-    expect(s.bossCooldown).toBeGreaterThan(0);
+    expect(s.fight.isBoss).toBe(false);
     expect(s.autoBoss).toBe(false);
   });
 });
@@ -450,8 +450,8 @@ describe('summit floors', () => {
     expect(canChallengeBoss(s)).toBe(true);
     challengeBoss(s);
     expect(s.fight.enemyMaxHp.div(bossMaxHp(99)).toNumber()).toBeCloseTo(BALANCE.summitHpFactor * BALANCE.enemyHpGrowth);
-    expect(s.fight.timeLeft).toBe(150);
-    expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(BALANCE.summitDamageFactor * BALANCE.bossDamageFactor * bossRamp(100));
+    expect(s.fight.elapsed).toBe(0);
+    expect(enemyAttack(s).div(enemyDamage(100)).toNumber()).toBeCloseTo(BALANCE.summitDamageFactor * BALANCE.bossDamageFactor * bossRamp(100) * BALANCE.fightStartShare);
   });
 
   it('sends a beaten hero down to farm, and waits there until auto-advance is back on', () => {
@@ -459,13 +459,14 @@ describe('summit floors', () => {
     s.autoBoss = true;
     tick(s, 0.1);
     expect(s.fight.isBoss).toBe(true);
-    s.fight.timeLeft = 0.05;
+    s.fight.elapsed = 100_000;
+    s.fight.enemyTimer = BALANCE.enemyAttackInterval;
     tick(s, 0.1);
     expect(s.floor).toBe(99);
     expect(s.retreated).toBe(true);
     expect(s.autoBoss).toBe(false);
-    s.wait = 0;
-    tick(s, 0.1);
+    // The fallen hero needs a moment.
+    play(s, BALANCE.respawnTime + 1);
     expect(s.floor).toBe(99);
     // What the checkbox does.
     s.autoBoss = true;

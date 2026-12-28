@@ -2,7 +2,7 @@
 import { BURN_TICK, BURN_TICKS, soulOf, type SoulPower } from './souls';
 import Decimal from 'break_infinity.js';
 import {
-  BALANCE, afterBlock, bossRamp, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
+  BALANCE, afterBlock, bossRamp, enemyAccuracy, fightGrowth, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
 import { offerBuffs, power, buffDef, type OwnedBuff } from './dungeonBuffs';
 import { GLINT, describe, rollEvent, rollShop, type DungeonEvent, type Effect, type ShopItem } from './dungeonEvents';
 import { generateMap, type Room, type RoomKind } from './dungeonMap';
@@ -14,15 +14,14 @@ import { computeStats } from './stats';
 export const DUNGEON = {
   cooldownMs: 20 * 60 * 1000,
   /** What a victory is worth: coins as seconds of farming, XP as level-ups at most. */
-  first: { coinSeconds: 3 * 60, xpSeconds: 30 * 60, levels: 7 },
+  first: { coinSeconds: 3 * 60, xpSeconds: 30 * 60, levels: 8 },
   repeat: { coinSeconds: 60, xpSeconds: 10 * 60, levels: 2 },
-  /** After this many seconds an enemy hits harder and harder. The boss, which lasts longer, is more patient. */
-  enrageAfter: 80,
-  bossEnrageAfter: 120,
-  enragePerSecond: 0.1,
+  /** Seconds after which an enemy hits twice as hard as at the start. The boss, which lasts longer, grows more slowly. */
+  growthSeconds: 60,
+  bossGrowthSeconds: 75,
   /** Enemy strength relative to a tower monster of the dungeon's floor. */
-  hp: { monster: 12, elite: 25, boss: 55 },
-  damage: { monster: 1.8, elite: 2.1, boss: 2.9 },
+  hp: { monster: 12, elite: 25, boss: 75 },
+  damage: { monster: 1.8, elite: 2.5, boss: 2.9 },
   /** Every row deeper, enemies gain this much, compounding, to keep up with the buffs collected on the way. */
   hpPerRow: 1.08,
   damagePerRow: 1.045,
@@ -31,13 +30,13 @@ export const DUNGEON = {
   /** How much of the tier factor goes into enemy health and into enemy damage, as exponents. */
   tierHpShare: 0.5,
   tierDamageShare: 0.25,
-  /** The higher the tier factor, the sooner the enemies rage: the exponent it divides the time by. */
+  /** The higher the tier factor, the faster the enemies grow: the exponent it divides the time by. */
   tierEnrageShare: 0.8,
 };
 
 /**
  * Higher dungeons need stronger enemies, because late heroes gain more from buffs than early ones.
- * The factor is split over health, damage and an earlier rage (see the shares above), so fights do not drag.
+ * The factor is split over health, damage and a faster growth (see the shares above), so fights do not drag.
  * The curve bends upwards and climbs steeply over the last twenty floors, so win rates stay level.
  */
 export const tierFactor = (tier: number): number => {
@@ -251,8 +250,18 @@ export const tierScale = (tier: number): { hp: number; damage: number } => {
 
 export const depthFactor = (row: number) => ({ hp: DUNGEON.hpPerRow ** row, damage: DUNGEON.damagePerRow ** row });
 
-export const enrageAfter = (kind: RoomKind | undefined, tier: number): number =>
-  (kind === 'boss' ? DUNGEON.bossEnrageAfter : DUNGEON.enrageAfter) / Math.max(1, tierFactor(tier)) ** DUNGEON.tierEnrageShare;
+export const growthSpan = (kind: RoomKind | undefined, tier: number): number =>
+  (kind === 'boss' ? DUNGEON.bossGrowthSeconds : DUNGEON.growthSeconds) / Math.max(1, tierFactor(tier)) ** DUNGEON.tierEnrageShare;
+
+/** What the enemy of the current fight hits for right now, before the hero's block. */
+export function dungeonEnemyAttack(run: Run): Decimal {
+  const { kind, row } = currentRoom(run)!;
+  const floor = run.tier;
+  return enemyDamage(floor).times(
+    DUNGEON.damage[kind as keyof typeof DUNGEON.damage] * depthFactor(row).damage * tierScale(run.tier).damage *
+      fightGrowth(run.fight!.elapsed, growthSpan(kind, run.tier)) * bossRamp(floor),
+  );
+}
 
 type FightKind = 'monster' | 'elite' | 'boss';
 
@@ -539,9 +548,7 @@ export function dungeonTick(s: GameState, dt: number, now: number): void {
     addHit(s, 'hero', new Decimal(0), false, 'miss');
     return;
   }
-  const { kind, row } = currentRoom(run)!;
-  const enrage = Math.pow(1 + DUNGEON.enragePerSecond, Math.max(0, fight.elapsed - enrageAfter(kind, run.tier)));
-  const raw = enemyDamage(floor).times(DUNGEON.damage[kind as keyof typeof DUNGEON.damage] * depthFactor(row).damage * tierScale(run.tier).damage * enrage * bossRamp(floor));
+  const raw = dungeonEnemyAttack(run);
   const damage = afterBlock(raw, stats.block).times(stats.damageTaken * (bossRoom ? (stats.bossWard ?? 1) : 1));
   run.hp = run.hp.minus(damage);
   addHit(s, 'hero', damage);

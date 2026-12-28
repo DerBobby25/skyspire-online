@@ -76,7 +76,9 @@ beschleunigt, muss **identisch** bleiben. Nach Änderungen an Spiel oder Bots is
 | Dungeon-Buff | in `strength` in `bots/dungeon.ts` |
 | Ziel, Spielertyp, Verhalten, Build, Gewohnheit | in den Dokumenten beschreiben |
 
-**Kein Test bemerkt eine ganz neue Mechanik** (neuer Bildschirm, neue Währung, neue Aktion). Dafür braucht `run.ts`
+Eine **ganz neue Mechanik** (Raid, Prestige) fällt auf, weil sie ein neues Modul in `src/game` oder einen neuen Teil
+des Spielstands mitbringt: `npm test` schlägt an, bis `abdeckung.json` sagt, wie die Simulation damit umgeht. Ein
+Eintrag dort **ohne** die Bots zu erweitern, ist Selbstbetrug. Dafür braucht `run.ts`
 einen neuen Schritt, die Bots eine Entscheidung je Spielertyp, `chaos.ts` die neuen Knöpfe, und `bots.md` und
 `anforderungen.md` neue Abschnitte. Neue verstellbare Zahlen gehören in `BALANCE`, `DUNGEON` oder `GEAR`.
 

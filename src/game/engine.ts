@@ -1,6 +1,6 @@
 import Decimal from 'break_infinity.js';
 import {
-  BALANCE, afterBlock, bossDamageFactor, bossMaxHp, bossTimeLimit, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion,
+  BALANCE, afterBlock, fightGrowth, bossDamageFactor, bossMaxHp, bossGrowthSpan, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion,
   killCoins, killXp, missChance, xpToNext, healPerSecond } from './balance';
 import { inDungeon } from './dungeon';
 import { floorInfo, isSummit } from './floors';
@@ -49,7 +49,7 @@ export function challengeBoss(s: GameState): void {
   if (!atGate(s)) s.floor = s.highestFloor;
   s.retreated = false;
   const hp = bossMaxHp(s.floor);
-  s.fight = { ...newFight(s.floor), isBoss: true, enemyHp: hp, enemyMaxHp: hp, timeLeft: bossTimeLimit(s.floor) + computeStats(s).bossTime };
+  s.fight = { ...newFight(s.floor), isBoss: true, enemyHp: hp, enemyMaxHp: hp };
   s.heroHp = computeStats(s).maxHp;
   s.wait = 0;
   addLog(s, `Boss fight: ${floorInfo(s.floor).boss}!`);
@@ -200,7 +200,9 @@ function misses(s: GameState, meter: 'heroMissMeter' | 'enemyMissMeter', chance:
 
 /** Damage of the current enemy, before block. */
 export const enemyAttack = (s: GameState): Decimal =>
-  enemyDamage(s.floor).times(s.fight.isBoss ? bossDamageFactor(s.floor) : 1);
+  enemyDamage(s.floor).times(
+    s.fight.isBoss ? bossDamageFactor(s.floor) * fightGrowth(s.fight.elapsed, bossGrowthSpan(s.floor, computeStats(s).bossTime)) : 1,
+  );
 
 export function killReward(s: GameState, stats: Stats): { coins: Decimal; xp: Decimal } {
   const factor = !s.fight.isBoss ? 1
@@ -368,10 +370,7 @@ export function tick(s: GameState, dt: number): void {
     if (stats.counter > 0 && hit(s, stats.attack.times(stats.counter), stats)) return;
   }
 
-  if (f.isBoss) {
-    f.timeLeft -= dt;
-    if (f.timeLeft <= 0) loseFight(s, 'Time ran out. The boss room sealed again.');
-  }
+  if (f.isBoss) f.elapsed += dt;
 }
 
 // ---- relics ----

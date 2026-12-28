@@ -38,6 +38,7 @@ Alle Läufe starten mit niedrigster Priorität; der Rechner bleibt benutzbar. St
 | `main.ts`, `search.ts`, `chaos.ts`, `same.ts` | die Befehle |
 | `knobs.ts` | jede Zahl des Spiels per Namen verstellbar |
 | `targets.json`, `search.json` | Ziele und Suchraum |
+| `abdeckung.json` | jeder Teil des Spiels und wie die Simulation ihn behandelt |
 
 Die echten Spielstände für den nachgespielten Run liegen **außerhalb des Repos** in `../skyspire-saves/`
 (`run1-floorNNN.txt`) und dürfen nie eingecheckt werden. Ohne sie fehlt nur dieser eine Spieler.

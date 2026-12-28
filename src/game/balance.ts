@@ -8,7 +8,7 @@ export const BALANCE = {
   enemyAttackInterval: 1,
   /** Most monsters a single hit can count for. */
   maxOverkill: 7,
-  /** Pause after the boss timer runs out. */
+  /** Pause after losing a fight and still standing. */
   defeatDelay: 3,
   /** Pause after the hero dies. */
   respawnTime: 10,
@@ -36,7 +36,12 @@ export const BALANCE = {
   /** Beyond it the share shrinks, so healing grows more slowly than max HP does. */
   regenFalloff: 0.2,
   killsPerFloor: 10,
-  bossTimeLimit: 30,
+  /**
+   * Bosses and everything in a dungeon hit softer at first and harder the longer the fight lasts, faster and faster:
+   * the share of their blow at the start, and the seconds after which a tower boss hits twice as hard as then.
+   */
+  fightStartShare: 0.8,
+  bossGrowthSeconds: 30,
   bossRetryDelay: 30,
   enemyHpBase: 34,
   enemyHpGrowth: 1.2,
@@ -48,10 +53,11 @@ export const BALANCE = {
   bossHpFactorStart: 7,
   bossHpFactorStep: 3,
   bossHpFactor: 12,
-  bossDamageFactor: 1.9,
+  bossDamageFactor: 2.25,
   bossRewardFactor: 10,
   /** A summit boss compared to a normal boss of the same floor. */
   summitHpFactor: 6.42,
+  /** A summit boss grows this many times more slowly. */
   summitTimeFactor: 5,
   summitDamageFactor: 0.73,
   /** Reward for beating a summit boss again, in normal monsters: not worth farming. */
@@ -59,7 +65,7 @@ export const BALANCE = {
   /** How much stronger a sword art is than its plain numbers, clicked or not. */
   artPower: 1.25,
   killCoinsBase: 2,
-  killCoinsGrowth: 1.16,
+  killCoinsGrowth: 1.17,
   killXpBase: 4,
   /** XP from a level to the next: `xpBase * level ^ xpExponent`. */
   xpBase: 10,
@@ -67,7 +73,7 @@ export const BALANCE = {
   enemyDamageBase: 3,
   /** The hero without anything on: a base plus a step per level. */
   attackBase: 5,
-  attackPerLevel: 1.4,
+  attackPerLevel: 1.7,
   hpBase: 60,
   hpPerLevel: 8,
   /** What a level of blade, coat and shield multiplies by, and what every milestone adds on top. */
@@ -78,7 +84,7 @@ export const BALANCE = {
   /** Crescent Cleave against a boss, as a share of what it does to monsters. */
   cleaveBossShare: 0.25,
   /** The boss that ends a theme, every tenth floor, compared with the others. */
-  themeBossHp: 1.4,
+  themeBossHp: 1.7,
   themeBossDamage: 1.1,
   /** Bosses and dungeon enemies hit this much harder with every floor between the two, compounding. */
   bossRamp: 1.008,
@@ -86,7 +92,7 @@ export const BALANCE = {
   bossRampUntil: 150,
   /** Against bosses: the share of regeneration and of healing by hits that is left, and the most attacks that miss. */
   bossHealShare: 0.7,
-  bossMaxMiss: 0.53,
+  bossMaxMiss: 0.52,
 };
 
 export const enemyMaxHp: (floor: number) => Decimal = memo(
@@ -103,8 +109,11 @@ export const bossMaxHp = (floor: number): Decimal =>
 /** What the depth of the Spire adds to the blows of bosses and of everything in a dungeon. */
 export const bossRamp = (floor: number): number =>
   BALANCE.bossRamp ** Math.max(0, Math.min(floor, BALANCE.bossRampUntil) - BALANCE.bossRampFrom);
-export const bossTimeLimit = (floor: number): number =>
-  BALANCE.bossTimeLimit * (isSummit(floor) ? BALANCE.summitTimeFactor : 1);
+/** The share of its blow an enemy deals `seconds` into a fight, `span` being when it has doubled. */
+export const fightGrowth = (seconds: number, span: number): number => BALANCE.fightStartShare * (1 + (seconds / span) ** 2);
+/** The span of a tower boss; `bonus` seconds from skills slow it down. */
+export const bossGrowthSpan = (floor: number, bonus: number): number =>
+  BALANCE.bossGrowthSeconds * (isSummit(floor) ? BALANCE.summitTimeFactor : 1) + bonus;
 export const bossDamageFactor = (floor: number): number =>
   BALANCE.bossDamageFactor * bossRamp(floor) * (isSummit(floor) ? BALANCE.summitDamageFactor : themeBoss(floor) ? BALANCE.themeBossDamage : 1);
 /** Block value of an enemy, a growing share of its HP so it stays relevant. */

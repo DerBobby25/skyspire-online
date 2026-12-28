@@ -36,7 +36,7 @@ Der Schnellcheck zeigt nur Grobes. Unterschiede unter etwa 15 % sind bei wenigen
 ## Neue Features
 
 1. `npm test`: die Alarm-Tests nennen, was Bots oder Doku nicht kennen.
-2. Neue Mechanik: Schritt in `run.ts`, Entscheidung je Spielertyp in `bots/`, Bewertung in `value.ts`, Knöpfe in
+2. Neue Mechanik (Raid, Prestige …): Eintrag in `abdeckung.json`, Schritt in `run.ts`, Entscheidung je Spielertyp in `bots/`, Bewertung in `value.ts`, Knöpfe in
    `chaos.ts`. Überlegen, wie man sie **missbrauchen** könnte, und das als Gewohnheit für den Bug-Abuser einbauen.
 3. Verstellbare Zahlen in `BALANCE`, `DUNGEON` oder `GEAR` legen, ggf. in `search.json` aufnehmen.
 4. `anforderungen.md`, `bots.md`, `ablauf.md` anpassen.

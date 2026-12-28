@@ -5,7 +5,7 @@
  */
 import Decimal from 'break_infinity.js';
 import {
-  BALANCE, afterBlock, bossDamageFactor, bossMaxHp, bossTimeLimit, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion,
+  BALANCE, afterBlock, fightGrowth, bossDamageFactor, bossMaxHp, bossGrowthSpan, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion,
   healPerSecond, killCoins, missChance, monsterMaxHp,
 } from '../src/game/balance';
 import { computeStats, type Stats } from '../src/game/stats';
@@ -55,10 +55,16 @@ export function survival(s: GameState, stats: Stats, floor: number, cap: number)
     .plus(stats.maxHp.times(stats.leech * hits + stats.soul.blood * stats.critChance * hits))
     .times(BALANCE.bossHealShare);
   if (has(s, 'wind')) healed = healed.plus(stats.maxHp.times(windShare(stats.artHeal) / (ARTS.wind.cooldown * stats.cooldownFactor)));
-  const net = incoming.minus(healed);
-  const pool = stats.maxHp.times(1 + stats.revive);
-  if (net.lte(0) || blow.lt(stats.maxHp.times(1e-6))) return cap;
-  return Math.min(cap, pool.div(net).toNumber());
+  // The boss grows stronger, so the seconds are counted through, in shares of the hero's health.
+  const harm = incoming.div(stats.maxHp).toNumber();
+  const heal = healed.div(stats.maxHp).toNumber();
+  const span = bossGrowthSpan(floor, stats.bossTime);
+  let left = 1 + stats.revive;
+  for (let t = 0; t < cap; t += 2) {
+    left = Math.min(1 + stats.revive, left - 2 * (harm * fightGrowth(t + 1, span) - heal));
+    if (left <= 0) return t + 2;
+  }
+  return cap;
 }
 
 /** Monsters killed a second on `floor`, counting overkill. */
@@ -81,8 +87,7 @@ export function bossSeconds(s: GameState, stats: Stats, floor: number): number {
  */
 export function score(s: GameState, goal: Goal, lean: Lean, floor = s.highestFloor, stats = computeStats(s)): number {
   const dps = ln(damagePerSecond(s, stats, floor, goal !== 'farm'));
-  const limit = bossTimeLimit(floor) + stats.bossTime;
-  const needed = Math.min(limit, bossSeconds(s, stats, floor));
+  const needed = Math.min(180, bossSeconds(s, stats, floor));
   const alive = survival(s, stats, floor, 600);
   // Dying before the boss falls is worse than any amount of damage is good.
   const danger = Math.log(Math.min(1, Math.max(0.02, alive / (1.5 * Math.max(3, needed)))));
@@ -101,9 +106,7 @@ export function score(s: GameState, goal: Goal, lean: Lean, floor = s.highestFlo
 
 /** The estimate of a boss fight's outcome: above 1 the boss should fall. */
 export function odds(s: GameState, floor = s.highestFloor, stats = computeStats(s)): number {
-  const limit = bossTimeLimit(floor) + stats.bossTime;
-  const needed = bossSeconds(s, stats, floor);
-  return Math.min(limit / needed, survival(s, stats, floor, 600) / needed);
+  return survival(s, stats, floor, 600) / bossSeconds(s, stats, floor);
 }
 
 export { killCoins };

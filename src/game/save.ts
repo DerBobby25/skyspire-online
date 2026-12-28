@@ -1,5 +1,5 @@
 import Decimal from 'break_infinity.js';
-import { BALANCE, bossMaxHp, bossTimeLimit } from './balance';
+import { BALANCE, bossMaxHp } from './balance';
 import { reviveDungeon } from './dungeonSave';
 import { noGear, type GearId } from './gear';
 import { PREFIXES, RELIC_KINDS, type RelicKind } from './relicNames';
@@ -85,7 +85,7 @@ function bossFight(s: GameState, data: Record<string, unknown>): Fight {
     enemyMaxHp: hp,
     heroTimer: within(data.heroTimer, 10),
     enemyTimer: within(data.enemyTimer, BALANCE.enemyAttackInterval),
-    timeLeft: within(data.timeLeft, bossTimeLimit(s.floor) + computeStats(s).bossTime),
+    elapsed: within(data.elapsed, 100_000),
     saved: data.saved === true,
     landed: within(data.landed, Number.MAX_SAFE_INTEGER),
     burn: within(data.burn, 100),

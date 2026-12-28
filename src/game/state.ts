@@ -18,7 +18,8 @@ export interface Fight {
   enemyMaxHp: Decimal;
   heroTimer: number;
   enemyTimer: number;
-  timeLeft: number;
+  /** Seconds a boss fight has lasted, which makes the boss stronger. */
+  elapsed: number;
   /** The Undying keystone already saved the hero in this fight. */
   saved?: boolean;
   /** Hits that landed, for skills that count them. */
@@ -96,7 +97,7 @@ export interface GameState {
 
 export function newFight(floor: number, enemyIndex = 0): Fight {
   const hp = monsterMaxHp(floor);
-  return { isBoss: false, enemyIndex, enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, timeLeft: 0 };
+  return { isBoss: false, enemyIndex, enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, elapsed: 0 };
 }
 
 const idleArt = (): ArtState => ({ cooldown: 0 });

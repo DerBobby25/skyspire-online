@@ -1,5 +1,4 @@
 /** One player playing the game from the first floor, without a screen. */
-import { bossTimeLimit } from '../src/game/balance';
 import { closeRun, cooldownLeft, difficultyFloor, enterDungeon, enterRoom, inDungeon, unlockedTiers } from '../src/game/dungeon';
 import {
   aether, artReady, buyGear, canChallengeBoss, challengeBoss, gearUnlocked, goToFloor, hasArt, learn, raiseLevel,
@@ -339,7 +338,7 @@ export function play(profile: Profile, seed: number, limits: Limits, snapshots: 
       boss.low = Math.min(boss.low, share);
       boss.hp = share;
       // About to run out of time: the dungeon pays levels, and the wounded boss waits.
-      if (habit('pause') && s.fight.timeLeft < 2) {
+      if (habit('pause') && s.heroHp.lt(boss.max * 0.15)) {
         const tier = unlockedTiers(s.highestFloor).find((x) => cooldownLeft(s, x, t * 1000) === 0 && s.dungeon.cleared.includes(x));
         if (tier !== undefined) {
           enterDungeon(s, tier, t * 1000);
@@ -425,7 +424,7 @@ function oldBoss(state: GameState, floor: number): number {
   challengeBoss(s);
   const max = computeStats(s).maxHp.toNumber();
   let lost = 0, hp = 1;
-  for (let i = 0; i < 10 * (bossTimeLimit(floor) + 30) && s.fight.isBoss; i++) {
+  for (let i = 0; i < 6000 && s.fight.isBoss; i++) {
     tick(s, STEP);
     s.hits.length = 0;
     const share = s.heroHp.div(max).toNumber();

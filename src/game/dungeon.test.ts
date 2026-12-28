@@ -198,12 +198,12 @@ describe('no way around a boss fight', () => {
   it('changes nothing by reloading', () => {
     const s = fighting();
     s.fight.enemyHp = s.fight.enemyMaxHp.times(0.25);
-    s.fight.timeLeft = 7;
+    s.fight.elapsed = 7;
     s.heroHp = computeStats(s).maxHp.times(0.5);
     s.arts.cleave = { cooldown: 5 };
     const loaded = deserialize(serialize(s));
     expect(loaded.fight.isBoss).toBe(true);
-    expect(loaded.fight.timeLeft).toBe(7);
+    expect(loaded.fight.elapsed).toBe(7);
     expect(loaded.fight.enemyHp.div(loaded.fight.enemyMaxHp).toNumber()).toBeCloseTo(0.25);
     expect(loaded.heroHp.div(computeStats(loaded).maxHp).toNumber()).toBeCloseTo(0.5);
     expect(loaded.arts.cleave.cooldown).toBe(5);

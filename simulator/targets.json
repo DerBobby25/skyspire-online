@@ -13,5 +13,7 @@
   {"label":"Boss fights over within two seconds","metric":"instant","who":{"persona":"normal"},"max":0.05},
   {"label":"Normal players who stop getting on","metric":"stuck","who":{"persona":"normal","behaviour":"casual"},"max":0,"weight":4},
   {"label":"A theme boss floor takes this many times as long as others","metric":"wall","who":{"persona":"normal","behaviour":"active"},"min":2,"max":8},
-  {"label":"Dungeon runs the normal player wins","metric":"dungeonWins","who":{"persona":"normal","behaviour":"active"},"min":0.5,"max":0.85}
+  {"label":"Dungeon runs the normal player wins","metric":"dungeonWins","who":{"persona":"normal","behaviour":"active"},"min":0.5,"max":0.85},
+  {"label":"Seconds a boss fight takes","metric":"seconds","who":{"persona":"normal","behaviour":"active"},"min":10,"max":45},
+  {"label":"Boss fights that drag on beyond two minutes","metric":"long","who":{"persona":"normal"},"max":0.02}
 ]

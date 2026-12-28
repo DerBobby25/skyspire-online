@@ -114,3 +114,24 @@ it('describes every kind of player, build and habit', () => {
   const names = jobsFor(1, {}).flatMap(({ profile: p }) => [p.persona, p.behaviour, p.lean, ...(p.habits ?? [])]);
   expect([...new Set(names)].filter((name) => !text.includes(`\`${name}\``))).toEqual([]);
 });
+
+/**
+ * A whole new mechanic (a raid, prestige) shows up as a new module or a new part of the state. It fails here until the
+ * bots can play it and abdeckung.json says how.
+ */
+it('has been taught every part of the game', () => {
+  const known = JSON.parse(doc('abdeckung.json')) as Record<'modules' | 'state' | 'dungeonProgress' | 'shop', Record<string, string>>;
+  const s = newGame();
+  s.dungeon.run = null;
+  const parts = {
+    modules: (fs.readdirSync('src/game', { recursive: true }) as string[])
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .map((file) => file.slice(0, -3).replaceAll('\\', '/')),
+    state: Object.keys(s),
+    dungeonProgress: Object.keys(s.dungeon),
+    shop: Object.keys(s.shop),
+  };
+  for (const [kind, names] of Object.entries(parts)) {
+    expect(names.filter((name) => !known[kind as keyof typeof known][name]), `new in ${kind}`).toEqual([]);
+  }
+});

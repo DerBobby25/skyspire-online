@@ -66,6 +66,13 @@ Keiner. Wer normal und nebenbei spielt, bleibt nie dauerhaft hängen.
 ### Dungeon runs the normal player wins
 50 bis 85 %. Dungeons sind eine Herausforderung, keine Formsache und keine Wand.
 
+### Seconds a boss fight takes
+Ein typischer gewonnener Boss-Kampf dauert 10 bis 45 Sekunden. Seit dem 2026-12-28 gibt es kein Zeitlimit mehr; der
+Gegner schlägt immer härter, je länger der Kampf dauert, und HP, Regeneration und Block sind damit die Kampfzeit.
+
+### Boss fights that drag on beyond two minutes
+Höchstens 2 %. Auch ein sehr zäher Held soll nicht minutenlang in einem Kampf festsitzen.
+
 ## Nicht messbar
 
 Ob sich etwas gut anfühlt, ob die Oberfläche verständlich ist und ob etwas Spaß macht. Das prüft nur ein Mensch.

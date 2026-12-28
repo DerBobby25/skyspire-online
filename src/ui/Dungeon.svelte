@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { BALANCE } from '../game/balance';
+  import EnemyStats from './EnemyStats.svelte';
   import { flashOnUse } from './artFlash';
   import { soulOf } from '../game/souls';
   import {
-    DUNGEON, enrageAfter, abandonRun, buyItem, canChoose, chooseBuff, chooseOption, leaveShop, closeRun, currentRoom, difficultyFloor, dungeonArtReady,
+    dungeonEnemyAttack, abandonRun, buyItem, canChoose, chooseBuff, chooseOption, leaveShop, closeRun, currentRoom, difficultyFloor, dungeonArtReady,
     enterRoom, rest, runStats, upgradeBuff, useDungeonArt,
   } from '../game/dungeon';
   import { PLUS_POWER, buffDef, type OwnedBuff } from '../game/dungeonBuffs';
@@ -10,7 +12,7 @@
   import { ARTS } from '../game/engine';
   import { skillDef } from '../game/skills';
   import { floorInfo } from '../game/floors';
-  import { format, formatHp } from '../game/format';
+  import { format, formatHp, formatRate } from '../game/format';
   import type { GameState } from '../game/state';
   import DungeonLobby from './DungeonLobby.svelte';
   import DungeonRoom from './DungeonRoom.svelte';
@@ -41,7 +43,6 @@
   let enemyName = $derived(
     !info || !room ? '' : room.kind === 'boss' ? `Ancient ${info.boss}` : room.kind === 'elite' ? `Elite ${info.enemy(room.id)}` : info.enemy(room.id),
   );
-  let enraged = $derived((run?.fight?.elapsed ?? 0) - enrageAfter(room?.kind, run?.tier ?? 0));
 
   const label = (owned: OwnedBuff) => `${buffDef(owned.id)!.name}${owned.plus ? '+' : ''}`;
   const effect = (id: string, plus: boolean) => buffDef(id)!.text(plus ? PLUS_POWER : 1);
@@ -114,17 +115,16 @@
       {#if run.phase === 'map'}
         <DungeonMap {run} title="Floor {run.tier} dungeon · {info?.theme}" pick={(id) => act((s) => enterRoom(s, id))} />
       {:else if run.phase === 'fight' && run.fight}
-        <h3>{enemyName}</h3>
+        <h3 class={{ boss: room?.kind === 'boss' }}>{enemyName}</h3>
         <div class="monster" style:--theme={info!.color}>
           <div bind:this={sprite} class={['foe', { big: room?.kind !== 'monster', ancient: room?.kind === 'boss' }]}>
             <MonsterStage burning={(run.fight.burn ?? 0) > 0 && run.fight.enemyHp.gt(0)} theme={info!.index} index={room!.id} rank={room?.kind === 'boss' ? 'ancient' : room?.kind === 'elite' ? 'elite' : 'monster'} view={room?.kind === 'boss' ? [-4, -20, 128, 116] : [0, 0, 120, 100]} shadow={room?.kind === 'monster' ? { colour: '#0008', drop: 8 } : { colour: '#ffd166', drop: 0 }} />
           </div>
           <DamageNumbers target="enemy" />
         </div>
+        <small>Dungeon monsters grow stronger the longer a fight lasts.</small>
+        <EnemyStats floor={difficultyFloor(run.tier)} attack={dungeonEnemyAttack(run)} growing hero={stats!} maxMiss={room?.kind === 'boss' ? BALANCE.bossMaxMiss : 1} />
         <Bar trail="orange" slain={run.fight.enemyHp.lte(0)} value={run.fight.enemyHp.div(run.fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(run.fight.enemyHp)} / {formatHp(run.fight.enemyMaxHp)}" />
-        <small class={{ rage: enraged > 0 }}>
-          {enraged > 0 ? `Enraged! Damage ×${format(Math.pow(1 + DUNGEON.enragePerSecond, enraged))}` : `Enrages in ${Math.ceil(-enraged)}s`}
-        </small>
       {:else if run.phase === 'reward'}
         {const elite = $derived(room?.kind === 'elite')}
         <DungeonRoom kind={elite ? 'hoard' : 'treasure'} title={elite ? 'Elite hoard' : 'Spoils'} tone={elite ? '#ffd45a' : '#ffc98a'} {deed} delay={OPEN_MS}>
@@ -302,6 +302,7 @@
   .stage h2, .stage h3, .stage p, .stage small { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
   .stage h2 { font-size: 1.6rem; height: 2.5rem; line-height: 2.5rem; white-space: nowrap; }
   .stage h3 { font-size: 1.3rem; height: 2rem; line-height: 2rem; }
+  .stage h3.boss { font-size: 1.6rem; color: #ffbf7a; text-shadow: 0 1px 4px #000, 0 0 8px #ff8a1fb3, 0 0 16px #ff7a1a66; }
   .stage > :global(.bar) { width: min(100%, 34rem); }
   @media (min-width: 1700px) {
     .run { grid-template-columns: minmax(20rem, calc(23.5rem + var(--grow) * 0.65)) minmax(20rem, 25rem) minmax(24rem, 1fr); }
@@ -321,7 +322,6 @@
   .foe { position: absolute; inset: 0; box-sizing: border-box; padding: 3rem max(2rem, calc(50% - 12rem)) 0; }
   /* The ancient boss reaches beyond its box with wings and horns. */
   .foe.ancient { padding-top: 0.5rem; padding-inline: max(1rem, calc(50% - 14rem)); }
-  .rage { color: #ff6b6b; font-weight: 600; }
   .cards { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 0.6rem; width: 100%; }
   .card { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 8rem; max-width: 12rem; min-width: 0; min-height: 8rem; justify-content: flex-start; align-items: center; padding-block: 0.7rem; }
   .card b { font-size: 1.15rem; font-weight: 400; }

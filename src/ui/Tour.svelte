@@ -102,7 +102,7 @@
       target: '.lobby, .run',
       title: 'Inside a dungeon',
       text: [
-        'Pick your way up a map of monsters, elites, shops, events and campfires to the boss. Fights run on their own, and enemies enrage if one drags on.',
+        'Pick your way up a map of monsters, elites, shops, events and campfires to the boss. Fights run on their own, and enemies grow stronger the longer one lasts.',
         'HP carries over and only regenerates during fights. Dying ends the run.',
         'Winning fights gives buffs and Glint for the shops, which last for one run. Campfires heal you or upgrade a buff.',
       ],

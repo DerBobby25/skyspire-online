@@ -21,6 +21,8 @@ export interface Group {
   instant: (number | null)[];
   /** Median seconds a boss fight took there. */
   seconds: (number | null)[];
+  /** Share of won boss fights there that took longer than two minutes. */
+  long: (number | null)[];
   old: (number | null)[];
   deaths: number;
   /** How much longer the floor of a theme's boss takes than the others, from floor 20 on. */
@@ -77,6 +79,7 @@ export function aggregate(records: RunRecord[], floors: number): Group[] {
       retried: marks.map((f) => round(share(fights(f).map((b) => b.tries > 1)))),
       instant: marks.map((f) => round(share(fights(f).filter((b) => b.won).map((b) => b.seconds < 2)))),
       seconds: marks.map((f) => round(median(fights(f).filter((b) => b.won).map((b) => b.seconds)), 1)),
+      long: marks.map((f) => round(share(fights(f).filter((b) => b.won).map((b) => b.seconds > 120)))),
       old: marks.map((f) => round(median(runs.flatMap((r) => (r.old[f] === undefined ? [] : [r.old[f]!]))))),
       deaths: median(runs.map((r) => r.deaths))!,
       wall: round(median(runs.flatMap((r) => wallOf(r) ?? []))),
@@ -100,7 +103,7 @@ export function best(all: Group[]): { groups: Group[]; variants: Group[] } {
 
 // ---- targets ----
 
-export type Metric = 'hours' | 'lost' | 'instant' | 'old' | 'stuck' | 'retried' | 'wall' | 'dungeonWins';
+export type Metric = 'hours' | 'seconds' | 'long' | 'lost' | 'instant' | 'old' | 'stuck' | 'retried' | 'wall' | 'dungeonWins';
 
 export interface Who {
   persona?: Persona;
@@ -135,8 +138,13 @@ function measure(groups: Group[], target: Target, who: Who): number | null {
   if (target.metric === 'wall' || target.metric === 'dungeonWins') {
     return median(chosen.flatMap((g) => g[target.metric as 'wall' | 'dungeonWins'] ?? []));
   }
+  // A rare thing would vanish in a median, so long fights are averaged.
+  if (target.metric === 'long') {
+    const all = chosen.flatMap((g) => g.long.slice(3).filter((v) => v !== null));
+    return all.length ? all.reduce((sum, v) => sum + v, 0) / all.length : null;
+  }
   // The first floors teach the game, so they do not count.
-  return median(chosen.flatMap((g) => g[target.metric as 'lost' | 'instant' | 'old' | 'retried'].slice(3).filter((v) => v !== null)));
+  return median(chosen.flatMap((g) => g[target.metric as 'lost' | 'instant' | 'old' | 'retried' | 'seconds'].slice(3).filter((v) => v !== null)));
 }
 
 export function check(groups: Group[], targets: Target[]): Checked[] {

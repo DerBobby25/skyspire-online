@@ -87,7 +87,7 @@ it.runIf(process.env.SIM)('measures dungeon win rates', { timeout: 280_000 }, ()
   const all = heroes([...new Set(tiers.flatMap(at))].sort((a, b) => a - b));
   const scales: number[][] = JSON.parse(process.env.SCALES ?? '[[1,1]]');
   const base = JSON.stringify(DUNGEON);
-  if (process.env.ENRAGE) DUNGEON.enrageAfter = Number(process.env.ENRAGE);
+  if (process.env.ENRAGE) DUNGEON.growthSeconds = Number(process.env.ENRAGE);
   for (const [hp, damage] of scales) {
     for (const key of ['monster', 'elite', 'boss'] as const) {
       DUNGEON.hp[key] = JSON.parse(base).hp[key] * hp!;

@@ -24,6 +24,7 @@ export function picturesOf(theme: number, summit: boolean): string[] {
   if (summit) names.push('summit-sigil', 'summit-door', 'summit-gate', 'summit-danger');
   else {
     names.push(`gate-${theme}`, `danger-${theme}`, `decor-${theme}`);
+    if (theme !== 9) names.push(`crown-${theme}`);
     if (hasCeiling(theme)) names.push(`ceiling-${theme}`);
   }
   return names.map(art);

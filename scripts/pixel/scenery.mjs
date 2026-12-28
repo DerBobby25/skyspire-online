@@ -813,6 +813,54 @@ function dangerPicture(points, frame) {
   return c;
 }
 
+/**
+ * What the boss at the end of an area adds to its waiting gate: a second ring of great thorns, a horned crown over
+ * the arch and two tall braziers outside the pillars.
+ */
+function crownPicture(theme) {
+  const map = mapping(SUMMIT_FRAME), points = BIOMES[theme].gate, gate = points.map(map);
+  const c = new Canvas(Math.round(SUMMIT_FRAME[2] / UNIT), Math.round(SUMMIT_FRAME[3] / UNIT));
+  const IRON = ramp('#0c0406', '#1e0a0e', '#3a1216', '#5c1e1c', '#8a3426');
+  const EMBER = ramp('#3a0e02', '#8a2c06', '#d8620e', '#ff9a3d', '#ffe0a0');
+  const [, ground] = map([250, 370]);
+
+  // Great thorns outward, long and short in turn, tipped with embers.
+  steps(gate, 34).forEach(({ x, y, nx, ny }, i) => {
+    if (y > ground - 34) return;
+    const angle = (Math.atan2(ny, nx) * 180) / Math.PI, long = i % 2 ? 22 : 36;
+    spike(c, x + nx * 10, y + ny * 10, angle, long, 9, IRON);
+    spike(c, x + nx * (10 + long * 0.62), y + ny * (10 + long * 0.62), angle, long * 0.4, 3.4, EMBER);
+  });
+  rimLine(c, gate, '#ff8a1f', 2, 11, [7, 4]);
+
+  // The crown over the arch.
+  const apex = Math.min(...points.slice(1).flatMap(([x, y], i) => {
+    const [px, py] = points[i];
+    return (px - 250) * (x - 250) <= 0 && px !== x ? [py + ((250 - px) / (x - px)) * (y - py)] : [];
+  }));
+  const [sx, sy] = map([250, apex]);
+  c.glow(sx, sy - 22, 46, '#ff7a1a', 0.55);
+  for (const dir of [-1, 1]) {
+    c.tube([[sx + dir * 10, sy - 6], [sx + dir * 40, sy - 8], [sx + dir * 52, sy - 30], [sx + dir * 40, sy - 56]], 8, 0.8, IRON);
+    c.tube([[sx + dir * 12, sy - 14], [sx + dir * 24, sy - 20], [sx + dir * 30, sy - 32], [sx + dir * 24, sy - 46]], 5, 0.6, IRON);
+    for (let k = 0; k < 3; k++) spike(c, sx + dir * (22 + k * 11), sy - 4 - k * 6, dir > 0 ? -20 - k * 16 : 200 + k * 16, 16 - k * 3, 3.4, EMBER);
+  }
+  for (const [dx, len, width] of [[-10, 26, 4], [0, 40, 6], [10, 26, 4]]) crystal(c, sx + dx, sy - 16, 270 + dx, len, width, EMBER);
+  c.glow(sx, sy - 34, 14, '#ffd08a', 0.7);
+
+  // Tall braziers outside the pillars.
+  for (const x of [-34, 534]) {
+    const [bx, by] = map([x, 150]);
+    fill(c, bx - 3, by + 10, bx + 4, ground, (px) => [rgb(px < bx - 1 ? '#5c1e1c' : px > bx + 1 ? '#0c0406' : '#2a0e12')]);
+    for (let y = by + 26; y < ground - 10; y += 30) c.ellipse(bx, y, 5.5, 3, IRON);
+    c.poly([[bx - 14, by], [bx + 14, by], [bx + 7, by + 14], [bx - 7, by + 14]], IRON, { round: 6 });
+    c.poly([[bx - 16, by - 3], [bx + 16, by - 3], [bx + 16, by + 2], [bx - 16, by + 2]], EMBER, { round: 3 });
+    c.poly([[bx - 11, ground], [bx - 6, ground - 12], [bx + 6, ground - 12], [bx + 11, ground]], IRON, { round: 4 });
+    for (const dir of [-1, 1]) spike(c, bx + dir * 13, by - 2, dir > 0 ? -70 : 250, 16, 3.6, IRON);
+  }
+  return c;
+}
+
 /** The flame of a brazier, four frames. */
 function brazierFlame() {
   const sheet = new Canvas(24 * 4, 56);
@@ -909,7 +957,9 @@ for (const [name, c] of Object.entries(shared)) save(name, c);
 
 for (let theme = 0; theme < BIOMES.length; theme++) {
   if (process.argv[3] !== undefined && Number(process.argv[3]) !== theme) continue;
-  const pictures = { wall: wall(theme), view: view(theme), gate: gatePicture(theme), floor: floorPicture(theme), decor: decorPicture(theme), ceiling: ceiling(theme), danger: dangerPicture(BIOMES[theme].gate, FRAME) };
+  const pictures = { wall: wall(theme), view: view(theme), gate: gatePicture(theme), floor: floorPicture(theme), decor: decorPicture(theme), ceiling: ceiling(theme), danger: dangerPicture(BIOMES[theme].gate, FRAME), crown: crownPicture(theme) };
+  // The last area ends in a summit, which has a gate of its own.
+  if (theme === 9) delete pictures.crown;
   for (const [name, c] of Object.entries(pictures)) if (name !== 'ceiling' || theme !== 5 && theme !== 9) save(`${name}-${theme}`, c.sheet ?? c);
   if (!preview) continue;
   // The area put together, as the page shows it.
@@ -928,6 +978,8 @@ for (let theme = 0; theme < BIOMES.length; theme++) {
   const hole = BIOMES[theme].gate.map(at);
   lay(pictures.view.first, ...at(VIEW), (x, y) => inside(hole, x, y));
   lay(pictures.gate, ...at(FRAME));
+  lay(pictures.danger, ...at(FRAME));
+  if (pictures.crown) lay(pictures.crown, ...at(SUMMIT_FRAME));
   const floorY = at([0, 370])[1];
   lay(pictures.floor, at([250, 0])[0] - FLOOR.w / 2, floorY);
   lay(pictures.decor, ...at(DECOR));

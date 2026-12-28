@@ -1,4 +1,8 @@
 {
+  "balance.fightStartShare": { "min": 0.5, "max": 1.1 },
+  "balance.bossGrowthSeconds": { "min": 15, "max": 90 },
+  "dungeon.growthSeconds": { "min": 30, "max": 180 },
+  "dungeon.bossGrowthSeconds": { "min": 45, "max": 240 },
   "balance.cleaveBossShare": { "min": 0.1, "max": 0.6 },
   "dungeon.first.levels": { "min": 3, "max": 8 },
   "dungeon.repeat.levels": { "min": 1, "max": 4 },
