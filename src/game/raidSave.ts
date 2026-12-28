@@ -10,6 +10,7 @@ function reviveRun(data: any): RaidRun {
     ...data,
     hp: decimal(data.hp),
     seen: Array.isArray(data.seen) ? data.seen : [],
+    wares: Array.isArray(data.wares) ? data.wares : [],
     coins: decimal(data.coins),
     xp: decimal(data.xp),
     hero: reviveHero(data.hero),
@@ -24,6 +25,7 @@ export function reviveRaid(data: any): RaidProgress {
   // Saves from before raids have none.
   if (typeof data !== 'object' || data === null) return progress;
   for (const key of ['cleared', 'paid'] as const) if (Array.isArray(data[key])) progress[key] = data[key].filter((i: unknown) => Number.isInteger(i));
+  if (Array.isArray(data.manual)) progress.manual = data.manual.filter((id: unknown) => id === 'cleave' || id === 'wind' || id === 'rush');
   try {
     if (data.run) progress.run = reviveRun(data.run);
   } catch {

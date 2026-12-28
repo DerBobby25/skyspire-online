@@ -6,10 +6,11 @@ import Decimal from 'break_infinity.js';
 import {
   BALANCE, afterBlock, bossRamp, enemyAccuracy, enemyBlock, enemyDamage, enemyEvasion, enemyMaxHp, fightGrowth, healPerSecond, missChance } from './balance';
 import { buffDef } from './dungeonBuffs';
+import { curseDef } from './dungeonEvents';
 import { farmReward, inDungeon, skillDamage, snapshot, type Hero } from './dungeon';
 import { ARTS, addLog, gainXp, windFits, windShare } from './engine';
 import { noteRaid } from './history';
-import { BOONS, BOON_POWER, POTIONS, POTION_IDS, RAIDS, describeRaid, rollRaidEvent, type PotionId, type RaidEffect, type RaidEvent } from './raidContent';
+import { BOONS, BOON_POWER, POTIONS, POTION_IDS, MONSTER_BEATS, RAIDS, WARES, WARES_SHOWN, WARE_IDS, describeRaid, rollRaidEvent, type Answer, type PotionId, type RaidEffect, type RaidEvent } from './raidContent';
 import type { ArtId } from './skills';
 import { BURN_TICK, BURN_TICKS } from './souls';
 import type { ArtState, GameState, HitEvent } from './state';
@@ -50,6 +51,10 @@ export const RAID = {
   /** How much faster than a monster a gatekeeper strikes, in each of the three phases. */
   bossHaste: [1.15, 1.4, 1.7] as [number, number, number],
   windUp: 1.8,
+  /** Second Wind comes back far more slowly in a raid: at its usual pace it was a healing potion every few seconds. */
+  windCooldown: 60,
+  /** A monster's special attack: how soon the first comes, how often after, and how many ordinary hits it is worth. */
+  special: { first: 4, every: 12, hits: 3 },
   /** How long the ring of a rhythm's beat takes to close. */
   approach: 1.1,
   /** How far off an answer may be, in seconds. */
@@ -73,7 +78,7 @@ export const RAID = {
   repeat: { coinSeconds: 2 * 60, xpSeconds: 15 * 60, levels: 2 },
 };
 
-export type RaidStep = 'monster' | 'event' | 'shop' | 'campfire' | 'boss';
+export type RaidStep = 'monster' | 'event' | 'shop' | 'shady' | 'campfire' | 'boss';
 
 export type Grade = 'perfect' | 'good' | 'miss';
 
@@ -130,17 +135,20 @@ export interface RaidRun {
   steps: RaidStep[];
   /** The step the hero is at or has just finished; -1 before the first. */
   at: number;
-  phase: 'march' | 'fight' | 'loot' | 'shop' | 'event' | 'campfire' | 'gate' | 'over';
+  phase: 'march' | 'fight' | 'loot' | 'shop' | 'shady' | 'event' | 'campfire' | 'gate' | 'over';
   hp: Decimal;
   potions: PotionId[];
   /** Seconds left of each potion in effect. */
   effects: Partial<Record<PotionId, number>>;
+  /** The Obols of the run, the coin its traders take; the dungeons have their own Glint. */
   glint: number;
   boons: string[];
   curses: string[];
   /** A potion found and not yet taken. */
   found: PotionId | null;
   shop: { id: PotionId; sold: boolean }[];
+  /** The shady trader's offer, while one stands before them. */
+  wares: { id: string; sold: boolean }[];
   event: RaidEvent | null;
   /** The titles of the events met in this run: none comes twice. */
   seen: string[];
@@ -163,9 +171,11 @@ export interface RaidProgress {
   cleared: number[];
   /** Raids whose loot has been brought home at least once. */
   paid: number[];
+  /** Sword arts the player fires by hand in raids; the rest go off on their own once that is unlocked. */
+  manual: ArtId[];
 }
 
-export const newRaidProgress = (): RaidProgress => ({ run: null, cleared: [], paid: [] });
+export const newRaidProgress = (): RaidProgress => ({ run: null, cleared: [], paid: [], manual: [] });
 
 export const inRaid = (s: GameState): boolean => s.raid.run !== null && s.raid.run.phase !== 'over';
 export const raidsOpen = (s: GameState): boolean => s.highestFloor > RAID.floor;
@@ -185,19 +195,15 @@ const shuffled = <T>(list: T[]): T[] => {
 
 /**
  * Sections of four steps with a fire after each, then the gatekeeper. One or two of the four are fights, the rest events,
- * and now and then a trader: at most one in two sections.
+ * and in every second section a trader: the one with the flasks and the shady one take turns, either of them first.
  */
 export function raidPath(): RaidStep[] {
-  // Two or three traders, never in the first section and never in two sections side by side.
-  const wanted = Math.random() < 0.5 ? 2 : 3;
-  let shops: number[];
-  do shops = shuffled(Array.from({ length: RAID.sections - 1 }, (_, i) => i + 1)).slice(0, wanted);
-  while (shops.some((section) => shops.includes(section + 1)));
+  const traders: RaidStep[] = Math.random() < 0.5 ? ['shop', 'shady'] : ['shady', 'shop'];
   return Array.from({ length: RAID.sections }, (_, section) => section)
     .flatMap((section): RaidStep[] => {
       const fights = Math.random() < 0.5 ? 1 : 2;
       const steps: RaidStep[] = Array.from({ length: 4 }, (_, i) => (i < fights ? 'monster' : 'event'));
-      if (shops.includes(section)) steps[3] = 'shop';
+      if (section % 2 === 1) steps[3] = traders[((section - 1) / 2) % 2]!;
       return [...shuffled(steps), 'campfire'];
     })
     .concat('boss');
@@ -208,7 +214,7 @@ export function enterRaid(s: GameState, raid = 0): void {
   const hero = snapshot(s);
   s.raid.run = {
     raid, hero, steps: raidPath(), at: -1, phase: 'march', hp: hero.maxHp, potions: [], effects: {}, glint: 0, boons: [], curses: [],
-    found: null, shop: [], event: null, seen: [], notice: '', coins: new Decimal(0), xp: new Decimal(0), beaten: [], fight: null,
+    found: null, shop: [], wares: [], event: null, seen: [], notice: '', coins: new Decimal(0), xp: new Decimal(0), beaten: [], fight: null,
     critMeter: 0, heroMissMeter: 0, enemyMissMeter: 0, result: null,
   };
   addLog(s, `Entered the raid on ${RAIDS[raid]!.name}.`);
@@ -250,7 +256,7 @@ function newFight(run: RaidRun, boss: boolean): RaidFight {
   return {
     enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, elapsed: 0, landed: 0, haste: 0,
     arts: { cleave: { cooldown: 0 }, wind: { cooldown: 0 }, rush: { cooldown: 0 } },
-    intro: boss ? RAID.spawn.boss + RAID.herald : RAID.spawn.monster, dying: 0, phase: 0, pause: 0, blow: null, nextBlow: RAID.blowEvery[0] / 2, blows: 0, last: null,
+    intro: boss ? RAID.spawn.boss + RAID.herald : RAID.spawn.monster, dying: 0, phase: 0, pause: 0, blow: null, nextBlow: boss ? RAID.blowEvery[0] / 2 : RAID.special.first, blows: 0, last: null,
   };
 }
 
@@ -265,6 +271,9 @@ export function raidOn(s: GameState): void {
   else if (step === 'shop') {
     run.shop = shuffled([...POTION_IDS]).slice(0, 3).map((id) => ({ id, sold: false }));
     run.phase = 'shop';
+  } else if (step === 'shady') {
+    run.wares = shuffled([...WARE_IDS]).slice(0, WARES_SHOWN).map((id) => ({ id, sold: false }));
+    run.phase = 'shady';
   } else if (step === 'event') {
     run.event = rollRaidEvent(run.seen);
     run.seen = [...run.seen, run.event.title];
@@ -328,7 +337,7 @@ function winFight(s: GameState, run: RaidRun): void {
   }
   run.fight = null;
   run.glint += RAID.glint;
-  run.notice = `+${RAID.glint} Glint`;
+  run.notice = `+${RAID.glint} Obols`;
   if (Math.random() < RAID.chest) {
     run.found = POTION_IDS[Math.floor(Math.random() * POTION_IDS.length)]!;
     run.phase = 'loot';
@@ -394,13 +403,21 @@ function strike(s: GameState, run: RaidRun, damage: Decimal): boolean {
 export const raidArtReady = (run: RaidRun, id: ArtId): boolean =>
   run.phase === 'fight' && run.hero.arts.includes(id) && raidFighting(run.fight!) && run.fight!.arts[id].cooldown <= 0 && run.fight!.pause <= 0;
 
+/** Seconds a sword art takes to come back in a raid. */
+export const raidCooldown = (run: RaidRun, id: ArtId): number => (id === 'wind' ? RAID.windCooldown : ARTS[id].cooldown) * (run.hero.cooldownFactor ?? 1);
+/** Whether a sword art goes off on its own in raids. */
+export const raidAuto = (s: GameState, id: ArtId): boolean => s.shop.owned.arts > 0 && !s.raid.manual.includes(id);
+export function toggleRaidAuto(s: GameState, id: ArtId): void {
+  s.raid.manual = s.raid.manual.includes(id) ? s.raid.manual.filter((other) => other !== id) : [...s.raid.manual, id];
+}
+
 export function useRaidArt(s: GameState, id: ArtId): void {
   const run = s.raid.run;
   if (!run || !raidArtReady(run, id)) return;
   const fight = run.fight!;
   const stats = raidStats(run);
   const bonus = BALANCE.artPower;
-  fight.arts[id] = { cooldown: ARTS[id].cooldown * (stats.cooldownFactor ?? 1) };
+  fight.arts[id] = { cooldown: raidCooldown(run, id) };
   if (id === 'wind') heal(s, run, stats.maxHp.times(windShare(stats.artHeal ?? 0)), true);
   if (id === 'rush') fight.haste = 6 * bonus;
   if (id === 'cleave') strike(s, run, stats.attack.times(stats.cleaveMultiplier * bonus * (raidStep(run) === 'boss' ? BALANCE.cleaveBossShare : 1)));
@@ -451,9 +468,28 @@ export function buyPotion(s: GameState, index: number): void {
   run.shop = run.shop.map((other) => (other === item ? { ...item, sold: true } : other));
 }
 
+/** A boon for the rest of the run; more life comes as life. */
+function giveBoon(run: RaidRun, id: string): void {
+  const before = raidStats(run).maxHp;
+  run.boons = [...run.boons, id];
+  run.hp = run.hp.plus(raidStats(run).maxHp.minus(before));
+}
+
+export function buyWare(s: GameState, index: number): void {
+  const run = s.raid.run;
+  const item = run?.wares[index];
+  const ware = item && WARES[item.id];
+  if (!run || run.phase !== 'shady' || !item || !ware || item.sold || run.glint < ware.price) return;
+  run.glint -= ware.price;
+  giveBoon(run, item.id);
+  run.wares = run.wares.map((other) => (other === item ? { ...item, sold: true } : other));
+}
+
+/** Walks away from either trader. */
 export function leaveRaidShop(s: GameState): void {
   const run = s.raid.run;
-  if (run?.phase !== 'shop') return;
+  if (run?.phase !== 'shop' && run?.phase !== 'shady') return;
+  run.wares = [];
   run.shop = [];
   run.phase = 'march';
 }
@@ -473,11 +509,7 @@ export function takeOption(s: GameState, index: number): void {
       run.found = effect.id;
       run.phase = 'loot';
     }
-    if (effect.type === 'boon' && BOONS.includes(effect.id) && buffDef(effect.id)) {
-      const before = raidStats(run).maxHp;
-      run.boons = [...run.boons, effect.id];
-      run.hp = run.hp.plus(raidStats(run).maxHp.minus(before));
-    }
+    if (effect.type === 'boon' && BOONS.includes(effect.id) && buffDef(effect.id)) giveBoon(run, effect.id);
     if (effect.type === 'curse') {
       run.curses = [...run.curses, effect.id];
       run.hp = Decimal.min(run.hp, raidStats(run).maxHp);
@@ -500,6 +532,16 @@ export function raidRest(s: GameState): void {
   const run = s.raid.run;
   if (!run || run.phase !== 'campfire') return;
   run.hp = raidStats(run).maxHp;
+  run.phase = 'march';
+}
+
+/** Instead of resting: the smoke of grave sage takes one curse off the hero, and the night brings no healing. */
+export function raidCleanse(s: GameState, id: string): void {
+  const run = s.raid.run;
+  const at = run?.curses.indexOf(id) ?? -1;
+  if (!run || run.phase !== 'campfire' || at < 0) return;
+  run.curses = run.curses.filter((_, i) => i !== at);
+  run.notice = `The smoke takes ${curseDef(id)?.name ?? 'it'} with it.`;
   run.phase = 'march';
 }
 
@@ -531,18 +573,24 @@ export const DOUBLE_GAP = 0.4;
 /** The moments at which a blow is answered. */
 export const blowBeats = (raid: number, kind: number): number[] => RAIDS[raid]!.rhythms?.[kind] ?? [RAID.windUp];
 
-/**
- * A key or button goes down, `seconds` after the warning appeared. The first answer counts: hammering the key gains
+/** Which of the four monsters of a raid stands at this step. */
+export const raidMonster = (run: RaidRun): number => Math.max(0, run.at) % 4;
+/** How the blows of the current fight are answered: a monster's always by pressing in time. */
+export const raidAnswer = (run: RaidRun): Answer => (raidStep(run) === 'boss' ? RAIDS[run.raid]!.answer : 'timed');
+/** The moments of a blow of the current fight. */
+export const raidBeats = (run: RaidRun, kind: number): number[] => (raidStep(run) === 'boss' ? blowBeats(run.raid, kind) : MONSTER_BEATS[raidMonster(run)]!);
+
+/** A key or button goes down, `seconds` after the warning appeared. The first answer counts: hammering the key gains
  * nothing.
  */
 export function pressBlow(s: GameState, seconds: number): void {
   const run = s.raid.run;
   const blow = run?.fight?.blow;
   if (!run || !blow || blow.grade) return;
-  const answer = RAIDS[run.raid]!.answer;
+  const answer = raidAnswer(run);
   if (answer === 'timed') {
     // Each press is for the next beat; one that misses it ends the whole answer.
-    const beats = blowBeats(run.raid, blow.kind);
+    const beats = raidBeats(run, blow.kind);
     const grade = graded(seconds - beats[blow.hit]!);
     blow.worst = worse(blow.worst, grade);
     blow.hit += 1;
@@ -556,7 +604,7 @@ export function pressBlow(s: GameState, seconds: number): void {
 export function releaseBlow(s: GameState, seconds: number): void {
   const run = s.raid.run;
   const blow = run?.fight?.blow;
-  if (!run || !blow || blow.grade || blow.pressed === null || RAIDS[run.raid]!.answer !== 'hold') return;
+  if (!run || !blow || blow.grade || blow.pressed === null || raidAnswer(run) !== 'hold') return;
   // Held for too short a time is no holding at all.
   blow.grade = seconds - blow.pressed < 0.5 ? 'miss' : graded(seconds - RAID.windUp);
 }
@@ -569,6 +617,11 @@ function land(s: GameState, run: RaidRun): void {
   fight.last = grade;
   if (grade === 'perfect') return addHit(s, 'hero', new Decimal(0), false, 'miss');
   const stats = raidStats(run);
+  if (raidStep(run) !== 'boss') {
+    // A special attack weighs as much as a few of the monster's ordinary hits.
+    const hit = afterBlock(raidEnemyAttack(run), stats.block).times(stats.damageTaken);
+    return hurt(s, run, hit.times(RAID.special.hits * (grade === 'good' ? RAID.goodShare : 1)));
+  }
   const share = RAID.blows[blow.kind]! * (grade === 'good' ? RAID.goodShare : 1) * stats.damageTaken * (stats.bossWard ?? 1) * raidToll(run);
   hurt(s, run, stats.maxHp.times(share));
 }
@@ -649,7 +702,7 @@ export function raidTick(s: GameState, dt: number): void {
   for (const id of run.hero.arts) {
     const art = fight.arts[id];
     art.cooldown = Math.max(0, art.cooldown - dt);
-    if (art.cooldown > 0 || !s.autoArts) continue;
+    if (art.cooldown > 0 || !raidAuto(s, id)) continue;
     if (id === 'wind' && !windFits(run.hp, maxHp, artHeal ?? 0)) continue;
     useRaidArt(s, id);
     if (fight.dying > 0 || fight.pause > 0) return;
@@ -671,25 +724,23 @@ export function raidTick(s: GameState, dt: number): void {
     if (strike(s, run, stats.attack)) return;
   }
 
-  if (boss) {
-    if (fight.blow) {
-      fight.blow.elapsed += dt;
-      const { elapsed, grade, hit, kind } = fight.blow;
-      const beats = blowBeats(run.raid, kind);
-      // A missed beat lets the blow fall at once. Otherwise a press may come a little late.
-      const due = grade === 'miss' ? 0 : grade ? beats.at(-1)! : (beats[hit] ?? RAID.windUp) + RAID.good;
-      if (elapsed >= due - 0.001) land(s, run);
-      // While it winds up, it does not strike.
-      return;
-    }
-    fight.nextBlow -= dt;
-    if (fight.nextBlow <= 0) {
-      // Each phase brings one more blow into the round.
-      fight.blow = { id: fight.blows + 1, kind: fight.blows % (fight.phase + 1), elapsed: 0, pressed: null, hit: 0, worst: 'perfect', grade: null };
-      fight.blows += 1;
-      fight.nextBlow = RAID.blowEvery[fight.phase]!;
-      return;
-    }
+  if (fight.blow) {
+    fight.blow.elapsed += dt;
+    const { elapsed, grade, hit, kind } = fight.blow;
+    const beats = raidBeats(run, kind);
+    // A missed beat lets the blow fall at once. Otherwise a press may come a little late.
+    const due = grade === 'miss' ? 0 : grade ? beats.at(-1)! : (beats[hit] ?? RAID.windUp) + RAID.good;
+    if (elapsed >= due - 0.001) land(s, run);
+    // While it winds up, it does not strike.
+    return;
+  }
+  fight.nextBlow -= dt;
+  if (fight.nextBlow <= 0) {
+    // A monster has the one; a gatekeeper brings one more into the round with each phase.
+    fight.blow = { id: fight.blows + 1, kind: boss ? fight.blows % (fight.phase + 1) : 0, elapsed: 0, pressed: null, hit: 0, worst: 'perfect', grade: null };
+    fight.blows += 1;
+    fight.nextBlow = boss ? RAID.blowEvery[fight.phase]! : RAID.special.every;
+    return;
   }
 
   fight.enemyTimer += dt * (boss ? RAID.bossHaste[fight.phase]! : 1);

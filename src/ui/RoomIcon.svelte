@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { RoomKind } from '../game/dungeonMap';
 
-  let { kind }: { kind: RoomKind } = $props();
+  let { kind }: { kind: RoomKind | 'shady' } = $props();
 
-  const paths: Record<RoomKind, string> = {
+  const paths: Record<RoomKind | 'shady', string> = {
+    // A wide hat pulled low.
+    shady: 'M2 17c4 3 16 3 20 0 M7 16.500L8 7c2-2 2.500 0 4 0s2-2 4 0l1 9.500 M7.500 13h9',
     monster: 'M21 3l-1 5-10 10-4-4L16 4z M4 12l8 8 M8 16l-5 5',
     elite: 'M3 3l5 5h8l5-5v8c0 6-4 10-9 10s-9-4-9-10z M9 13h0 M15 13h0 M9 17h6',
     shop: 'M4 8h16l-1 13H5z M8 8V6a4 4 0 0 1 8 0v2',

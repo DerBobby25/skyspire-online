@@ -1141,6 +1141,168 @@ tales['tale-trader'] = () => {
 tales['tale-after'] = () => glade(311, 52);
 for (const [name, paint] of Object.entries(tales)) save(name, raise(paint()), 1);
 
+// ---- the shady trader and what hangs in their coat ----
+
+const COAT = ramp('#07070a', '#14131a', '#23212c', '#34313f', '#4a4658');
+const LINING = ramp('#14040a', '#2c0a14', '#46101e', '#621a28', '#7e2a34');
+const STEEL = ramp('#14141c', '#3a3c4c', '#626678', '#9398aa', '#d8dcea');
+/** A limb through two or three points, as the painter's curves of four want them. */
+const limb = (c, [a, b, d], ...rest) => c.tube(d ? [a, b, b, d] : [a, a, b, b], ...rest);
+/** Where the four wares hang in the open coat: the middle of each, and the line it hangs from. */
+const HOOKS = [144, 190, 290, 336], HOOK = 120;
+
+/** Each ware in a picture of its own, 32 wide and 52 high, hung by a loop at its top. */
+const WARE_ART = {
+  edge(c) {
+    limb(c, [[16, 26], [16, 46]], 2.4, 2.6, HIDE, { tex: 0.8 }); c.ellipse(16, 48, 3.4, 2.4, BRONZE);
+    c.poly([[9, 8], [25, 6], [27, 20], [22, 27], [12, 27], [10, 21], [13, 19], [9, 16]], STEEL, { round: 4, tex: 0.5 });
+    c.line(24, 8, 25, 20, '#f0f4ff'); c.ellipse(21, 10, 1.6, 1.6, IRON); c.line(14, 26, 20, 26, '#c0962c');
+  },
+  skin(c) {
+    c.ellipse(16, 27, 14, 15, IRON); c.ellipse(16, 27, 11.5, 12.5, HIDE, { tex: 0.8, grain: 3 });
+    for (let a = 0; a < 8; a++) c.ellipse(16 + Math.cos(a / 8 * 6.283) * 12.6, 27 + Math.sin(a / 8 * 6.283) * 13.6, 1, 1, BRONZE);
+    c.ellipse(16, 27, 4.6, 5, STEEL); c.line(7, 20, 13, 25, '#140c08'); c.line(19, 33, 25, 36, '#140c08');
+  },
+  heart(c) {
+    c.line(16, 4, 9, 24, '#c0962c'); c.line(16, 4, 23, 24, '#c0962c');
+    c.glow(16, 32, 16, '#ff4050', 0.45);
+    c.poly([[16, 27], [20, 22], [26, 24], [26, 31], [16, 43], [6, 31], [6, 24], [12, 22]], RED, { round: 5 });
+    c.poly([[15, 21], [17, 21], [17, 25], [15, 25]], BRONZE, { round: 1 }); c.dot(11, 27, '#ff9a90'); c.dot(10, 28, '#ff9a90'); c.line(16, 29, 16, 38, '#c0962c');
+  },
+  quick(c) {
+    limb(c, [[16, 6], [16, 18]], 2, 2.2, COAT); c.ellipse(16, 5, 2.6, 2.6, BRONZE);
+    c.poly([[8, 18], [24, 18], [22, 22], [10, 22]], BRONZE, { round: 2 });
+    c.poly([[13, 22], [19, 22], [18, 38], [16, 49], [14, 38]], STEEL, { round: 3 }); c.line(16, 23, 16, 44, '#f0f4ff');
+    c.ellipse(16, 20, 1.6, 1.6, ramp('#04100c', '#0e3428', '#1c5a44', '#4ae892'));
+  },
+  savage(c) {
+    limb(c, [[8, 10], [13, 16], [18, 16], [22, 11]], 2, 2, HIDE, { tex: 0.7 });
+    c.poly([[11, 16], [19, 16], [21, 44], [17, 49], [12, 44]], BONE, { round: 3, tex: 0.5 });
+    c.poly([[19, 17], [22, 18], [24, 44], [21, 45]], STEEL, { round: 1 });
+    for (let y = 19; y < 44; y += 4) c.poly([[22, y], [27, y + 2], [23, y + 4]], STEEL, { round: 1 });
+    c.ellipse(14.5, 22, 1.2, 1.2, IRON); c.ellipse(15, 36, 1.2, 1.2, IRON); c.line(13, 40, 18, 41, '#86201e');
+  },
+  instinct(c) {
+    c.line(16, 4, 16, 18, '#c0962c'); for (let y = 6; y < 18; y += 3) c.ellipse(16, y, 1.2, 1.6, BRONZE);
+    c.ellipse(16, 30, 12, 12, BRONZE); c.ellipse(16, 30, 9, 9, ramp('#06141c', '#0e3a50', '#1c6478', '#4ab0c0', '#c8f8ff'), { flat: 0.3 });
+    c.line(11, 24, 14, 22, '#ffffff'); c.line(14, 29, 19, 35, '#e8fcff'); c.line(17, 32, 22, 30, '#e8fcff');
+    limb(c, [[26, 36], [29, 44], [27, 50]], 0.8, 0.8, HIDE);
+  },
+};
+function ware(name) {
+  const c = canvas(32, 52);
+  c.line(16, 0, 16, 5, '#c4ba98'); c.line(13, 2, 19, 2, '#948a6e');
+  WARE_ART[name](c);
+  return c;
+}
+
+/** Lays a picture onto another, its top middle at (x, y). */
+function hang(c, p, x, y) {
+  const dx = Math.round(x * c.S - p.w / 2), dy = Math.round(y * c.S);
+  for (let py = 0; py < p.h; py++) for (let px = 0; px < p.w; px++) {
+    const from = (py * p.w + px) * 4, a = p.px[from + 3] / 255, tx = px + dx, ty = py + dy;
+    if (!a || tx < 0 || ty < 0 || tx >= c.w || ty >= c.h) continue;
+    const to = (ty * c.w + tx) * 4;
+    for (let k = 0; k < 3; k++) c.px[to + k] = Math.round(p.px[from + k] * a + c.px[to + k] * (1 - a));
+    c.px[to + 3] = 255;
+  }
+}
+
+/** The figure in the long coat, standing on FLOOR + 24 at the middle; `open` holds the flaps wide. */
+function shadyFigure(c, cx, open) {
+  const foot = FLOOR + 24;
+  c.ellipse(cx, foot, open ? 92 : 34, 6, ramp('#030304', '#050507', '#08080a'), { edge: false, alpha: 170 });
+  for (const d of [-1, 1]) {
+    limb(c, [[cx + d * 12, 170], [cx + d * 14, foot - 10]], 8, 6, ramp('#08070a', '#16121a', '#241e2a'), { tex: 0.6 });
+    c.ellipse(cx + d * 18, foot - 5, 13, 7, HIDE, { tex: 0.5 });
+  }
+  if (open) {
+    // The body between the flaps: a patched shirt and a belt hung with keys.
+    c.poly([[cx - 24, 96], [cx + 24, 96], [cx + 20, 182], [cx - 20, 182]], ramp('#0c0a0a', '#1e1a18', '#322c26', '#48403a'), { round: 8, tex: 0.9, grain: 3 });
+    c.poly([[cx - 22, 160], [cx + 22, 160], [cx + 21, 170], [cx - 21, 170]], HIDE, { round: 2 }); c.ellipse(cx, 165, 4, 4, BRONZE);
+    for (const x of [-12, 11]) { c.line(cx + x, 170, cx + x, 180, '#c0962c'); c.ellipse(cx + x, 182, 2, 3, BRONZE); }
+    for (const d of [-1, 1]) {
+      // Each flap: the lining turned outward, hemmed by the coat's own cloth, and the arm that holds it.
+      const at = (x) => cx + d * x;
+      c.poly([[at(22), 88], [at(128), 98], [at(122), 214], [at(96), 204], [at(70), 220], [at(44), 208], [at(24), 222]], COAT, { round: 6, tex: 0.8, grain: 3 });
+      c.poly([[at(26), 98], [at(119), 108], [at(114), 202], [at(94), 195], [at(70), 210], [at(46), 198], [at(28), 210]], LINING, { round: 10, tex: 0.9, grain: 4 });
+      for (const x of [58, 92]) c.line(at(x), 104, at(x - 2), 196, '#2c0a14');
+      c.line(at(36), HOOK, at(112), HOOK + 4, '#c0962c'); c.line(at(36), 172, at(112), 176, '#4a3418');
+      limb(c, [[at(20), 92], [at(70), 90], [at(124), 100]], 10, 7, COAT, { tex: 0.7 });
+      c.ellipse(at(128), 102, 7, 8, ramp('#140c08', '#3a2a20', '#66503c', '#8a7056'));
+      for (let i = 0; i < 4; i++) c.line(at(126 - i), 98 + i * 3, at(120 - i), 99 + i * 3, '#1a100a');
+    }
+  } else {
+    c.poly([[cx - 24, 92], [cx + 24, 92], [cx + 38, 204], [cx + 14, 210], [cx, 200], [cx - 14, 210], [cx - 38, 204]], COAT, { round: 14, tex: 0.9, grain: 3 });
+    c.line(cx + 3, 104, cx + 6, 198, '#050508');
+    for (let y = 118; y < 180; y += 20) c.ellipse(cx + 9, y, 2, 2, BRONZE);
+    for (const d of [-1, 1]) limb(c, [[cx + d * 22, 98], [cx + d * 30, 132], [cx + d * 14, 146]], 8, 5, COAT, { tex: 0.7 });
+  }
+  // The head: collar turned up, a wide hat pulled low, and under it only a grin and two glints.
+  c.ellipse(cx, 80, 15, 17, ramp('#040406', '#0a0a0e', '#12121a'));
+  for (const d of [-1, 1]) c.poly([[cx + d * 4, 98], [cx + d * 27, 70], [cx + d * 26, 96], [cx + d * 14, 106]], COAT, { round: 4, tex: 0.7 });
+  for (const d of [-1, 1]) { c.glow(cx + d * 6, 77, 7, '#ffd040', 0.8); c.dot(cx + d * 6, 77, '#fff0c0'); c.dot(cx + d * 6 + 1, 77, '#ffd040'); }
+  c.line(cx - 7, 87, cx + 8, 85, '#948a6e'); for (let x = -5; x < 8; x += 3) c.line(cx + x, 85, cx + x, 88, '#140c08'); c.dot(cx + 3, 86, '#ffe070');
+  c.poly([[cx - 38, 69], [cx - 16, 62], [cx + 16, 62], [cx + 38, 67], [cx + 24, 74], [cx, 70], [cx - 24, 75]], COAT, { round: 4, tex: 0.6 });
+  c.poly([[cx - 17, 63], [cx - 13, 43], [cx - 2, 47], [cx + 12, 42], [cx + 18, 63]], COAT, { round: 7, tex: 0.7 });
+  c.poly([[cx - 17, 58], [cx + 17, 57], [cx + 18, 63], [cx - 17, 64]], LINING, { round: 2 });
+}
+
+/** A nook off the way, between a broken wall and a dead tree. */
+function shadyScene() {
+  const c = canvas();
+  fade(c, 0, H, ['#030308', '#0a0a16', '#161826', '#100e12', '#050505']);
+  for (let i = 0; i < 50; i++) c.dot(noise(i, 551) * W, noise(i, 552) * 90, noise(i, 553) > 0.7 ? '#c8d8f4' : '#46506c');
+  c.glow(66, 44, 44, '#a8c0e8', 0.3); c.ellipse(66, 44, 15, 15, ramp('#4a5878', '#8a9ab8', '#c8d4e8', '#f0f4ff'), { flat: 0.4 });
+  deadTree(c, 428, FLOOR + 8, 150, 9, ramp('#0a0807', '#16100a', '#221a10', '#322616'));
+  // The wall behind them: worn blocks, fallen away at the top.
+  for (let row = 0, y = FLOOR - 16; row < 8; row++, y -= 18) for (let x = 100 + (row % 2) * 14; x < 372; x += 29) {
+    if (row > 3 && noise(x, row * 7) < (row - 3) * 0.22) continue;
+    c.poly([[x, y], [x + 27, y + 1], [x + 26, y + 16], [x + 1, y + 15]], STONE, { round: 3, tex: 0.9, grain: 3, bias: noise(x, row) * 0.14 - 0.14 });
+  }
+  cobweb(c, 108, 92, 26, 1, 1); cobweb(c, 364, 108, 22, -1, 1);
+  fade(c, FLOOR, H, ['#201e1e', '#121112', '#060606']);
+  pebbles(c, FLOOR + 2, H, 150, 554);
+  for (let i = 0; i < 26; i++) tuft(c, noise(i, 555) * W, FLOOR + 6 + noise(i, 556) * 44, i);
+  for (const x of [102, 378]) { c.glow(x, FLOOR, 34, '#ffb040', 0.3); candle(c, x, FLOOR + 22, 12); candle(c, x + (x < 240 ? 9 : -9), FLOOR + 22, 7); }
+  heap(c, 40, FLOOR + 24, 92, 30, 557); heap(c, 440, FLOOR + 22, 100, 34, 558);
+  return c;
+}
+function shady() {
+  const c = shadyScene();
+  shadyFigure(c, 240, true);
+  return c;
+}
+/** As the tale shows it: with the wares in the coat. */
+function shadyShown() {
+  const c = shady();
+  ['edge', 'skin', 'heart', 'quick'].forEach((name, i) => hang(c, ware(name), HOOKS[i], HOOK));
+  return c;
+}
+function shadyClosed() {
+  const c = shadyScene();
+  shadyFigure(c, 240, false);
+  return c;
+}
+save('shady', shady()); save('tale-shady', shadyClosed()); save('tale-shady-open', shadyShown());
+for (const name of Object.keys(WARE_ART)) save(`ware-${name}`, ware(name), 6);
+
+/** A bundle of grave sage, tied with a red cord, one end already smouldering. */
+function sage() {
+  const c = canvas(48, 44);
+  const LEAF = ramp('#101a14', '#24382a', '#3c5a44', '#62866a', '#9cbc9a');
+  for (let i = 0; i < 26; i++) {
+    const x = 8 + noise(i, 661) * 32, y = 6 + noise(i, 662) * 18;
+    c.tube([[24, 34], [24, 34], [x, y], [x, y]], 0.8, 0.6, HIDE);
+    c.ellipse(x, y, 2.6 + noise(i, 663) * 1.6, 4.6, LEAF, { tex: 0.6 });
+  }
+  for (const d of [-4, 0, 4]) c.tube([[24, 30], [24, 30], [24 + d, 43], [24 + d, 43]], 1.6, 1.2, HIDE, { tex: 0.7 });
+  c.poly([[18, 29], [30, 29], [29, 34], [19, 34]], RED, { round: 2 }); c.line(28, 34, 33, 40, '#86201e');
+  for (const [x, y] of [[13, 9], [34, 7], [22, 5]]) { c.glow(x, y, 6, '#ff9a30', 0.8); c.dot(x, y, '#ffe0a0'); }
+  return c;
+}
+save('sage', sage(), 6);
+
 save('sky', sky()); save('ground', ground()); save('far', far(), 4);
 save('gate', gateWall()); save('door', door()); save('cracks', cracks()); save('beyond', beyond());
 save('wood', wood()); save('woodmid', woodmid()); save('woodground', woodground());

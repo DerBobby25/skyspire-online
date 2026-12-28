@@ -46,10 +46,39 @@ Beim Betreten zeigt ein Vollbild das Gebiet (`RaidSplash.svelte`, `splash.png`) 
 (`playVista`); ein Klick geht weiter, sonst nach 11 s. Bisher nur für Raid 1.
 
 ## Weg und Events
-Sechs Abschnitte mit je vier Schritten und einem Feuer: ein oder zwei Kämpfe, der Rest Events, höchstens ein Händler
-in zwei Abschnitten. 17 Events, in einem Run kommt keins doppelt. Manche Wahl endet im Hinterhalt (`fight`), was
+Sechs Abschnitte mit je vier Schritten und einem Feuer: ein oder zwei Kämpfe, der Rest Events. In Abschnitt 2, 4 und 6
+steht je ein Händler, und die beiden wechseln sich ab (wer zuerst kommt, ist Zufall): 17 Events, in einem Run kommt keins doppelt. Manche Wahl endet im Hinterhalt (`fight`), was
 sich erst nach der Wahl zeigt; jede Wahl wird nacherzählt, mit bewegter Szene
 und Ton (`RaidScene.svelte`, `raidScenes.ts`, `playFate`).
+
+## Händler
+Beide nehmen Obols, die Münze aller Raids: 30 je gewonnenem Kampf, dazu Events.
+- **Tränke** („A trader in the dark“): drei Tränke, 45 bis 60 Obols.
+- **Shady Trader** (`shady`): Mann mit Hut, der seinen Mantel aufschlägt; vier von sechs Waren hängen im Futter.
+  Jede ist einer der kleinen Event-Buffs (halbe Dungeon-Stärke), hält den ganzen Run und lässt sich stapeln:
+  Notched Cleaver (Angriff, 90), Dented Buckler (weniger Schaden, 90), Warm Locket (max. HP, 80), Thief's Stiletto
+  (Tempo, 80), Bone Saw (Krit-Schaden, 70), Cracked Monocle (Krit-Chance, 70). Werte in `WARES` (`raidContent.ts`).
+
+## Buffs und Debuffs
+Alles, was auf den Helden wirkt, steht als Symbol über seiner Lebensleiste (`RaidStatus.svelte`): Buffs grün mit
+Pfeil nach oben (Boons, wirkende Tränke mit Restzeit), Debuffs rot mit Pfeil nach unten (Flüche). Gleiche zählen
+zusammen (×2). Beim Bellwarden steht dort auch sein Toll mit dem aktuellen Wert. Name und Effekt beim Darüberfahren.
+
+## Spezialangriffe der Monster
+Jedes Monster hat einen, als Übung für den Gatekeeper: nach 4 s, dann alle 12 s (`RAID.special`). Verpasst kostet er
+so viel wie 3 normale Schläge (Block zählt, Ausweichen nicht), „good“ ein Drittel davon, „perfect“ nichts. Währenddessen
+schlägt das Monster nicht. Rhythmus nach Platz unter den vier (`MONSTER_BEATS`): Bone Reaver *Cleaving Arc* ein Druck;
+Cinder Wraith *Ember Kiss* Doppelklick; Ossuary Hound *Twin Fangs* zwei einzelne; Pale Executioner *Headsman's Drop*
+ein später Druck.
+
+## Sword Arts und Tasten
+Second Wind braucht in Raids 60 s (`RAID.windCooldown`), sonst war es alle paar Sekunden ein Heiltrank. Jede Art hat,
+sobald im Shop freigeschaltet, ihren eigenen Auto-Schalter (kleiner Blitz am Ring, `raid.manual`). Tasten 1 bis 3
+lösen die Arts aus, 4 bis 6 trinken die Tränke.
+
+## Lagerfeuer
+Entweder ausruhen (volle HP) oder, wenn ein Fluch auf dem Helden liegt, **Grave Sage** verbrennen: Der Rauch nimmt
+einen Fluch nach Wahl mit, dafür gibt es keine Heilung (`raidCleanse`).
 
 ## Karte
 Am rechten Bildrand liegt der Weg als Pergamentstreifen von unten nach oben (`RaidMap.svelte`): Gegangenes rot

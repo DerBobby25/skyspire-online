@@ -1,6 +1,7 @@
+import Decimal from 'break_infinity.js';
 import { describe, expect, it } from 'vitest';
 import {
-  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, takeOption, raidEnemyAttack, releaseBlow, holdRaid, raidToll, raidStats } from './raid';
+  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, buyWare, raidCleanse, raidBeats, raidAuto, toggleRaidAuto, useRaidArt, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, takeOption, raidEnemyAttack, releaseBlow, holdRaid, raidToll, raidStats } from './raid';
 import { afterBlock, enemyBlock } from './balance';
 import { RAIDS, rollRaidEvent } from './raidContent';
 import { deserialize, serialize } from './save';
@@ -53,13 +54,81 @@ describe('raids', () => {
         expect(fights).toBeGreaterThanOrEqual(1);
         expect(fights).toBeLessThanOrEqual(2);
       }
-      const shops = sections.map((section) => section.filter((step) => step === 'shop').length);
-      expect(shops[0]).toBe(0);
-      expect(shops.every((count, i) => count + (shops[i + 1] ?? 0) <= 1)).toBe(true);
-      expect(shops.some(Boolean)).toBe(true);
+      // A trader in every second section, the two kinds taking turns.
+      const traders = sections.map((section) => section.filter((step) => step === 'shop' || step === 'shady'));
+      expect(traders.map((t) => t.length)).toEqual([0, 1, 0, 1, 0, 1]);
+      const [a, b, c] = traders.flat();
+      expect(a).not.toBe(b);
+      expect(c).toBe(a);
       expect(path.filter((_, i) => i % 5 === 4)).toEqual(Array(6).fill('campfire'));
       expect(path.at(-1)).toBe('boss');
     }
+  });
+
+  it('sell boons from under a coat, once each and only for enough Obols', () => {
+    const s = atRaid();
+    const run = s.raid.run!;
+    Object.assign(run, { phase: 'shady', glint: 100, wares: [{ id: 'heart', sold: false }, { id: 'edge', sold: false }] });
+    const max = raidStats(run).maxHp;
+    buyWare(s, 0);
+    buyWare(s, 0);
+    buyWare(s, 1);
+    expect(run.boons).toEqual(['heart']);
+    expect(run.glint).toBe(20);
+    expect(raidStats(run).maxHp.gt(max)).toBe(true);
+    expect(run.hp.div(raidStats(run).maxHp).toNumber()).toBeCloseTo(1);
+  });
+
+  it('lift one curse at a camp instead of resting', () => {
+    const s = atRaid();
+    const run = s.raid.run!;
+    const hp = run.hp.div(2);
+    Object.assign(run, { phase: 'campfire', hp, curses: ['slow', 'slow', 'dull'] });
+    raidCleanse(s, 'frail');
+    expect(run.phase).toBe('campfire');
+    raidCleanse(s, 'slow');
+    expect(run.curses).toEqual(['slow', 'dull']);
+    expect(run.hp.eq(hp)).toBe(true);
+    expect(run.phase).toBe('march');
+  });
+
+  it('give a monster one special attack, worth three hits and answered in time', () => {
+    for (const [presses, hits] of [[true, 0], [false, 3]] as const) {
+      const s = atRaid();
+      const run = s.raid.run!;
+      run.steps[0] = 'monster';
+      raidOn(s);
+      const fight = run.fight!;
+      Object.assign(fight, { intro: 0, enemyHp: fight.enemyHp.times(1e9), nextBlow: 0.05 });
+      raidTick(s, 0.1);
+      expect(fight.blow).not.toBeNull();
+      if (presses) for (const beat of raidBeats(run, 0)) pressBlow(s, beat);
+      // A hero who outlasts it.
+      run.hp = run.hero.maxHp = raidEnemyAttack(run).times(1000);
+      s.hits = [];
+      for (let i = 0; i < 25 && fight.blow; i++) raidTick(s, 0.1);
+      expect(fight.blow).toBeNull();
+      // What is told as taken: hit points alone are too coarse for a hit on a hero far above the raid.
+      const taken = s.hits.filter((h) => h.target === 'hero' && h.kind === 'damage').reduce((sum, h) => sum.plus(h.amount), new Decimal(0));
+      const hit = afterBlock(raidEnemyAttack(run), raidStats(run).block).times(raidStats(run).damageTaken);
+      expect(taken.div(hit).toNumber()).toBeCloseTo(hits);
+    }
+  });
+
+  it('bring Second Wind back slowly and let each art be taken off the automatic', () => {
+    const s = atRaid();
+    const run = s.raid.run!;
+    run.hero.arts = ['wind'];
+    run.steps[0] = 'monster';
+    raidOn(s);
+    run.fight!.intro = 0;
+    useRaidArt(s, 'wind');
+    expect(run.fight!.arts.wind.cooldown).toBeCloseTo(RAID.windCooldown * (run.hero.cooldownFactor ?? 1));
+    s.shop.owned.arts = 1;
+    expect(raidAuto(s, 'wind')).toBe(true);
+    toggleRaidAuto(s, 'wind');
+    expect(raidAuto(s, 'wind')).toBe(false);
+    expect(raidAuto(s, 'rush')).toBe(true);
   });
 
   it('meet no event twice, and can be attacked by one', () => {

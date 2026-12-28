@@ -1,9 +1,9 @@
 /** How the players make their way through a raid: walking on, choosing, drinking and answering the gatekeeper. */
 import {
-  DOUBLE_GAP, RAID, blowBeats, buyPotion, canTake, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidOn, raidRest,
-  raidStats, raidStep, releaseBlow, takeOption, takePotion, type RaidRun,
+  DOUBLE_GAP, RAID, raidAnswer, raidBeats, buyPotion, buyWare, canTake, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidCleanse, raidOn, raidRest,
+  raidStats, raidStep, releaseBlow, toggleRaidAuto, useRaidArt, takeOption, takePotion, type RaidRun,
 } from '../../src/game/raid';
-import { POTIONS, RAIDS, type PotionId } from '../../src/game/raidContent';
+import { POTIONS, RAIDS, WARES, type PotionId } from '../../src/game/raidContent';
 import type { GameState } from '../../src/game/state';
 import type { DungeonStyle } from './dungeon';
 
@@ -18,10 +18,10 @@ const normal = (random: () => number) => Math.sqrt(-2 * Math.log(1 - random())) 
 function answer(s: GameState, run: RaidRun, reflex: Reflex, random: () => number): void {
   if (random() < reflex.away) return;
   const at = () => RAID.windUp + normal(random) * reflex.sigma;
-  const way = RAIDS[run.raid]!.answer;
+  const way = raidAnswer(run);
   if (way === 'timed') {
     // Each beat of the rhythm on its own.
-    for (const beat of blowBeats(run.raid, run.fight!.blow!.kind)) pressBlow(s, beat + normal(random) * reflex.sigma);
+    for (const beat of raidBeats(run, run.fight!.blow!.kind)) pressBlow(s, beat + normal(random) * reflex.sigma);
     return;
   }
   if (way === 'double') {
@@ -55,6 +55,11 @@ function fight(s: GameState, run: RaidRun, style: DungeonStyle, seen: { blow: nu
   // The Bellwarden strikes harder the more life there is (Toll of the Living): those who reckon with it heal later, just above what a single blow takes,
   // against them.
   const tolled = boss && run.raid === 0 && style === 'wise';
+  // Second Wind is slow to come back here: those who reckon take it off the automatic and keep it for when it counts.
+  if (style === 'wise' && run.hero.arts.includes('wind') && s.shop.owned.arts) {
+    if (!s.raid.manual.includes('wind')) toggleRaidAuto(s, 'wind');
+    if (hp < 0.45) useRaidArt(s, 'wind');
+  }
   if (hp < (tolled ? 0.4 : 0.45)) drink('heal') || drink('regen') || drink('guard') || drink('dodge');
   else if (hp < (tolled ? 0.5 : 0.65)) drink('regen');
   if (!boss) return;
@@ -64,6 +69,16 @@ function fight(s: GameState, run: RaidRun, style: DungeonStyle, seen: { blow: nu
     if (fresh && (fight.phase === 2 || hp < 0.6)) drink('guard');
   }
 }
+
+/** What the shady trader's goods are worth to one who reckons, the more the higher. */
+const gear: Record<string, number> = { edge: 6, skin: 5, heart: 4, savage: 3, quick: 2, instinct: 1 };
+/** What the reckoning keep back from the flask trader while the shady one is still ahead: a buff outlasts a flask. */
+const KEPT_FOR_GEAR = 90;
+
+/** Which curse is worst to carry, the more the higher. */
+const burden: Record<string, number> = { exposed: 5, frail: 4, dull: 3, slow: 2, blunt: 1 };
+/** How much health a player wants before giving up a night's rest to lose a curse. */
+const spare: Record<DungeonStyle, number> = { wise: 0.65, normal: 0.85, wild: 0 };
 
 /** One choice between the fights, or what is done during one. `seen` remembers the blow already answered. */
 export function raidTurn(s: GameState, style: DungeonStyle, deeper: boolean, seen: { blow: number }, reflex: Reflex, random: () => number): void {
@@ -79,7 +94,8 @@ export function raidTurn(s: GameState, style: DungeonStyle, deeper: boolean, see
       return worth[run.found!] > worth[run.potions[least]!] ? takePotion(s, least) : leavePotion(s);
     }
     case 'shop': {
-      const offers = run.shop.map((item, i) => ({ item, i })).filter(({ item }) => !item.sold && run.glint >= POTIONS[item.id].price);
+      const kept = style === 'wise' && run.steps.slice(run.at + 1).includes('shady') ? KEPT_FOR_GEAR : 0;
+      const offers = run.shop.map((item, i) => ({ item, i })).filter(({ item }) => !item.sold && run.glint - kept >= POTIONS[item.id].price);
       const best = style === 'wild' ? offers[Math.floor(random() * offers.length)] : offers.sort((a, b) => worth[b.item.id] - worth[a.item.id])[0];
       if (best && run.potions.length < RAID.potionSlots) return buyPotion(s, best.i);
       // With full slots the thoughtful throw the least of theirs away for a better one.
@@ -89,6 +105,12 @@ export function raidTurn(s: GameState, style: DungeonStyle, deeper: boolean, see
       }
       return leaveRaidShop(s);
     }
+    case 'shady': {
+      const offers = run.wares.map((item, i) => ({ item, i })).filter(({ item }) => !item.sold && run.glint >= WARES[item.id]!.price);
+      // The wild take whatever catches the eye, and now and then nothing at all; the rest the best they can pay for.
+      const best = style === 'wild' ? (random() < 0.7 ? offers[Math.floor(random() * offers.length)] : undefined) : offers.sort((a, b) => gear[b.item.id]! - gear[a.item.id]!)[0];
+      return best ? buyWare(s, best.i) : leaveRaidShop(s);
+    }
     case 'event': {
       const open = run.event!.options.map((option, i) => ({ option, i })).filter(({ option }) => canTake(run, option.effects));
       // What an option holds is not told, so it is a guess; the careful walk past when they are badly hurt.
@@ -96,8 +118,12 @@ export function raidTurn(s: GameState, style: DungeonStyle, deeper: boolean, see
       const hurt = run.hp.lt(raidStats(run).maxHp.times(0.4));
       return takeOption(s, (style !== 'wild' && hurt && walk ? walk : open[Math.floor(random() * open.length)]!).i);
     }
-    case 'campfire':
-      return raidRest(s);
+    case 'campfire': {
+      const worst = [...run.curses].sort((a, b) => burden[b]! - burden[a]!)[0];
+      const fit = run.hp.div(raidStats(run).maxHp).toNumber() >= spare[style];
+      // The wild toss the sage in whenever it takes their fancy.
+      return worst && fit && (style !== 'wild' || random() < 0.4) ? raidCleanse(s, worst) : raidRest(s);
+    }
     case 'gate':
       return deeper && run.raid + 1 < RAIDS.length ? goDeeper(s) : leaveWithLoot(s);
   }

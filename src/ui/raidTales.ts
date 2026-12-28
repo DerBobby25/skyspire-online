@@ -10,7 +10,13 @@ export interface TaleStep {
 /** The trader is come upon before their wares can be seen. */
 export const TRADER: TaleStep[] = [
   { art: 'tale-trader', text: 'A light that is not green glows between the trunks. Under it stands, of all things, a market stall, and somewhere inside it, glass clinks.' },
-  { art: 'shop', text: '"Alive? How refreshing." A hooded trader spreads out a row of flasks. "I take Glint. The dead never have any."' },
+  { art: 'shop', text: '"Alive? How refreshing." A hooded trader spreads out a row of flasks. "I take obols. The dead all had one."' },
+];
+
+/** The one with the wares under their coat. */
+export const SHADY: TaleStep[] = [
+  { art: 'tale-shady', text: 'Someone clears their throat behind a broken wall. A figure in a wide hat and a very long coat steps out, looks left, looks right, and looks left again.' },
+  { art: 'tale-shady-open', text: '"Psst. You. The breathing one." The coat flies open, and steel clinks against the lining. "Hardly used. Never complained about. Obols only, and you never saw me."' },
 ];
 
 export const TALES: Record<string, TaleStep[]> = {
@@ -134,7 +140,9 @@ export const WAY = {
 
 export const STOPS = {
   chest: 'As the last of it crumbles, something heavy strikes the ground. A chest, bound in iron, with a skull for a lock.',
+  sage: 'Someone left a bundle of grave sage by the stones. The old raiders burned it to smoke out whatever had crept into them on the road, though one who breathes it coughs all night and finds no rest.',
   campfire: 'A ring of stones and a little dry wood: someone made camp here before you. For once, nothing is watching. You let your sword arm rest.',
   shop: '"Look all you like. I have nothing but time."',
+  shady: '"Quality goods. The last owners had no further use for them."',
   gate: 'The bell cracks, and its voice dies in the stone. Slowly the gate swings open. Beyond it, the dark goes further down.',
 };

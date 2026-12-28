@@ -9,7 +9,7 @@
   let { onexport, onimport, onreset }: { onexport: () => void; onimport: () => void; onreset: () => void } = $props();
 
   /** What a channel sounds like, to hear the level just set. */
-  const SAMPLES: Record<Channel, Sound> = { ui: 'buy', combat: 'hit', loot: 'relic2', death: 'death' };
+  const SAMPLES: Record<Channel, Sound> = { ui: 'buy', combat: 'hit', loot: 'relic2', death: 'death', raidfx: 'creak', raidcombat: 'smite0', raidmusic: 'triumph' };
 
   let settings = $state(soundSettings());
   let volumes = $state(soundVolumes());
@@ -47,7 +47,10 @@
 <!-- A click on the dialog element itself can only come from its backdrop: the content fills it. -->
 <dialog bind:this={dialog} aria-labelledby="settings-title" onclick={(e) => e.target === dialog && dialog.close()}>
   <div class="content">
-    <h2 id="settings-title">Settings</h2>
+    <div class="head">
+      <h2 id="settings-title">Settings</h2>
+      <button class="close" aria-label="Close" title="Close" onclick={() => dialog.close()}>✕</button>
+    </div>
     <div class="body">
       <section>
         <h3>Animations</h3>
@@ -106,7 +109,6 @@
         <button class="danger" onclick={() => choose(onreset)}>Reset progress</button>
       </section>
     </div>
-    <button onclick={() => dialog.close()}>Close</button>
   </div>
 </dialog>
 
@@ -119,6 +121,8 @@
   .body { display: flex; flex-direction: column; gap: 1.2rem; min-height: 0; overflow: auto; }
   section { display: flex; flex-direction: column; gap: 0.7rem; }
   h2, h3 { margin: 0; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .close { width: 2.2rem; height: 2.2rem; padding: 0; line-height: 1; }
   h3 { color: var(--accent); font-size: 1rem; border-bottom: 1px solid var(--line); padding-bottom: 0.3rem; }
   label { display: flex; align-items: center; gap: 0.7rem; cursor: pointer; }
   input { accent-color: var(--accent); }

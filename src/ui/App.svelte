@@ -561,7 +561,9 @@
 {/if}
 
 {#if view.raid.run && !warming}
-  <RaidScreen {view} {act} bind:figure={raidFigure} />
+  <RaidScreen {view} {act} bind:figure={raidFigure}>
+    {#snippet settings()}<Settings onexport={exportSave} onimport={importSave} onreset={reset} />{/snippet}
+  </RaidScreen>
 {/if}
 
 <!-- A raid takes the whole screen: what is behind it is not drawn at all. -->

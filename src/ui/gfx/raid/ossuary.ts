@@ -25,7 +25,7 @@ const LAUGHS = KEEPERS.map(([name, w, h, ground]) => [`${name}laugh`, w, h, grou
 
 /** What the screen is asked to show. Times are those of the page's clock; 0 is never. */
 export interface Look {
-  view: 'field' | 'camp' | 'shop' | 'fight' | 'keeper' | 'opening' | 'fallen';
+  view: 'field' | 'camp' | 'shop' | 'shady' | 'fight' | 'keeper' | 'opening' | 'fallen';
   /** Which stretch of the forest the run is in, from 0; null once it is behind. */
   woods: number | null;
   /** How far along the way to the gate the run is, 0 to 1 once the forest is behind: the gate comes closer. */
@@ -333,6 +333,9 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
     case 'camp':
       add(place('camp'), 0, 0);
             flame('campfire', 200, FLOOR + 20, 56, 68);
+      break;
+    case 'shady':
+      add(place('shady'), 0, 0);
       break;
     case 'shop': {
       add(place('shop'), 0, 0);

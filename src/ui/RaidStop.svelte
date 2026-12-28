@@ -3,13 +3,16 @@
   clicked. They are laid out in the measures of the place (480 by 270), which covers the screen as the canvas does.
 -->
 <script lang="ts">
-  import { RAID, buyPotion, canTake, closeRaid, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, raidOn, raidRest, takeOption, takePotion, type RaidRun } from '../game/raid';
-  import { POTIONS, RAIDS, type PotionId } from '../game/raidContent';
+  import { BOON_POWER, POTIONS, RAIDS, WARES, type PotionId } from '../game/raidContent';
+  import { buffDef } from '../game/dungeonBuffs';
+  import { curseDef } from '../game/dungeonEvents';
+  import { RAID, buyPotion, buyWare, raidCleanse, canTake, closeRaid, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, raidOn, raidRest, takeOption, takePotion, type RaidRun } from '../game/raid';
   import { format } from '../game/format';
   import type { GameState } from '../game/state';
   import { motion } from './motion.svelte';
   import Narrator from './Narrator.svelte';
-  import { STOPS, TALES, TRADER, WAY } from './raidTales';
+  import obol from '../assets/raids/obol.png';
+  import { SHADY, STOPS, TALES, TRADER, WAY } from './raidTales';
   import { sceneOf, type Scene } from './raidScenes';
   import { play } from './sound';
 
@@ -39,12 +42,34 @@
 
   /** An event is told before its choices can be seen, and the trader before the wares. Named by where it happens. */
   let here = $derived(`${run.raid}:${run.at}`);
-  let tale = $derived(told === here ? undefined : run.phase === 'event' && run.event ? TALES[run.event.title] : run.phase === 'shop' ? TRADER : undefined);
+  let tale = $derived(told === here ? undefined : run.phase === 'event' && run.event ? TALES[run.event.title] : run.phase === 'shop' ? TRADER : run.phase === 'shady' ? SHADY : undefined);
+  /** Where the wares hang in the open coat, in the measures of the place, as they are painted. */
+  const HOOKS = [144, 190, 290, 336];
+  // The coat is thrown open as the wares come to view.
+  let thrown = '';
+  $effect(() => {
+    if (run.phase === 'shady' && !tale && thrown !== here) {
+      thrown = here;
+      play('coat');
+    }
+  });
 
   let raid = $derived(RAIDS[run.raid]!);
   /** What is said on the way: another line with every step, of the forest first and then of the gate. */
   let way = $derived((run.at + 1 < run.steps.length / 2 ? WAY.forest : WAY.gate)[(run.at + 1) % 4]!);
   let full = $derived(run.potions.length >= RAID.potionSlots);
+
+  /** The curses that could be smoked out, each once; shown to choose from once the sage is taken up. */
+  let curses = $derived([...new Set(run.curses)]);
+  let smoking = $state(false);
+  $effect.pre(() => {
+    if (run.phase !== 'campfire') smoking = false;
+  });
+  function cleanse(id: string) {
+    smoking = false;
+    play('cleanse');
+    travel('rest', (s) => raidCleanse(s, id));
+  }
 
   /** The chest is opened by hand before what is in it can be seen. */
   let opened = $state(false);
@@ -88,6 +113,10 @@
     act((s) => takeOption(s, i));
   }
   const moveOn = (leave: (s: GameState) => void) => travel('steps', (s) => { leave(s); raidOn(s); });
+  function deal(i: number) {
+    play('buy');
+    act((s) => buyWare(s, i));
+  }
   function buy(i: number) {
     play('buy');
     act((s) => buyPotion(s, i));
@@ -105,7 +134,7 @@
 {/snippet}
 
 {#if tale}
-  <Narrator title={run.phase === 'shop' ? 'A trader in the dark' : run.event!.title} steps={tale} onclose={() => (told = here)} />
+  <Narrator title={run.phase === 'shop' ? 'A trader in the dark' : run.phase === 'shady' ? 'A figure in a long coat' : run.event!.title} steps={tale} onclose={() => (told = here)} />
 {:else}
 <div class={['set', run.phase, { lively: motion.level === 'full', gentle: motion.level === 'reduced', held }]}>
   {#if run.phase !== 'over'}
@@ -124,9 +153,13 @@
         <h3>A trader in the dark</h3>
         <p>{STOPS.shop}</p>
         {#if full}<p>Your flasks are full. Throw one away below (✕) to make room.</p>{/if}
+      {:else if run.phase === 'shady'}
+        <h3>The shady trader</h3>
+        <p>{STOPS.shady}</p>
       {:else if run.phase === 'campfire'}
         <h3>Camp</h3>
-        <p>{STOPS.campfire}</p>
+        <p>{smoking ? 'What shall the smoke take?' : STOPS.campfire}</p>
+        {#if curses.length && !smoking}<p>{STOPS.sage}</p>{/if}
       {:else if run.phase === 'gate'}
         <h3>The gate opens</h3>
         <p>{STOPS.gate}</p>
@@ -180,15 +213,46 @@
       {/if}
       <span class={['tag', 'price', { poor: run.glint < potion.price, gone: item.sold }]} style={at(168 + i * 72, 204, 66)}>
         <b>{potion.name.replace(' Potion', '')}</b>
-        <small>{potion.price} Glint</small>
+        <small class="cost" aria-label="{potion.price} Obols">{potion.price}<img src={obol} alt="" /></small>
       </span>
     {/each}
     <!-- On the left: the map lies over the right edge. -->
+    {@render thing('road', 'Move on', at(58, 240), () => moveOn(leaveRaidShop))}
+  {:else if run.phase === 'shady'}
+    {#each run.wares as item, i (item.id)}
+      {const ware = $derived(WARES[item.id]!)}
+      {const effect = $derived(buffDef(item.id)!.text(BOON_POWER))}
+      {#if item.sold}
+        <span class="sold" style={at(HOOKS[i]!, 156, 40)}>Sold</span>
+      {:else}
+        <button class={['thing', 'flask', 'goods', { poor: run.glint < ware.price }]} style={at(HOOKS[i]!, 172, 32)} disabled={run.glint < ware.price} aria-label="{ware.name}: {effect}" onclick={() => deal(i)}>
+          <img src={art(`ware-${item.id}`)} alt="" />
+          <span class="tip">{effect}</span>
+        </button>
+      {/if}
+      <span class={['tag', 'price', { poor: run.glint < ware.price, gone: item.sold }]} style={at(HOOKS[i]!, 207, 44)}>
+        <b>{ware.name}</b>
+        <small class="cost" aria-label="{ware.price} Obols">{ware.price}<img src={obol} alt="" /></small>
+      </span>
+    {/each}
     {@render thing('road', 'Move on', at(58, 240), () => moveOn(leaveRaidShop))}
   {:else if run.phase === 'campfire'}
     <button class="thing fire" style={at(200, 240, 80)} onclick={() => travel('rest', (s) => raidRest(s))}>
       <span class="label">Rest by the fire</span>
     </button>
+    {#if curses.length}
+      <button class="thing sage" style={at(272, 232, 40)} onclick={() => (curses.length === 1 ? cleanse(curses[0]!) : (smoking = !smoking))}>
+        <img src={art('sage')} alt="" />
+        <span class="label">Burn grave sage<small>{curses.length === 1 ? `Lifts ${curseDef(curses[0]!)!.name}` : 'Lifts one curse'}, no healing</small></span>
+      </button>
+      {#if smoking}
+        <div class="smoke">
+          {#each curses as id (id)}
+            <button onclick={() => cleanse(id)}><b>{curseDef(id)!.name}</b><small>{curseDef(id)!.text}</small></button>
+          {/each}
+        </div>
+      {/if}
+    {/if}
   {:else if run.phase === 'gate' && !held}
     <div class="late">
       {#if run.raid + 1 < RAIDS.length}
@@ -222,7 +286,12 @@
   h3 { font-size: clamp(2rem, 3vw, 3.4rem); font-weight: 400; letter-spacing: 0.16em; margin-right: -0.16em; text-transform: uppercase; color: #cfe8c8; text-shadow: 0 4px 0 #050806, 0 0 18px #000; }
   h3.lost { color: #ff7a7a; }
   .heading p { max-width: 52rem; padding: 0 1rem; font-size: 1.25rem; line-height: 1.5; text-shadow: 0 2px 0 #050806, 0 0 10px #000, 0 0 4px #000; }
-  .shop .heading { top: 7%; }
+  .shop .heading, .shady .heading { top: 7%; }
+  /* What hangs in the coat swings from its hook. */
+  .goods > img { transform-origin: 50% 0; }
+  .lively .goods > img { animation: swing 2.8s ease-in-out infinite alternate; }
+  .lively .goods:nth-of-type(even) > img { animation-delay: -1.4s; }
+  @keyframes swing { from { rotate: -3.5deg; } to { rotate: 3.5deg; } }
   .notice { margin-top: 0.4rem; padding: 0.3rem 1.2rem; color: var(--gold); background: linear-gradient(90deg, #0000, #000c 15% 85%, #0000); }
 
   .thing { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0; background: none; border: 0; pointer-events: auto; cursor: pointer; }
@@ -256,11 +325,18 @@
   .price { position: absolute; transform: translateX(-50%); box-sizing: border-box; }
   .price.poor small { color: #a01020; }
   .price.gone { opacity: 0.4; }
+  .cost { display: flex; align-items: center; gap: 0.25rem; font-size: 1.05rem; }
+  .cost img { width: 1.6rem; height: 1.6rem; image-rendering: pixelated; }
   .sold { position: absolute; transform: translateX(-50%); text-align: center; color: #c4ba98; letter-spacing: 0.2em; text-transform: uppercase; }
   .flask.poor > img { filter: brightness(0.6); }
   /* What a flask does, told on pointing at it. */
   .tip { position: absolute; bottom: 104%; left: 50%; z-index: 2; width: max-content; max-width: 16rem; transform: translateX(-50%); padding: 0.5rem 0.8rem; background: #0a0810f5; border: 2px solid #8a6a2c; color: var(--text); white-space: normal; visibility: hidden; pointer-events: none; }
   .thing:hover .tip, .thing:focus-visible .tip { visibility: visible; }
+
+  /* The curses, to choose which one goes up in smoke. */
+  .smoke { position: absolute; top: 46%; left: 0; right: 0; display: flex; justify-content: center; gap: 0.8rem; }
+  .smoke button { display: flex; flex-direction: column; align-items: center; min-width: 11rem; pointer-events: auto; }
+  .smoke b { color: #ff8a96; }
 
   .chest .label { margin-top: 0.3rem; }
   /* It falls, hits the ground in a puff of ash, and settles. */

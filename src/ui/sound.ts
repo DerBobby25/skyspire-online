@@ -13,18 +13,26 @@ let output: GainNode;
 let noiseBuffer: AudioBuffer;
 export const CHANNELS = [
   { id: 'ui', name: 'Interface', text: 'Buying, selling, learning, level-ups' },
-  { id: 'combat', name: 'Combat', text: 'Hits, misses, heals, bosses' },
+  { id: 'combat', name: 'Combat', text: 'Hits, misses, heals, bosses in the tower and dungeons' },
   { id: 'loot', name: 'Relic drops', text: 'A chime for each rarity' },
   { id: 'death', name: 'Death', text: 'When you are defeated' },
+  { id: 'raidfx', name: 'Raid effects', text: 'Places, footsteps, chests, traders and their voices' },
+  { id: 'raidcombat', name: 'Raid combat', text: 'Hits, monsters, the gatekeeper and the warnings' },
+  { id: 'raidmusic', name: 'Raid music', text: 'The music of the way and of the fights' },
 ] as const;
 
 export type Channel = (typeof CHANNELS)[number]['id'];
 
+/** The same value for every channel. */
+function every<T>(value: T): Record<Channel, T> {
+  return Object.fromEntries(CHANNELS.map(({ id }) => [id, value])) as Record<Channel, T>;
+}
+
 function load(): Record<Channel, boolean> {
   const stored = localStorage.getItem(KEY);
-  const all = { ui: true, combat: true, loot: true, death: true };
+  const all = every(true);
   // The single switch from before stored just "on" or "off".
-  if (stored === 'off') return { ui: false, combat: false, loot: false, death: false };
+  if (stored === 'off') return every(false);
   try {
     return { ...all, ...JSON.parse(stored ?? '{}') };
   } catch {
@@ -36,7 +44,7 @@ const enabled = load();
 
 /** Per channel, from 0 to 1; 1 is as loud as the game gets. */
 function loadVolumes(): Record<Channel, number> {
-  const all = { ui: 1, combat: 1, loot: 1, death: 1 };
+  const all = every(1);
   try {
     return { ...all, ...JSON.parse(localStorage.getItem(VOLUME_KEY) ?? '{}') };
   } catch {
@@ -349,7 +357,7 @@ function startPlace(kind: Ambience): NonNullable<typeof place> {
   const out = context!.createGain();
   out.gain.setValueAtTime(0.001, now);
   out.gain.exponentialRampToValueAtTime(1, now + 1.5);
-  out.connect(channels.combat);
+  out.connect(channels.raidfx);
   const source = context!.createBufferSource();
   source.buffer = noiseBuffer;
   source.loop = true;
@@ -380,7 +388,7 @@ function cricket(at: number, f: number, volume: number): void {
 
 /** Call it several times a second while a place is shown, and with null on leaving. */
 export function setAmbience(kind: Ambience | null): void {
-  const on = kind && enabled.combat && !document.hidden && context?.state === 'running';
+  const on = kind && enabled.raidfx && !document.hidden && context?.state === 'running';
   if (place && (!on || place.kind !== kind)) {
     const now = context!.currentTime;
     place.out.gain.cancelScheduledValues(now);
@@ -446,7 +454,7 @@ function voiceBus(): GainNode {
   ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 2.5));
   const level = context!.createGain();
   level.gain.value = 2.7;
-  voice.connect(low).connect(ceiling).connect(level).connect(channels.combat);
+  voice.connect(low).connect(ceiling).connect(level).connect(channels.raidcombat);
   return voice;
 }
 
@@ -739,7 +747,7 @@ function fadeBattle(length: number): void {
  * A new phase takes over at the same place in the tune.
  */
 export function setBattleTheme(rage: number | null): void {
-  const on = rage !== null && enabled.combat && !document.hidden && context?.state === 'running';
+  const on = rage !== null && enabled.raidmusic && !document.hidden && context?.state === 'running';
   if (!on) return fadeBattle(0.8);
   if (battle?.rage === rage) return;
   const buffer = loops[rage];
@@ -757,7 +765,7 @@ export function setBattleTheme(rage: number | null): void {
   hold.ratio.value = 6;
   hold.attack.value = 0.004;
   hold.release.value = 0.25;
-  source.connect(out).connect(hold).connect(lifted('combat', 1.8));
+  source.connect(out).connect(hold).connect(lifted('raidmusic', 1.8));
   source.start(now, share * buffer.duration);
   battle = { out, source, rage, from: now - share * buffer.duration };
 }
@@ -892,7 +900,7 @@ let strolled = 0;
 export function setWildTheme(mood: Mood | null): void {
   // By a fire the tune begins anew.
   if (mood === 'camp' && stroll?.mood !== 'camp') strolled = 0;
-  const on = mood !== null && enabled.combat && !document.hidden && context?.state === 'running';
+  const on = mood !== null && enabled.raidmusic && !document.hidden && context?.state === 'running';
   // One mood gives way to the other at once: what is left of the old bar fades under the new one.
   if (stroll && (!on || stroll.mood !== mood)) {
     const now = context!.currentTime;
@@ -907,7 +915,7 @@ export function setWildTheme(mood: Mood | null): void {
     const out = context!.createGain();
     out.gain.setValueAtTime(0.001, now);
     out.gain.linearRampToValueAtTime(1.8, now + 0.8);
-    out.connect(lifted('combat', 1.8));
+    out.connect(lifted('raidmusic', 1.8));
     stroll = { out, next: now + 0.1, mood };
   }
   stroll.next = Math.max(stroll.next, now);
@@ -1049,16 +1057,16 @@ function gloat(rage: 0 | 1 | 2): void {
 
 /** The trader talks: one muttered syllable for each, at its moment in seconds. */
 export function speak(syllables: [at: number, length: number][]): void {
-  if (!enabled.combat || document.hidden || context?.state !== 'running') return;
-  output = channels.combat;
+  if (!enabled.raidfx || document.hidden || context?.state !== 'running') return;
+  output = channels.raidfx;
   for (const [at, length] of syllables) dread(output, 92 + Math.random() * 50, at, length, 0.16, 500 + Math.random() * 900, 0.02);
 }
 
 /** One syllable of the game master's voice, as letters were voiced in old role-playing games; `deep` for one who speaks. */
 export function blip(deep = false): void {
-  if (!enabled.combat || document.hidden || context?.state !== 'running') return;
+  if (!enabled.raidfx || document.hidden || context?.state !== 'running') return;
   // Lifted as the music is, or it would be lost under it.
-  output = lifted('combat', 3);
+  output = lifted('raidfx', 3);
   const note = (deep ? 110 : 260) * (1 + (Math.random() - 0.5) * 0.16);
   tone('square', note, note * 0.92, deep ? 0.06 : 0.04, deep ? 0.11 : 0.07);
 }
@@ -1097,8 +1105,8 @@ const DEEDS: Record<string, (o: GainNode) => void> = {
 
 /** What is heard as the outcome of a choice is shown: the deed, and then what came of it. */
 export function playFate(deed: string, fate: string): void {
-  if (!enabled.combat || document.hidden || context?.state !== 'running') return;
-  output = lifted('combat', 2.5);
+  if (!enabled.raidfx || document.hidden || context?.state !== 'running') return;
+  output = lifted('raidfx', 2.5);
   // Walking on: nothing but steps that fade.
   if (!deed) {
     for (let i = 0; i < 5; i++) roar(output, 700, 250, i * 0.32, 0.12, 0.2 * (1 - i / 6), 0.8);
@@ -1555,12 +1563,46 @@ const SOUNDS = {
   },
   sell: () => notes([1319, 988], 0.05, 'triangle', 0.3),
   learn: () => notes([440, 660], 0.06, 'triangle', 0.35),
+  // Sage catches in the fire: it crackles and hisses, and something lets go with a rising sigh.
+  cleanse: () => {
+    noise('highpass', 2600, 0.7, 0.16);
+    for (let i = 0; i < 9; i++) noise('bandpass', 1800 + i * 230, 0.03, 0.25, i * 0.07);
+    for (const [at, pitch] of [[0.35, 520], [0.5, 660], [0.65, 880]] as const) tone('sine', pitch, pitch * 1.06, 0.7, 0.07, at);
+  },
+  // A long coat is thrown open, and everything hung inside it clinks together.
+  coat: () => {
+    noise('bandpass', 500, 0.22, 0.5);
+    noise('bandpass', 1100, 0.14, 0.3, 0.06);
+    for (const [at, pitch] of [[0.16, 2100], [0.22, 1650], [0.27, 2600], [0.36, 1850], [0.47, 2350]] as const) tone('triangle', pitch, pitch * 0.98, 0.12, 0.09, at);
+  },
+  // A bottle is tipped on its shelf: the glass clicks against the wood, and what is in it sloshes and bubbles.
+  slosh: () => {
+    tone('sine', 2300, 2240, 0.09, 0.12);
+    noise('lowpass', 700, 0.16, 0.2, 0.02);
+    for (const [at, from] of [[0.04, 340], [0.11, 460], [0.17, 390], [0.24, 520]] as const) tone('sine', from, from * 1.9, 0.055, 0.2, at);
+  },
 };
 
 export type Sound = keyof typeof SOUNDS;
 
-const channelOf = (sound: Sound): Channel =>
-  sound.startsWith('relic') ? 'loot' : sound === 'death' ? 'death' : sound === 'buy' || sound === 'sell' || sound === 'learn' || sound === 'level' || sound === 'creak' ? 'ui' : 'combat';
+/** Sounds only a raid makes, by their channel. */
+const RAID_MUSIC: readonly Sound[] = ['theme', 'triumph'];
+const RAID_EFFECTS: readonly Sound[] = ['steps', 'rest', 'creak', 'thud', 'coat', 'slosh', 'cleanse', 'gate'];
+const RAID_COMBAT = /^(bellwarden|phase\d|keeper\w+|cry\d|die\d|attack\d|idle\d|smite\d|gloat\d|parry|balk|tolls|toll)$/;
+/** Sounds of fighting that the tower and a raid share: in a raid they are the raid's. */
+const SHARED: readonly Sound[] = ['hit', 'crit', 'miss', 'hurt', 'heal', 'arrive', 'overlord', 'boss'];
+let raiding = false;
+/** Told by the raid screen while it is shown. */
+export const setRaiding = (on: boolean): void => void (raiding = on);
+
+function channelOf(sound: Sound): Channel {
+  if (sound.startsWith('relic')) return 'loot';
+  if (sound === 'death') return 'death';
+  if (RAID_MUSIC.includes(sound)) return 'raidmusic';
+  if (RAID_EFFECTS.includes(sound)) return 'raidfx';
+  if (RAID_COMBAT.test(sound) || (raiding && SHARED.includes(sound))) return 'raidcombat';
+  return sound === 'buy' || sound === 'sell' || sound === 'learn' || sound === 'level' ? 'ui' : 'combat';
+}
 
 /** How much louder than they are written the voices of the raid sound, to carry over the fighting. */
 const LIFT: Partial<Record<Sound, number>> = {
@@ -1600,7 +1642,7 @@ function warning(): GainNode {
     into.connect(limit).connect(level).connect(master);
     alarm = { into, level };
   }
-  alarm.level.gain.value = gainOf(volumes.combat);
+  alarm.level.gain.value = gainOf(volumes.raidcombat);
   return alarm.into;
 }
 
@@ -1611,7 +1653,7 @@ let ringing: GainNode | undefined;
  * blows sound apart: bells, knocks from below the ground, and the deep knell.
  */
 export function ringBlow(kind: number, beats: readonly number[]): void {
-  if (!enabled.combat || document.hidden || context?.state !== 'running') return;
+  if (!enabled.raidcombat || document.hidden || context?.state !== 'running') return;
   ringing = context.createGain();
   ringing.connect(warning());
   output = ringing;
@@ -1634,6 +1676,20 @@ export function ringBlow(kind: number, beats: readonly number[]): void {
   });
 }
 
+/** A monster draws back for its special attack: a sharp sting of steel, then a tick on each moment to press. */
+export function warnBlow(beats: readonly number[]): void {
+  if (!enabled.raidcombat || document.hidden || context?.state !== 'running') return;
+  ringing = context.createGain();
+  ringing.connect(warning());
+  output = ringing;
+  tone('sawtooth', 320, 960, 0.16, 0.22);
+  noise('highpass', 2500, 0.12, 0.35);
+  for (const at of beats) {
+    noise('highpass', 3200, 0.04, 0.45, at);
+    tone('triangle', 660, 620, 0.14, 0.4, at);
+  }
+}
+
 /** The answer is lost: what was still to ring stays silent. */
 export function hushBlow(): void {
   if (!ringing) return;
@@ -1648,10 +1704,10 @@ let vista: GainNode | undefined;
  * lonely pipe, and the knell of what waits at the gate.
  */
 export function playVista(): void {
-  if (!enabled.combat || document.hidden || context?.state !== 'running') return;
+  if (!enabled.raidmusic || document.hidden || context?.state !== 'running') return;
   hushVista();
   vista = context.createGain();
-  vista.connect(lifted('combat', 2));
+  vista.connect(lifted('raidmusic', 2));
   output = vista;
   // Wind, and the ground that never quite rests.
   roar(output, 250, 600, 0, 6, 0.09, 2.5);

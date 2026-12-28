@@ -19,14 +19,22 @@ export interface RaidDef {
    */
   rhythms?: [number[], number[], number[]];
   monsters: [string, string, string, string];
+  /** The one special attack of each monster, in their order; how each is answered is MONSTER_BEATS. */
+  specials: [string, string, string, string];
 }
+
+/**
+ * The moments to press for a monster's special attack, one rhythm per place among the four: a single press, a quick
+ * double one, two apart, and a single late one. Simple on purpose, to learn the gatekeeper's lesson on.
+ */
+export const MONSTER_BEATS: [number[], number[], number[], number[]] = [[1.4], [1.4, 1.62], [1.3, 2], [1.7]];
 
 export const RAIDS: RaidDef[] = [
   { name: 'Ashen Ossuary', floor: 104, gatekeeper: 'The Bellwarden', answer: 'timed', blows: ['Third Toll', 'Grave Quake', 'Death Knell'],
     // Three even strokes; two double knocks; one stroke, a long breath and then three at once.
-    rhythms: [[1.4, 1.95, 2.5], [1.2, 1.45, 2.1, 2.35], [1.3, 2.3, 2.55, 2.8]], monsters: ['Bone Reaver', 'Cinder Wraith', 'Ossuary Hound', 'Pale Executioner'] },
-  { name: 'The Festering Deep', floor: 126, gatekeeper: 'The Plague Shepherd', answer: 'double', blows: ['Swarm', 'Bile Flood', 'Black Harvest'], monsters: ['Spore Brute', 'Maw Crawler', 'Rot Priest', 'Hive Mother'] },
-  { name: 'The Chained Abyss', floor: 150, gatekeeper: 'The Jailer', answer: 'hold', blows: ['Shackle', 'Falling Chains', 'Final Sentence'], monsters: ['Chain Ghoul', 'Void Warder', 'Rift Stalker', 'Iron Penitent'] },
+    rhythms: [[1.4, 1.95, 2.5], [1.2, 1.45, 2.1, 2.35], [1.3, 2.3, 2.55, 2.8]], monsters: ['Bone Reaver', 'Cinder Wraith', 'Ossuary Hound', 'Pale Executioner'], specials: ['Cleaving Arc', 'Ember Kiss', 'Twin Fangs', "Headsman's Drop"] },
+  { name: 'The Festering Deep', floor: 126, gatekeeper: 'The Plague Shepherd', answer: 'double', blows: ['Swarm', 'Bile Flood', 'Black Harvest'], monsters: ['Spore Brute', 'Maw Crawler', 'Rot Priest', 'Hive Mother'], specials: ['Spore Slam', 'Double Bite', 'Twin Hex', 'Brood Burst'] },
+  { name: 'The Chained Abyss', floor: 150, gatekeeper: 'The Jailer', answer: 'hold', blows: ['Shackle', 'Falling Chains', 'Final Sentence'], monsters: ['Chain Ghoul', 'Void Warder', 'Rift Stalker', 'Iron Penitent'], specials: ['Chain Lash', 'Void Pulse', 'Rift Pounce', 'Iron Sentence'] },
 ];
 
 export type PotionId = 'heal' | 'regen' | 'strength' | 'dodge' | 'guard';
@@ -44,6 +52,22 @@ export const potionDef = (id: string) => POTIONS[id as PotionId] as (typeof POTI
 /** The dungeon buffs a raid event can give, at half their strength. */
 export const BOONS = ['edge', 'heart', 'quick', 'instinct', 'savage', 'skin'];
 export const BOON_POWER = 0.5;
+
+/**
+ * What the shady trader carries under their coat. Each is one of the small buffs of the events, keyed by it, and lasts
+ * for the run.
+ */
+export const WARES: Record<string, { name: string; price: number }> = {
+  edge: { name: 'Notched Cleaver', price: 90 },
+  skin: { name: 'Dented Buckler', price: 90 },
+  heart: { name: 'Warm Locket', price: 80 },
+  quick: { name: 'Thief\'s Stiletto', price: 80 },
+  savage: { name: 'Bone Saw', price: 70 },
+  instinct: { name: 'Cracked Monocle', price: 70 },
+};
+export const WARE_IDS = Object.keys(WARES);
+/** How many of them hang in the coat at one visit. */
+export const WARES_SHOWN = 4;
 
 export type RaidEffect =
   | { type: 'boon'; id: string }
@@ -73,7 +97,7 @@ export function describeRaid(effect: RaidEffect): string {
   if (effect.type === 'curse') return `${curseDef(effect.id)!.name}: ${curseDef(effect.id)!.text}`;
   if (effect.type === 'potion') return `${POTIONS[effect.id].name}: ${POTIONS[effect.id].text}`;
   if (effect.type === 'fight') return 'Something attacks you';
-  if (effect.type === 'glint') return effect.amount > 0 ? `Gain ${effect.amount} Glint` : `Pay ${-effect.amount} Glint`;
+  if (effect.type === 'glint') return effect.amount > 0 ? `Gain ${effect.amount} Obols` : `Pay ${-effect.amount} Obols`;
   return effect.share > 0 ? `Heal ${Math.round(effect.share * 100)}% HP` : `Lose ${Math.round(-effect.share * 100)}% HP`;
 }
 
@@ -104,7 +128,7 @@ const EVENTS: (() => RaidEvent)[] = [
         [[potion()], 'Under a torn blanket you find a flask, still sealed. They never had the chance to drink it.'],
         [[curse()], 'As the buckle gives way, a cold breath escapes the pack and settles on your skin. It was not empty.']),
       chance('Take the purse', 0.75,
-        [[glint(60)], 'The purse is heavy with Glint. You weigh it in your hand, nod to the dead, and take it.'],
+        [[glint(60)], 'The purse is heavy with Obols. You weigh it in your hand, nod to the dead, and take it.'],
         [[hp(-0.2)], 'The dead hand does not let go. It closes on your wrist and grinds until you tear yourself free.']),
       walk,
     ],
@@ -149,7 +173,7 @@ const EVENTS: (() => RaidEvent)[] = [
         [[hp(0.35)], 'Cold and clean, against all reason. Your wounds begin to close.'],
         [[hp(-0.2)], 'It tastes of rust and worse. You retch until your sides ache.']),
       chance('Search the bottom', 0.6,
-        [[glint(70)], 'Your arm goes in to the shoulder and comes back with a fistful of Glint.'],
+        [[glint(70)], 'Your arm goes in to the shoulder and comes back with a fistful of Obols.'],
         [[hp(-0.15)], 'Fingers close around yours from below. You win the tug of war, barely.']),
       walk,
     ],
@@ -179,7 +203,7 @@ const EVENTS: (() => RaidEvent)[] = [
     story: 'The earth on it is fresh, and it whispers.',
     options: [
       chance('Dig it up', 0.55,
-        [[glint(85)], 'A little iron box, full of Glint. The whispering thanks you for taking the weight off.'],
+        [[glint(85)], 'A little iron box, full of Obols. The whispering thanks you for taking the weight off.'],
         [[fight], 'Your blade strikes something soft. It opens its eyes and begins to climb out.']),
       chance('Pay your respects', 0.7,
         [[boon('heart', 'skin')], 'You bow your head until the whispering falls quiet. You feel watched over.'],
@@ -218,7 +242,7 @@ const EVENTS: (() => RaidEvent)[] = [
     story: 'A grinning skeleton shakes a cup of dice at you.',
     options: [
       chance('Roll the dice', 0.5,
-        [[glint(95)], 'Two skulls up. The gambler slaps the stump in disgust and pushes a heap of Glint across it.'],
+        [[glint(95)], 'Two skulls up. The gambler slaps the stump in disgust and pushes a heap of Obols across it.'],
         [[hp(-0.2)], 'Snake eyes. "I will take it in warmth," the gambler says, and touches your hand.']),
       leave('"Coward!" The dice rattle behind you until the sound is swallowed by the trees.'),
     ],
@@ -290,7 +314,7 @@ const EVENTS: (() => RaidEvent)[] = [
         [[boon('edge', 'instinct', 'heart')], 'You see yourself as you could be. You stand a little straighter.'],
         [[curse()], 'Your reflection smiles first. Then it steps closer than you do.']),
       chance('Break the glass', 0.6,
-        [[glint(70)], 'Behind the shards, someone had hidden a bag of Glint.'],
+        [[glint(70)], 'Behind the shards, someone had hidden a bag of Obols.'],
         [[hp(-0.2)], 'Every shard finds you.']),
       walk,
     ],

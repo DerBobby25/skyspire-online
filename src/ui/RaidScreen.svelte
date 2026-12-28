@@ -4,16 +4,18 @@
 -->
 <script lang="ts">
   import {
-    DOUBLE_GAP, RAID, abandonRaid, buyPotion, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
+    DOUBLE_GAP, RAID, abandonRaid, buyPotion, buyWare, raidCleanse, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
     pressBlow, raidArtReady, raidFighting, raidOn, raidRest, raidStats, raidStep, raidToll, releaseBlow, takeOption, takePotion, useRaidArt,
   } from '../game/raid';
-  import { blowBeats, dropPotion, holdRaid, raidSection } from '../game/raid';
-  import { POTIONS, RAIDS } from '../game/raidContent';
+  import { dropPotion, holdRaid, raidAnswer, raidAuto, raidBeats, raidCooldown, toggleRaidAuto, raidMonster, raidSection } from '../game/raid';
+  import { BOON_POWER, POTIONS, RAIDS, WARES } from '../game/raidContent';
   import { buffDef } from '../game/dungeonBuffs';
   import { curseDef } from '../game/dungeonEvents';
   import { ARTS } from '../game/engine';
+  import { skillDef } from '../game/skills';
   import { format, formatHp } from '../game/format';
   import type { GameState } from '../game/state';
+  import type { Snippet } from 'svelte';
   import Bar from './Bar.svelte';
   import DamageNumbers from './DamageNumbers.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
@@ -21,18 +23,23 @@
   import MonsterStage from './MonsterStage.svelte';
   import Narrator from './Narrator.svelte';
   import { KEEPER, LURKING, MONSTERS } from './raidTales';
+  import RaidBag from './RaidBag.svelte';
   import RaidMap from './RaidMap.svelte';
+  import RaidStatus from './RaidStatus.svelte';
+  import obol from '../assets/raids/obol.png';
   import type { Scene } from './raidScenes';
   import RaidSplash from './RaidSplash.svelte';
   import RaidStop from './RaidStop.svelte';
   import SkillIcon from './SkillIcon.svelte';
   import { ossuaryScene, type Look } from './gfx/raid/ossuary';
   import { stage } from './gfx/stage';
-  import { play, hushBlow, prepareBossTheme, ringBlow, setAmbience, setBattleTheme, setWildTheme, speak } from './sound';
+  import { play, hushBlow, prepareBossTheme, ringBlow, warnBlow, setAmbience, setBattleTheme, setRaiding, setWildTheme, speak } from './sound';
   import { onMount, untrack } from 'svelte';
   import { motion } from './motion.svelte';
 
-  let { view, act, figure = $bindable() }: {
+  let { view, act, figure = $bindable(), settings }: {
+    /** The page's own settings button: the raid covers the header it sits in. */
+    settings: Snippet;
     view: GameState;
     act: (action: (s: GameState) => unknown) => void;
     /** The hero on this screen, for the page to jolt when hit. */
@@ -44,7 +51,7 @@
   let stats = $derived(raidStats(run));
   let fight = $derived(run.fight);
   let boss = $derived(raidStep(run) === 'boss');
-  let monster = $derived(Math.max(0, run.at) % 4);
+  let monster = $derived(raidMonster(run));
   let name = $derived(boss ? raid.gatekeeper : raid.monsters[monster]!);
   /** The first half of the way leads through the forest. */
   let forest = $derived(raidSection(run) < run.steps.filter((step) => step === 'campfire').length / 2);
@@ -119,7 +126,7 @@
   $effect.pre(() => {
     const now = performance.now();
     const kind: Look['view'] =
-      run.phase === 'campfire' ? 'camp' : run.phase === 'shop' ? 'shop' : run.phase === 'gate' ? 'opening'
+      run.phase === 'campfire' ? 'camp' : run.phase === 'shop' ? 'shop' : run.phase === 'shady' ? 'shady' : run.phase === 'gate' ? 'opening'
       : run.phase === 'over' ? 'fallen' : run.phase === 'fight' && !lurking ? (boss ? 'keeper' : 'fight') : 'field';
     const key = `${kind} ${run.raid} ${run.at}`;
     if (key !== untrack(() => met)) {
@@ -195,9 +202,10 @@
   onMount(() => {
     // Ready long before the gatekeeper is reached, for one who had no raid yet as the game loaded.
     void prepareBossTheme();
+    setRaiding(true);
     let nextNoise = 0, nextTalk = 0;
     const place = setInterval(() => {
-      setAmbience(!painted || sighting || run.phase === 'over' ? null : run.phase === 'campfire' ? 'camp' : run.phase === 'shop' ? 'shop' : run.phase === 'gate' || boss ? 'gate' : 'wild');
+      setAmbience(!painted || sighting || run.phase === 'over' ? null : run.phase === 'campfire' ? 'camp' : run.phase === 'shop' || run.phase === 'shady' ? 'shop' : run.phase === 'gate' || boss ? 'gate' : 'wild');
       // Its theme goes on for as long as the fight does, faster with every phase.
       // The way has its own quiet music, gentlest by a fire; the gatekeeper brings their own.
       const fighting = run.phase === 'fight';
@@ -213,7 +221,7 @@
           nextNoise = now + (boss ? 4000 : 2500) + Math.random() * 2500;
         }
       } else nextNoise = 0;
-      if (run.phase !== 'shop' || (painted && told !== `${run.raid}:${run.at}`)) nextTalk = 0;
+      if ((run.phase !== 'shop' && run.phase !== 'shady') || (painted && told !== `${run.raid}:${run.at}`)) nextTalk = 0;
       else if (motion.level !== 'minimal') {
         if (!nextTalk) nextTalk = now + 700;
         if (now >= nextTalk) {
@@ -232,6 +240,7 @@
     }, 100);
     return () => {
       clearInterval(place);
+      setRaiding(false);
       setAmbience(null);
       setBattleTheme(null);
       setWildTheme(null);
@@ -289,26 +298,27 @@
   const at = (seconds: number) => `${seconds - lead}s`;
   let holding = $state(false);
   /** The blow on its way, to know it has landed once it is gone; and the one that just did, for the screen. */
-  let coming: { id: number; kind: number; elapsed: number; phase: number } | null = null;
+  let coming: { id: number; kind: number; elapsed: number; phase: number; keeper: boolean } | null = null;
   let smitten = $state<{ id: number; kind: number; dodged: boolean } | null>(null);
   $effect.pre(() => {
     const id = blow?.id ?? 0;
-    if (blow) coming = { id, kind: blow.kind, elapsed: blow.elapsed, phase: fight!.phase };
+    if (blow) coming = { id, kind: blow.kind, elapsed: blow.elapsed, phase: fight!.phase, keeper: boss };
     else if (coming) {
-      const { kind, elapsed, phase } = coming;
+      const { kind, elapsed, phase, keeper } = coming;
       // A new phase or its fall take a blow away without it ever arriving; a perfect answer turns it aside.
       const landed = run.phase === 'over' ? run.hp.lte(0) : !!fight && fight.pause <= 0 && fight.dying <= 0;
       if (fight?.last === 'miss') hushBlow();
       const dodged = run.phase !== 'over' && fight?.last === 'perfect';
       if (landed && painted) untrack(() => {
         smitten = { id: coming!.id, kind, dodged };
-        look.smite = { kind, at: performance.now(), dodged };
+        if (keeper) look.smite = { kind, at: performance.now(), dodged };
         if (dodged) {
           play('parry');
-          play('balk');
+          if (keeper) play('balk');
           // The hero leaps out of the way.
           if (motion.level === 'full') figure?.animate([{ translate: '0 0' }, { translate: '7rem -3rem', offset: 0.35 }, { translate: '7rem 0', offset: 0.6 }, { translate: '0 0' }], { duration: 1100, easing: 'ease-out' });
-        } else {
+        } else if (!keeper) play('thud');
+        else {
           play((['smite0', 'smite1', 'smite2'] as const)[kind]!);
           play((['gloat0', 'gloat1', 'gloat2'] as const)[phase]!);
         }
@@ -321,9 +331,11 @@
     if (blow) {
       began = performance.now() - blow.elapsed * 1000;
       lead = blow.elapsed;
-      // The Bellwarden rings its blow in.
+      // The Bellwarden rings its blow in; a monster's steel is heard.
       if (painted && blow.elapsed < 0.3) {
-        if (raid.rhythms) ringBlow(blow.kind, blowBeats(run.raid, blow.kind).map((beat) => Math.max(0, beat - blow.elapsed)));
+        const ahead = raidBeats(run, blow.kind).map((beat) => Math.max(0, beat - blow.elapsed));
+        if (!boss) warnBlow(ahead);
+        else if (raid.rhythms) ringBlow(blow.kind, ahead);
         else play('tolls');
       }
     }
@@ -342,19 +354,28 @@
   }
 
   function keydown(e: KeyboardEvent) {
+    // An open dialog, such as the settings, has the keys to itself.
+    if (document.querySelector('dialog[open]')) return;
     // While the story is told, the keys belong to its button.
     if (run.phase !== 'fight' || waiting) return;
     if (e.code === 'Space') {
       e.preventDefault();
       if (!e.repeat) down();
     }
-    const slot = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-    if (slot >= 0 && !e.repeat) act((s) => drinkPotion(s, slot));
+    // 1 to 3 are the sword arts, 4 to 6 the flasks.
+    const slot = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
+    if (slot < 0 || e.repeat) return;
+    const art = run.hero.arts[slot];
+    if (slot >= 3) act((s) => drinkPotion(s, slot - 3));
+    else if (art) act((s) => useRaidArt(s, art));
   }
 
   /** The moments of the blow on screen, and how long each ring takes to close onto its circle. */
-  let beats = $derived(blow ? blowBeats(run.raid, blow.kind) : []);
-  let approach = $derived(raid.rhythms ? RAID.approach : RAID.windUp);
+  let beats = $derived(blow ? raidBeats(run, blow.kind) : []);
+  let answer = $derived(raidAnswer(run));
+  /** Whether rings close on their beats one by one, as for all monsters and a gatekeeper with rhythms. */
+  let rhythmic = $derived(!boss || !!raid.rhythms);
+  let approach = $derived(rhythmic ? RAID.approach : RAID.windUp);
   /** How large a ring still is, next to its circle, this many seconds before it closes (it sets off at 4.2, see `close`). */
   const reach = (seconds: number) => 1 + (3.2 * seconds) / approach;
   /** Beats no further apart than this, in seconds, share one circle: several circles at once could not be told apart. */
@@ -401,17 +422,18 @@
 
 <!-- A click anywhere but on a button answers a blow as the space bar does. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={['raid', `place-${run.raid}`, { painted, boss: run.phase === 'fight' && boss }]} onpointerdown={(e) => !(e.target as Element).closest('button') && down()}>
+<div class={['raid', `place-${run.raid}`, { painted, boss: run.phase === 'fight' && boss }]} onpointerdown={(e) => !(e.target as Element).closest('button, dialog') && down()}>
   {#if painted}<canvas class="place" aria-hidden="true" {@attach picture}></canvas>{/if}
   <header>
-    <div>
-      <h2>{raid.name}</h2>
-      <small>Raid {run.raid + 1} of {RAIDS.length}</small>
+    <div class="title-row">
+      <span class="gear">{@render settings()}</span>
+      <div>
+        <h2>{raid.name}</h2>
+        <small>Raid {run.raid + 1} of {RAIDS.length}</small>
+      </div>
     </div>
     <div class="loot">
-      <span>Carried: <b>{format(run.coins)}</b> coins · <b>{format(run.xp)}</b> XP</span>
-      <span>Glint: <b>{run.glint}</b></span>
-      {#if run.phase !== 'over'}<button onclick={giveUp}>Give up</button>{/if}
+      <span class="obols" role="group" aria-label="{run.glint} Obols"><b>{run.glint}</b><img src={obol} alt="" /><small><b>Obols</b><span>Once laid on the tongues of the dead, to pay the ferryman.</span><span>No ferry comes here any more. The few who still trade take the coins back from those who never crossed.</span></small></span>
     </div>
   </header>
 
@@ -471,7 +493,11 @@
           {/if}
         </div>
       {:else}
-        <div class={['short', { unborn: painted && fight.intro > 0 }]}><Bar trail="orange" value={fight.enemyHp.div(fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(fight.enemyHp)} / {formatHp(fight.enemyMaxHp)}" /></div>
+        <div class={['short', { unborn: painted && fight.intro > 0 }]}><Bar trail="orange" value={fight.enemyHp.div(fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(fight.enemyHp)} / {formatHp(fight.enemyMaxHp)}" />
+          {#if blow}
+            {#key blow.id}<b class={['cast', motion.level]}>{raid.specials[monster]}</b>{/key}
+          {/if}
+        </div>
       {/if}
       </div>
       <div class="foe">
@@ -497,20 +523,20 @@
                   {const done = $derived(Math.max(0, Math.min(circle.length, blow.hit - first)))}
                   {const lost = $derived(blow.grade === 'miss' && circle.includes(blow.hit - 1))}
                   <div class={['target', { volley: circle.length > 1, met: done === circle.length && !lost, next: circle.includes(blow.hit) && !blow.grade, lost }]} style:--appear={at(beats[first]! - approach)} style:--x="{spots[c]?.[0] ?? 0}rem" style:--y="{spots[c]?.[1] ?? 0}rem">
-                    {#if raid.answer === 'double'}<span class="ring" style:animation-delay={at(0)} style:animation-duration="{RAID.windUp - DOUBLE_GAP}s"></span>{/if}
+                    {#if answer === 'double'}<span class="ring" style:animation-delay={at(0)} style:animation-duration="{RAID.windUp - DOUBLE_GAP}s"></span>{/if}
                     <!-- One ring for each beat; a ring goes with the press that answered it. -->
                     {#each circle as i (i)}
                       {#if i >= blow.hit}<span class="ring" style:animation-delay={at(beats[i]! - approach)} style:animation-duration="{approach}s"></span>{/if}
                     {/each}
                     <!-- The target lights up for as long as an answer counts: green for a good one, gold while it would be perfect. -->
-                    {#if raid.answer === 'double'}<span class="now" style:animation-delay={at(RAID.windUp - DOUBLE_GAP - RAID.good)} style:animation-duration="{RAID.good * 2}s"></span><span class="now gold" style:animation-delay={at(RAID.windUp - DOUBLE_GAP - RAID.perfect)} style:animation-duration="{RAID.perfect * 2}s"></span>{/if}
+                    {#if answer === 'double'}<span class="now" style:animation-delay={at(RAID.windUp - DOUBLE_GAP - RAID.good)} style:animation-duration="{RAID.good * 2}s"></span><span class="now gold" style:animation-delay={at(RAID.windUp - DOUBLE_GAP - RAID.perfect)} style:animation-duration="{RAID.perfect * 2}s"></span>{/if}
                     {#each circle as i (i)}
                       <span class="now" style:animation-delay={at(beats[i]! - RAID.good)} style:animation-duration="{RAID.good * 2}s"></span>
                       <span class="now gold" style:animation-delay={at(beats[i]! - RAID.perfect)} style:animation-duration="{RAID.perfect * 2}s"></span>
                     {/each}
                     <!-- Within a burst, each press is answered with a flash. -->
                     {#if circle.length > 1 && done > 0 && done < circle.length}{#key done}<span class="tick"></span>{/key}{/if}
-                    {#if holding && raid.answer === 'hold'}<span class="held"></span>{/if}
+                    {#if holding && answer === 'hold'}<span class="held"></span>{/if}
                     {#if circle.length > 1}<em>×{circle.length - done}</em>{:else if circles.length > 1}<em>{c + 1}</em>{/if}
                   </div>
                 {/each}
@@ -525,10 +551,10 @@
                   {/key}
                 {/if}
               </div>
-              <small>{blow.grade ? GRADE[blow.grade] : raid.rhythms ? 'Press SPACE in time, as each ring closes' : HOW[raid.answer]}</small>
+              <small>{blow.grade ? GRADE[blow.grade] : rhythmic ? 'Press SPACE in time, as each ring closes' : HOW[answer]}</small>
             </div>
           {/key}
-        {:else if fight.last && boss}
+        {:else if fight.last}
           {#key fight.blows}<p class={['grade', fight.last, { still: motion.level !== 'full' }]}>{GRADE[fight.last]}</p>{/key}
         {/if}
       </div>
@@ -565,7 +591,16 @@
           {#each run.shop as item, i (item.id)}
             <button disabled={item.sold || run.glint < POTIONS[item.id].price || run.potions.length >= RAID.potionSlots} onclick={() => act((s) => buyPotion(s, i))}>
               <b>{POTIONS[item.id].name}</b>
-              <small>{POTIONS[item.id].text} · {item.sold ? 'Sold' : `${POTIONS[item.id].price} Glint`}</small>
+              <small>{POTIONS[item.id].text} · {#if item.sold}Sold{:else}{POTIONS[item.id].price} <img class="coin" src={obol} alt="Obols" />{/if}</small>
+            </button>
+          {/each}
+          <button class="primary" onclick={() => travel('steps', (s) => { leaveRaidShop(s); raidOn(s); })}>Move on</button>
+        {:else if run.phase === 'shady'}
+          <h3>The shady trader</h3>
+          {#each run.wares as item, i (item.id)}
+            <button disabled={item.sold || run.glint < WARES[item.id]!.price} onclick={() => act((s) => buyWare(s, i))}>
+              <b>{WARES[item.id]!.name}</b>
+              <small>{buffDef(item.id)!.text(BOON_POWER)} · {#if item.sold}Sold{:else}{WARES[item.id]!.price} <img class="coin" src={obol} alt="Obols" />{/if}</small>
             </button>
           {/each}
           <button class="primary" onclick={() => travel('steps', (s) => { leaveRaidShop(s); raidOn(s); })}>Move on</button>
@@ -573,6 +608,9 @@
           <h3>Camp</h3>
           <p>A moment of quiet. The fire is warm.</p>
           <button class="primary" onclick={() => act((s) => raidRest(s))}>Rest and heal</button>
+          {#each [...new Set(run.curses)] as id (id)}
+            <button onclick={() => travel('rest', (s) => raidCleanse(s, id))}>Burn grave sage: lift {curseDef(id)!.name}, no healing</button>
+          {/each}
         {:else if run.phase === 'gate' && !slain}
           <h3>The gate opens</h3>
           <p>{raid.gatekeeper} has fallen.</p>
@@ -625,53 +663,52 @@
   {/if}
   {#if veil}<div class={['veil', veil]} aria-hidden="true"></div>{/if}
 
-  <div class="way"><RaidMap {run} /></div>
+  <div class="way"><RaidMap {run} onflee={run.phase === 'over' ? undefined : giveUp} /></div>
 
   <footer>
     <div class="hero">
       <div class="portrait">
         <div class="jolt" bind:this={figure}><HeroAvatar gear={view.gear} look={view.look} relics={view.equipped} /></div>
         <DamageNumbers target="hero" />
+        {#if run.coins.gt(0) || run.xp.gt(0)}<div class="satchel"><RaidBag {run} /></div>{/if}
       </div>
       {const toll = $derived(fight && fight.intro <= 0 ? raidToll(run) : 1)}
       <div class={['life', { tolled: toll > 1, pulse: motion.level === 'full' }]} style:--toll={Math.max(0, toll - 1) * 2}>
-        {#if boss && run.raid === 0 && run.phase === 'fight' && fight && fight.intro <= 0}
-          <p class={['toll', { high: toll > 1 }]}><b>Toll of the Living</b> · damage {Math.round(toll * 100)}%</p>
-        {/if}
+        <RaidStatus {run} tolling={boss && run.raid === 0 && run.phase === 'fight' && !!fight && fight.intro <= 0} />
         <Bar trail="green" value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="{formatHp(run.hp)} / {formatHp(stats.maxHp)}" />
-        <small>
-          {#each run.boons as id, i (i)}<span class="boon">{buffDef(id)?.name}</span>{/each}
-          {#each run.curses as id, i (i)}<span class="curse">{curseDef(id)?.name}</span>{/each}
-        </small>
       </div>
     </div>
     <div class="arts" role="group" aria-label="Sword arts">
-      {#each run.hero.arts as id (id)}
+      {#each run.hero.arts as id, i (id)}
         {const left = $derived(fight?.arts[id].cooldown ?? 0)}
-        <button title={ARTS[id].name} disabled={!raidArtReady(run, id)} onclick={() => act((s) => useRaidArt(s, id))}>
-          <SkillIcon {id} />
-          <small>{left > 0 ? `${Math.ceil(left)}s` : ARTS[id].name}</small>
+        {const cooling = $derived(Math.min(1, left / raidCooldown(run, id)))}
+        {const auto = $derived(!!view.shop.owned.arts && !view.raid.manual.includes(id))}
+        <div class="art-of">
+        <button class={['sigil', { ready: raidArtReady(run, id), cooling: left > 0 }]} aria-label={ARTS[id].name} disabled={!raidArtReady(run, id)} onclick={() => act((s) => useRaidArt(s, id))}>
+          <span class="orb" style:--cooling="{cooling * 100}%"><SkillIcon {id} />{#if left > 0}<b>{Math.ceil(left)}</b>{/if}</span>
+          <span class="tag"><b>{i + 1}</b> {ARTS[id].name}</span>
+          <span class="what">{skillDef(id)!.effect}. Cooldown {Math.round(raidCooldown(run, id))}s.</span>
         </button>
+        {#if view.shop.owned.arts}
+          <button class={['zap', { on: auto }]} aria-pressed={auto} aria-label="Use {ARTS[id].name} automatically" title="{auto ? 'Fires on its own' : 'Fires only on your command'}. Click to change." onclick={(e) => { act((s) => toggleRaidAuto(s, id)); e.currentTarget.blur(); }}>
+            <Icon name="bolt" size="0.95rem" />
+          </button>
+        {/if}
+        </div>
       {/each}
     </div>
-    <div class="potions" role="group" aria-label="Potions">
+    <div class={['potions', motion.level]} role="group" aria-label="Potions">
       {#each { length: RAID.potionSlots }, i}
         {const id = $derived(run.potions[i])}
-        <div class="slot-of">
-        <button aria-label={id ? POTIONS[id].name : 'Empty slot'} disabled={!id || run.phase !== 'fight' || !fight || !raidFighting(fight) || (run.effects[id] ?? 0) > 0} onclick={() => act((s) => drinkPotion(s, i))}>
-          <b>{i + 1}</b>
-          {#if id}<img src={flaskOf(id)} alt="" />{/if}
-          <small>{id ? POTIONS[id].name.replace(' Potion', '') : 'Empty'}</small>
+        <div class="slot-of" role="presentation" onpointerenter={() => id && play('slosh')}>
+        <button class={['bottle', { drinking: id && (run.effects[id] ?? 0) > 0 }]} aria-label={id ? POTIONS[id].name : 'Empty slot'} disabled={!id || run.phase !== 'fight' || !fight || !raidFighting(fight) || (run.effects[id] ?? 0) > 0} onclick={() => act((s) => drinkPotion(s, i))}>
+          {#if id}<img src={flaskOf(id)} alt="" />{:else}<i class="ring-mark" aria-hidden="true"></i>{/if}
+          <span class="tag"><b>{i + 4}</b> {id ? POTIONS[id].name.replace(' Potion', '') : ''}</span>
           {#if id}<span class="what">{POTIONS[id].text}</span>{/if}
         </button>
         {#if id && run.phase !== 'over'}<button class="toss" aria-label="Throw away {POTIONS[id].name}" title="Throw away" onclick={() => { play('sell'); act((s) => dropPotion(s, i)); }}>✕</button>{/if}
         </div>
       {/each}
-      <p class="active">
-        {#each Object.entries(run.effects).filter(([, left]) => left > 0) as [id, left] (id)}
-          <span>{POTIONS[id as keyof typeof POTIONS].name.replace(' Potion', '')} {Math.ceil(left)}s</span>
-        {/each}
-      </p>
     </div>
   </footer>
 </div>
@@ -683,12 +720,23 @@
   .place-2 { background: radial-gradient(ellipse at 50% 100%, #7a2a10 0, #1a0a2a 40%, #010005 100%); }
   .place { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; image-rendering: pixelated; }
   .painted { isolation: isolate; text-shadow: 0 2px 4px #000, 0 0 2px #000; }
-  header { position: relative; z-index: 2; pointer-events: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-  header button { pointer-events: auto; }
+  header { position: relative; z-index: 3; pointer-events: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
   h2, h3, p { margin: 0; }
   /* The map stands at the right edge, between the loot carried and the flasks. */
-  .way { position: absolute; top: 4.2rem; bottom: 7.4rem; right: 1.2rem; width: clamp(14rem, 18vw, 19rem); z-index: 2; }
+  .way { position: absolute; top: 5.8rem; bottom: 7.4rem; right: 1.2rem; width: clamp(14rem, 18vw, 19rem); z-index: 2; }
   .loot { display: flex; gap: 1rem; align-items: center; }
+  .coin { width: 1.2rem; height: 1.2rem; vertical-align: -0.3rem; image-rendering: pixelated; }
+  .title-row { display: flex; align-items: center; gap: 0.8rem; }
+  .gear { pointer-events: auto; }
+  .obols { position: relative; pointer-events: auto; cursor: help; display: flex; gap: 0.6rem; align-items: center; color: #f0d48a; text-shadow: 0 2px 4px #000; }
+  .obols img { width: 4rem; height: 4rem; image-rendering: pixelated; filter: drop-shadow(0 3px 4px #000b); }
+  .obols > b { font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  /* The coin's name only shows under the pointer. */
+  .obols small { width: max-content; max-width: 18rem; text-align: left; line-height: 1.35; white-space: normal; }
+  .obols small b { display: block; font-size: 1.05rem; color: var(--gold); }
+  .obols small span { display: block; margin-top: 0.35rem; font-size: 0.82rem; color: #d8ccb4; }
+  .obols small { position: absolute; top: calc(100% + 0.2rem); right: 0; z-index: 30; padding: 0.3rem 0.7rem; background: #0a0810f5; border: 2px solid #8a6a2c; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.12s, visibility 0.12s; }
+  .obols:hover small { visibility: visible; opacity: 1; }
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
   h3 { font-size: 1.6rem; }
   /* A bright orange with a black edge all round, so that it stands clear of the red behind it. */
@@ -882,26 +930,59 @@
   .hero { display: flex; align-items: flex-end; gap: 0.8rem; flex: 1; min-width: 16rem; }
   .portrait { position: relative; width: 6rem; height: 7rem; }
   .jolt { height: 100%; }
+  .satchel { position: absolute; bottom: 100%; left: 0.4rem; margin-bottom: 0.4rem; }
   .life { position: relative; flex: 1; max-width: 28rem; }
   /* The Bellwarden's toll: the hero's life glows red the more of it there is. */
-  .toll { margin: 0 0 0.3rem; font-size: 0.95rem; color: #b8c8d8; text-shadow: 0 1px 3px #000; }
-  .toll.high { color: #ff8a70; }
   .life.tolled > :global(.bar) { box-shadow: 0 0 calc(var(--toll) * 1.6rem) calc(var(--toll) * 0.3rem) #e0180c; }
   .life.tolled.pulse > :global(.bar) { animation: toll 0.9s ease-in-out infinite alternate; }
   @keyframes toll { to { filter: brightness(1.35) saturate(1.3); } }
-  .boon { margin-right: 0.5rem; color: #7ee0a0; }
-  .curse { margin-right: 0.5rem; color: #ff8a96; }
   .arts, .potions { display: flex; gap: 0.5rem; align-items: stretch; position: relative; }
-  .arts button, .potions button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 5.6rem; min-height: 4.4rem; padding: 0.3rem; }
-  .potions button b { font-size: 1.1rem; }
-  .potions button { position: relative; }
+  /* Sword arts are no things but skills: rings of light that fill again as each comes back. */
+  .arts { gap: 0.4rem; margin-right: 1rem; align-items: flex-end; }
+  .sigil { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; width: 6.2rem; padding: 0; background: none; border: 0; cursor: pointer; color: #dff8ff; }
+  .sigil:disabled { cursor: default; opacity: 1; }
+  .orb { position: relative; isolation: isolate; display: grid; place-items: center; width: 4.4rem; height: 4.4rem; border-radius: 50%; }
+  /* The ring: as much of it lit as has come back. */
+  .orb::before { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: 50%; background: conic-gradient(var(--light, #5fd8ff) calc(100% - var(--cooling)), #1c2634 0); }
+  .orb::after { content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #173a52, #070d18 75%); box-shadow: inset 0 0 10px #000; }
+  .orb :global(svg) { width: 2.3rem; height: 2.3rem; stroke-width: 1.8; filter: drop-shadow(0 0 5px #5fd8ff); }
+  .cooling .orb { color: #6a7c90; }
+  .cooling .orb :global(svg) { filter: none; }
+  .cooling .orb::before { --light: #3a7894; }
+  .orb b { position: absolute; font-size: 1.5rem; color: #fff; text-shadow: 0 2px 3px #000, 0 0 6px #000; }
+  .sigil.ready .orb { box-shadow: 0 0 14px #5fd8ffaa; }
+  .sigil.ready:hover .orb { filter: brightness(1.4); }
+  .sigil:disabled:not(.cooling) .orb { filter: grayscale(0.7) brightness(0.7); }
+  .sigil .tag { font-size: 0.75rem; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+  .sigil .what { left: 0; right: auto; }
+  .sigil:hover .what { visibility: visible; }
+  /* Its own small switch on each ring: green while the art fires on its own. */
+  .art-of { position: relative; display: flex; }
+  .zap { position: absolute; z-index: 2; top: -0.3rem; right: 0.4rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; padding: 0; border-radius: 50%; color: #6a7c90; background: #070d18; border: 2px dashed #3a4658; cursor: pointer; }
+  .zap.on { color: #b8ffd0; border: 2px solid #4fd07a; background: #0b2418; box-shadow: 0 0 8px #4fd07a99; }
+  .sigil .tag b { color: var(--gold); }
   .slot-of { position: relative; display: flex; }
-  .potions .toss { position: absolute; top: -0.6rem; right: -0.4rem; width: 1.5rem; min-height: 0; height: 1.5rem; padding: 0; border: 2px solid #c2455a; background: #1a060a; color: #ff8a96; line-height: 1; }
+  .potions .toss { position: absolute; z-index: 2; top: 0.3rem; right: -0.1rem; width: 1.5rem; min-height: 0; height: 1.5rem; padding: 0; border: 2px solid #c2455a; background: #1a060a; color: #ff8a96; line-height: 1; }
   .potions .toss:hover { background: #c2455a; color: #fff; }
-  .potions img { width: 2.6rem; image-rendering: pixelated; }
-  .potions button b { position: absolute; top: 0.2rem; left: 0.4rem; }
+  /* A wooden shelf on two brackets, with the bottles standing on it and their names on its front. */
+  .potions { gap: 0.3rem; margin-left: 0.8rem; padding: 0 0.7rem 0.5rem; align-items: flex-end; }
+  .potions::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0.5rem; height: 1.7rem; background: linear-gradient(#c08a4e 0 3px, #8a5a2e 3px 7px, #2a1608 7px 9px, #6a4020 9px calc(100% - 3px), #3a200e 0); border: 2px solid #1a0c04; box-shadow: 0 6px 10px #000a; }
+  .potions::after { content: ''; position: absolute; left: 0.9rem; right: 0.9rem; bottom: -0.2rem; height: 0.8rem; background: linear-gradient(to bottom right, #4a2a12 50%, #0000 50%) left / 0.9rem 100% no-repeat, linear-gradient(to bottom left, #4a2a12 50%, #0000 50%) right / 0.9rem 100% no-repeat; }
+  .bottle { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 5.6rem; height: 6.2rem; padding: 0; background: none; border: 0; cursor: pointer; }
+  .bottle:disabled { cursor: default; opacity: 1; }
+  .bottle img { flex: none; height: 4.6rem; width: auto; margin-bottom: 0; image-rendering: pixelated; filter: drop-shadow(0 3px 2px #000a); transform-origin: 50% 90%; }
+  .bottle:hover:not(:disabled) img { filter: drop-shadow(0 0 8px #ffe6a0) drop-shadow(0 3px 2px #000a); }
+  /* Under the pointer a bottle is tipped to one side; it rocks once or twice and stays leaning. */
+  .full .slot-of:hover img { rotate: 9deg; animation: tip 0.6s ease-out; }
+  .reduced .slot-of:hover img { rotate: 9deg; }
+  @keyframes tip { 0% { rotate: 0deg; } 30% { rotate: 15deg; } 55% { rotate: 4deg; } 78% { rotate: 11deg; } }
+  .bottle.drinking img { filter: drop-shadow(0 0 10px #7ee8a2); }
+  /* Where a bottle could stand, a ring left in the wood. */
+  .ring-mark { width: 2.6rem; height: 0.5rem; margin-bottom: 0.1rem; border: 2px solid #1a0c0499; border-radius: 50%; }
+  .tag { display: block; width: 100%; height: 1.45rem; line-height: 1.55rem; white-space: nowrap; overflow: hidden; font-size: 0.72rem; color: #f4dfc0; text-shadow: 0 1px 2px #000; }
+  .tag b { font-size: 0.95rem; color: var(--gold); }
   .what { position: absolute; bottom: 105%; right: 0; z-index: 2; width: max-content; max-width: 16rem; padding: 0.5rem 0.8rem; background: #0a0810f5; border: 2px solid #8a6a2c; visibility: hidden; pointer-events: none; }
-  .potions button:hover .what { visibility: visible; }
+  .bottle:hover .what { visibility: visible; }
   footer { position: relative; z-index: 2; }
   h3, .long, .short { transition: opacity 0.6s; }
   .unborn { opacity: 0; }
@@ -909,5 +990,4 @@
   .veil.rest { background: radial-gradient(circle at 50% 80%, #3a1c06, #000 60%); animation: sleep 2.2s both; }
   @keyframes walk { 0% { opacity: 0; } 40%, 55% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes sleep { 0% { opacity: 0; } 35%, 65% { opacity: 1; } 100% { opacity: 0; } }
-  .active { position: absolute; bottom: 100%; right: 0; display: flex; gap: 0.6rem; white-space: nowrap; color: var(--gold); margin-bottom: 0.3rem; }
 </style>

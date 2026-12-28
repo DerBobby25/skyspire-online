@@ -6,13 +6,14 @@
   import RoomIcon from './RoomIcon.svelte';
   import { MAPS } from './raidMaps';
 
-  let { run }: { run: RaidRun } = $props();
+  /** `onflee`: giving the raid up, written below the start of the way, back down where one came from. */
+  let { run, onflee }: { run: RaidRun; onflee?: () => void } = $props();
 
-  const NAMES = { monster: 'Monster', event: 'Event', shop: 'Trader', campfire: 'Campfire', boss: 'Gatekeeper' };
-  const ICONS = { monster: 'monster', event: 'event', shop: 'shop', campfire: 'campfire', boss: 'boss' } as const;
+  const NAMES = { monster: 'Monster', event: 'Event', shop: 'Trader', shady: 'Shady trader', campfire: 'Campfire', boss: 'Gatekeeper' };
+  const ICONS = { monster: 'monster', event: 'event', shop: 'shop', shady: 'shady', campfire: 'campfire', boss: 'boss' } as const;
 
   // Places are percentages of the sheet. The way winds upward, as if drawn by hand; -1 is where it begins.
-  const y = (i: number) => (i < 0 ? 97 : 93.5 - (i / (run.steps.length - 1)) * 87);
+  const y = (i: number) => (i < 0 ? 91.5 : 88 - (i / (run.steps.length - 1)) * 81.5);
   // From side to side and back every six steps, so that the stops have room between them.
   const x = (i: number) => 50 + (Math.abs((((i + 1.5 + run.raid) % 6) + 6) % 6 - 3) / 1.5 - 1) * 23 + (noise(i + 2, 5) - 0.5) * 5;
   /** One stretch of the way, from the step before to this one, bent a little. */
@@ -23,7 +24,7 @@
   let walked = $derived(trail(run.at));
   /** Each landmark stands on the side the way has swung away from at its height. */
   let landmarks = $derived((MAPS[run.raid] ?? []).map((mark) => {
-    const near = Math.max(0, Math.min(run.steps.length - 1, Math.round(((93.5 - mark.y) / 87) * (run.steps.length - 1))));
+    const near = Math.max(0, Math.min(run.steps.length - 1, Math.round(((88 - mark.y) / 81.5) * (run.steps.length - 1))));
     return { ...mark, x: x(near) > 50 ? 15 : 85 };
   }));
   /** The fires are counted as the days of the journey. */
@@ -45,7 +46,7 @@
   })();
 </script>
 
-<div class={['map', { lively: motion.level === 'full' }]} aria-label="The way to the gate" role="img">
+<div class={['map', { lively: motion.level === 'full' }]} aria-label="The way to the gate" role="group">
   <div class="paper" style:clip-path={torn}></div>
   <svg class="trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <path class="ahead" d={whole} />
@@ -66,9 +67,15 @@
   {#each camps as i, day (i)}
     <small class={['camp', { leftward: x(i) > 50 }]} style:left="{x(i)}%" style:top="{y(i)}%">Camp Day {day + 1}</small>
   {/each}
+  {#if onflee}
+    <button class="flee" onclick={onflee}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-2 4 2 7 0 11M12 21l-6-8M12 21l7-7.5M12 21V13" /></svg>
+      Give up
+    </button>
+  {/if}
   {#key run.at}
     <!-- At a fire its note is in the way, so the word goes to the other side. -->
-    <div class={['you', { leftward: x(run.at) > 50 !== (run.steps[run.at] === 'campfire') }]} style:left="{x(run.at)}%" style:top="{y(run.at)}%">
+    <div class={['you', { leftward: x(run.at) > 50 !== (run.steps[run.at] === 'campfire'), low: run.at < 6 }]} style:left="{x(run.at)}%" style:top="{y(run.at)}%">
       <svg viewBox="0 0 40 34" aria-hidden="true"><path pathLength="1" d="M31 7C24 1 9 2 5 11S8 30 20 31s18-7 16-16S24 2 13 5" /></svg>
       <b>You Are Here</b>
     </div>
@@ -127,6 +134,12 @@
   .you path { fill: none; stroke: var(--red); stroke-width: 2.4; stroke-linecap: round; }
   .you b { position: absolute; top: 50%; left: 100%; translate: 0 -50%; rotate: -5deg; width: min-content; line-height: 1; text-align: center; font-size: 1.1rem; font-weight: 700; color: var(--red); text-shadow: 0 0 4px #f0dfae, 0 0 4px #f0dfae, 0 0 6px #f0dfae; }
   .you.leftward b { left: auto; right: 100%; }
+  /* At the foot of the sheet the word moves up, clear of "Give up". */
+  .you.leftward.low b { top: -30%; }
   .lively .you path { stroke-dasharray: 1; animation: circle 0.7s ease-out both; }
   @keyframes circle { from { stroke-dashoffset: 1; } }
+  /* Scrawled at the foot of the sheet, with an arrow that points the way back out. */
+  .flee { position: absolute; bottom: 2.2%; left: 28%; translate: -50% 0; rotate: -9deg; display: flex; flex-direction: column-reverse; align-items: center; padding: 0 0.6rem; background: none; border: 0; min-height: 0; color: var(--red); font: inherit; font-size: min(1.9rem, 4.6cqh); font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; }
+  .flee svg { width: min(2.8rem, 6.4cqh); height: min(2.8rem, 6.4cqh); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .flee:hover { color: #e0180c; scale: 1.08; }
 </style>
