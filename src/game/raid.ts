@@ -22,13 +22,13 @@ export const RAID = {
   /** How often a won fight leaves a chest with a potion behind. */
   chest: 0.45,
   /** Enemy strength relative to a tower monster of the raid's floor. */
-  hp: { monster: 28, boss: 420 },
+  hp: { monster: 28, boss: 504 },
   damage: { monster: 1.44, boss: 1 },
   /**
    * Heroes of the same floor differ many times over in damage, so enemy health follows the hero's for the larger part:
    * `heroShare` of it (0: fixed by the floor, 1: every fight takes the same time). At 1 a fight lasts `seconds`.
    */
-  seconds: { monster: 120, boss: 600 },
+  seconds: { monster: 120, boss: 720 },
   /** How much stronger the monsters of each section are than those of the first, per section. */
   perSection: { hp: 0.1, damage: 0.08 },
   /** The stretches of the way, each ending at a fire. The first half leads through the forest. */
@@ -40,15 +40,15 @@ export const RAID = {
   /** Share of max HP a gatekeeper's blows take when they are not answered. */
   blows: [0.22, 0.29, 0.4] as [number, number, number],
   /** Seconds between two blows in each of the three phases. */
-  blowEvery: [15, 14, 11] as [number, number, number],
+  blowEvery: [13, 11, 8.5] as [number, number, number],
+  /** How much faster than a monster a gatekeeper strikes, in each of the three phases. */
+  bossHaste: [1.15, 1.4, 1.7] as [number, number, number],
   windUp: 1.8,
+  /** How long the ring of a rhythm's beat takes to close. */
+  approach: 0.7,
   /** How far off an answer may be, in seconds. */
-  perfect: 0.12,
-  good: 0.3,
-  /** Perfect answers in a row that make a gatekeeper stagger, for how long, and what it takes then. */
-  streak: 5,
-  stagger: 5,
-  staggerDamage: 0.5,
+  perfect: 0.09,
+  good: 0.22,
   /** Seconds an enemy takes to appear and to fall. Nothing else happens meanwhile. */
   spawn: { monster: 2.5, boss: 4 },
   /** How long the name of the gatekeeper stands once it has appeared; only then does the fight begin. */
@@ -76,6 +76,9 @@ export interface Blow {
   elapsed: number;
   /** When the answer was begun: the first of two presses, or the start of holding. */
   pressed: number | null;
+  /** How many beats of its rhythm have been met, and the worst of those answers. */
+  hit: number;
+  worst: Grade;
   grade: Grade | null;
 }
 
@@ -97,8 +100,6 @@ export interface RaidFight {
   /** The gatekeeper's phase, 0 to 2. */
   phase: number;
   pause: number;
-  stagger: number;
-  streak: number;
   blow: Blow | null;
   nextBlow: number;
   blows: number;
@@ -231,7 +232,7 @@ function newFight(run: RaidRun, boss: boolean): RaidFight {
   return {
     enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, elapsed: 0, landed: 0, haste: 0,
     arts: { cleave: { cooldown: 0 }, wind: { cooldown: 0 }, rush: { cooldown: 0 } },
-    intro: boss ? RAID.spawn.boss + RAID.herald : RAID.spawn.monster, dying: 0, phase: 0, pause: 0, stagger: 0, streak: 0, blow: null, nextBlow: RAID.blowEvery[0] / 2, blows: 0, last: null,
+    intro: boss ? RAID.spawn.boss + RAID.herald : RAID.spawn.monster, dying: 0, phase: 0, pause: 0, blow: null, nextBlow: RAID.blowEvery[0] / 2, blows: 0, last: null,
   };
 }
 
@@ -318,7 +319,6 @@ function winFight(s: GameState, run: RaidRun): void {
 /** Takes health from the enemy. A gatekeeper is never pushed past the end of a phase. Reports whether the fight turned. */
 function wound(s: GameState, run: RaidRun, damage: Decimal, crit: boolean, kind: HitEvent['kind'] = 'damage'): boolean {
   const fight = run.fight!;
-  if (fight.stagger > 0) damage = damage.times(1 + RAID.staggerDamage);
   addHit(s, 'enemy', damage, crit, kind);
   fight.enemyHp = fight.enemyHp.minus(damage);
   if (raidStep(run) === 'boss' && fight.phase < 2) {
@@ -328,7 +328,6 @@ function wound(s: GameState, run: RaidRun, damage: Decimal, crit: boolean, kind:
       fight.phase += 1;
       fight.pause = RAID.phasePause;
       fight.blow = null;
-      fight.stagger = 0;
       fight.burn = 0;
       fight.nextBlow = RAID.blowEvery[fight.phase]! / 2;
       return true;
@@ -338,7 +337,6 @@ function wound(s: GameState, run: RaidRun, damage: Decimal, crit: boolean, kind:
   fight.enemyHp = new Decimal(0);
   fight.dying = raidStep(run) === 'boss' ? RAID.dying.boss : RAID.dying.monster;
   fight.blow = null;
-  fight.stagger = 0;
   return true;
 }
 
@@ -506,6 +504,9 @@ const worse = (a: Grade, b: Grade): Grade => (a === 'miss' || b === 'miss' ? 'mi
 /** The gap between the two presses of a double answer. */
 export const DOUBLE_GAP = 0.4;
 
+/** The moments at which a blow is answered. */
+export const blowBeats = (raid: number, kind: number): number[] => RAIDS[raid]!.rhythms?.[kind] ?? [RAID.windUp];
+
 /**
  * A key or button goes down, `seconds` after the warning appeared. The first answer counts: hammering the key gains
  * nothing.
@@ -515,8 +516,14 @@ export function pressBlow(s: GameState, seconds: number): void {
   const blow = run?.fight?.blow;
   if (!run || !blow || blow.grade) return;
   const answer = RAIDS[run.raid]!.answer;
-  if (answer === 'timed') blow.grade = graded(seconds - RAID.windUp);
-  else if (answer === 'hold') blow.pressed ??= seconds;
+  if (answer === 'timed') {
+    // Each press is for the next beat; one that misses it ends the whole answer.
+    const beats = blowBeats(run.raid, blow.kind);
+    const grade = graded(seconds - beats[blow.hit]!);
+    blow.worst = worse(blow.worst, grade);
+    blow.hit += 1;
+    if (grade === 'miss' || blow.hit === beats.length) blow.grade = blow.worst;
+  } else if (answer === 'hold') blow.pressed ??= seconds;
   else if (blow.pressed === null) blow.pressed = seconds;
   else blow.grade = worse(graded(blow.pressed - (RAID.windUp - DOUBLE_GAP)), graded(seconds - RAID.windUp));
 }
@@ -536,11 +543,6 @@ function land(s: GameState, run: RaidRun): void {
   const grade = blow.grade ?? 'miss';
   fight.blow = null;
   fight.last = grade;
-  fight.streak = grade === 'perfect' ? fight.streak + 1 : 0;
-  if (fight.streak >= RAID.streak) {
-    fight.streak = 0;
-    fight.stagger = RAID.stagger;
-  }
   if (grade === 'perfect') return addHit(s, 'hero', new Decimal(0), false, 'miss');
   const stats = raidStats(run);
   const share = RAID.blows[blow.kind]! * (grade === 'good' ? 0.5 : 1) * stats.damageTaken * (stats.bossWard ?? 1);
@@ -596,7 +598,6 @@ export function raidTick(s: GameState, dt: number): void {
   if (!run.hp.eq(maxHp)) run.hp = Decimal.min(maxHp, run.hp.plus(healPerSecond(maxHp, regen).times(dt * (boss ? BALANCE.bossHealShare : 1))).plus(drunk));
   fight.elapsed += dt;
   fight.haste = Math.max(0, fight.haste - dt);
-  fight.stagger = Math.max(0, fight.stagger - dt);
   for (const id of Object.keys(run.effects) as PotionId[]) run.effects[id] = Math.max(0, run.effects[id]! - dt);
 
   for (const id of run.hero.arts) {
@@ -624,27 +625,28 @@ export function raidTick(s: GameState, dt: number): void {
     if (strike(s, run, stats.attack)) return;
   }
 
-  // A staggering gatekeeper does nothing at all.
-  if (fight.stagger > 0) return;
   if (boss) {
     if (fight.blow) {
       fight.blow.elapsed += dt;
-      // A moment longer than the warning, for an answer that is a little late.
-      if (fight.blow.elapsed >= RAID.windUp + (fight.blow.grade ? 0 : RAID.good) - 0.001) land(s, run);
+      const { elapsed, grade, hit, kind } = fight.blow;
+      const beats = blowBeats(run.raid, kind);
+      // A missed beat lets the blow fall at once. Otherwise a press may come a little late.
+      const due = grade === 'miss' ? 0 : grade ? beats.at(-1)! : (beats[hit] ?? RAID.windUp) + RAID.good;
+      if (elapsed >= due - 0.001) land(s, run);
       // While it winds up, it does not strike.
       return;
     }
     fight.nextBlow -= dt;
     if (fight.nextBlow <= 0) {
       // Each phase brings one more blow into the round.
-      fight.blow = { id: fight.blows + 1, kind: fight.blows % (fight.phase + 1), elapsed: 0, pressed: null, grade: null };
+      fight.blow = { id: fight.blows + 1, kind: fight.blows % (fight.phase + 1), elapsed: 0, pressed: null, hit: 0, worst: 'perfect', grade: null };
       fight.blows += 1;
       fight.nextBlow = RAID.blowEvery[fight.phase]!;
       return;
     }
   }
 
-  fight.enemyTimer += dt;
+  fight.enemyTimer += dt * (boss ? RAID.bossHaste[fight.phase]! : 1);
   if (fight.enemyTimer < BALANCE.enemyAttackInterval) return;
   fight.enemyTimer -= BALANCE.enemyAttackInterval;
   const evade = Math.min(boss ? BALANCE.bossMaxMiss : 1, missChance(stats.evasion, enemyAccuracy(floor)));

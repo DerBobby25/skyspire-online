@@ -13,11 +13,18 @@ export interface RaidDef {
   answer: Answer;
   /** The gatekeeper's three blows, one more for every phase. */
   blows: [string, string, string];
+  /**
+   * For each blow the moments to press, in seconds after it is announced. Without, there is one moment, RAID.windUp,
+   * answered as `answer` says.
+   */
+  rhythms?: [number[], number[], number[]];
   monsters: [string, string, string, string];
 }
 
 export const RAIDS: RaidDef[] = [
-  { name: 'Ashen Ossuary', floor: 104, gatekeeper: 'The Bellwarden', answer: 'timed', blows: ['Third Toll', 'Grave Quake', 'Death Knell'], monsters: ['Bone Reaver', 'Cinder Wraith', 'Ossuary Hound', 'Pale Executioner'] },
+  { name: 'Ashen Ossuary', floor: 104, gatekeeper: 'The Bellwarden', answer: 'timed', blows: ['Third Toll', 'Grave Quake', 'Death Knell'],
+    // Three even strokes; two double knocks; one stroke, a long breath and then three at once.
+    rhythms: [[1.2, 1.75, 2.3], [1, 1.25, 1.9, 2.15], [1.1, 2.1, 2.35, 2.6]], monsters: ['Bone Reaver', 'Cinder Wraith', 'Ossuary Hound', 'Pale Executioner'] },
   { name: 'The Festering Deep', floor: 126, gatekeeper: 'The Plague Shepherd', answer: 'double', blows: ['Swarm', 'Bile Flood', 'Black Harvest'], monsters: ['Spore Brute', 'Maw Crawler', 'Rot Priest', 'Hive Mother'] },
   { name: 'The Chained Abyss', floor: 150, gatekeeper: 'The Jailer', answer: 'hold', blows: ['Shackle', 'Falling Chains', 'Final Sentence'], monsters: ['Chain Ghoul', 'Void Warder', 'Rift Stalker', 'Iron Penitent'] },
 ];

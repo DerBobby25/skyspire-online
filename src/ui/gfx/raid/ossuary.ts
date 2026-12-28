@@ -30,7 +30,6 @@ export interface Look {
   way: number;
   monster: number;
   phase: number;
-  staggered: boolean;
   /** When this view began, when the enemy was last hit and when the hero was. */
   since: number;
   hit: number;
@@ -120,7 +119,7 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
       const room = AURA / S;
       const aura = auraOf(img, name, shown, px, py);
       add(aura as unknown as HTMLImageElement, x + dx - room * grow, y - room * grow, (wide + room * 2) * grow, (high + room * 2) * grow, { alpha, smooth: true });
-      add(img, x + dx, y, wide * grow, high * grow, { from, alpha, angle: look.staggered ? 0.05 : 0 });
+      add(img, x + dx, y, wide * grow, high * grow, { from, alpha });
     };
     /** The figure in pieces: at 0 whole, at 1 strewn over the ground, or risen away if it floats. */
     const pieces = (apart: number, alpha: number) => {

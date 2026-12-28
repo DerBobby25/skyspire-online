@@ -13,7 +13,7 @@ function reviveRun(data: any): RaidRun {
     xp: decimal(data.xp),
     hero: reviveHero(data.hero),
     // A run saved before enemies took time to appear and fall has neither.
-    fight: fight && { intro: 0, dying: 0, ...fight, enemyHp: decimal(fight.enemyHp), enemyMaxHp: decimal(fight.enemyMaxHp) },
+    fight: fight && { intro: 0, dying: 0, ...fight, enemyHp: decimal(fight.enemyHp), enemyMaxHp: decimal(fight.enemyMaxHp), blow: fight.blow && { hit: 0, worst: 'perfect', ...fight.blow } },
     result: result && { ...result, coins: decimal(result.coins), xp: decimal(result.xp) },
   };
 }

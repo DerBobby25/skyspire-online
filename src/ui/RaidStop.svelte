@@ -10,11 +10,13 @@
   import { motion } from './motion.svelte';
   import { play } from './sound';
 
-  let { run, act, travel }: {
+  let { run, act, travel, held = false }: {
     run: RaidRun;
     act: (action: (s: GameState) => unknown) => void;
     /** Does it behind a darkened screen, with its sound. */
     travel: (kind: 'steps' | 'rest', action: (s: GameState) => unknown) => void;
+    /** Holds back what stands behind a fallen gatekeeper while the victory is cheered. */
+    held?: boolean;
   } = $props();
 
   const files = import.meta.glob<string>('../assets/raids/ossuary/*.png', { eager: true, query: '?url', import: 'default' });
@@ -71,7 +73,7 @@
   </button>
 {/snippet}
 
-<div class={['set', run.phase, { lively: motion.level === 'full', gentle: motion.level === 'reduced' }]}>
+<div class={['set', run.phase, { lively: motion.level === 'full', gentle: motion.level === 'reduced', held }]}>
   {#if run.phase !== 'over'}
     <div class="heading">
       {#if run.phase === 'march'}
@@ -149,7 +151,7 @@
     <button class="thing fire" style={at(200, 240, 80)} onclick={() => travel('rest', (s) => raidRest(s))}>
       <span class="plate">Rest by the fire</span>
     </button>
-  {:else if run.phase === 'gate'}
+  {:else if run.phase === 'gate' && !held}
     <div class="late">
       {#if run.raid + 1 < RAIDS.length}
         <button class="thing deeper" style={at(240, 214, 150)} onclick={() => act((s) => goDeeper(s))}>
@@ -205,7 +207,9 @@
   .deeper:hover, .deeper:focus-visible { background: radial-gradient(closest-side, #ff8a6a38, #0000); }
   .deeper .plate { border-color: #c2455a; }
   .late { position: absolute; inset: 0; }
-  .gate .heading, .gate .late { animation: appear 0.6s 3s both; }
+  .gate .late { animation: appear 0.6s both; }
+  .gate .heading { animation: appear 0.6s 3s both; }
+  .held .heading { display: none; }
   @keyframes appear { from { opacity: 0; visibility: hidden; } }
 
   .tag { display: flex; flex-direction: column; align-items: center; padding: 0.2rem 0.5rem; background: #d8c69a; color: #241408; border: 2px solid #5a3c18; box-shadow: 0 3px 8px #000; text-shadow: none; white-space: nowrap; }

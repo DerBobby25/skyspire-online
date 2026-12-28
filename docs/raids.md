@@ -22,8 +22,11 @@ Von Hand im Kampf benutzt.
 - 3–5 Minuten, viele HP, wenig Schaden, der langsam wächst. Eine lange HP-Leiste in drei Dritteln = drei Phasen mit
   kurzer Pause dazwischen; Schaden stoppt an der Grenze. Phase 2 bringt einen zweiten, Phase 3 einen dritten Angriff.
 - Angekündigte Angriffe mit Quicktime-Event (Leertaste/Klick): perfekt = 0, gut = halber, verpasst = voller Schaden.
-  Ein voller Treffer tötet nicht allein. Drei perfekte in Folge: der Gatekeeper wankt und nimmt mehr Schaden.
-  Bellwarden: im Takt des dritten Schlags; Plague Shepherd: zweimal; Jailer: halten und loslassen.
+  Ein voller Treffer tötet nicht allein. Ein Wanken nach perfekten Antworten gibt es nicht mehr.
+  Bellwarden: jeder Angriff ein eigener Rhythmus (`rhythms`), je Schlag ein Kreis: Third Toll drei gleichmäßige
+  Schläge, Grave Quake zwei Doppelschläge, Death Knell einer, Pause, drei schnelle. „Perfect“ nur, wenn alle perfekt
+  sind (±0,09 s), „Good“, wenn alle wenigstens gut sind (±0,22 s); ein verpasster Schlag bricht ab, voller Schaden.
+  Plague Shepherd: zweimal; Jailer: halten und loslassen.
 - Keine Automatik-Einstellung (vorerst). Manchmal fällt beim Phasenwechsel ein Trank zum Aufheben (Idee).
 
 ## Bild

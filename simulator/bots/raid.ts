@@ -1,6 +1,6 @@
 /** How the players make their way through a raid: walking on, choosing, drinking and answering the gatekeeper. */
 import {
-  DOUBLE_GAP, RAID, buyPotion, canTake, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidOn, raidRest,
+  DOUBLE_GAP, RAID, blowBeats, buyPotion, canTake, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidOn, raidRest,
   raidStats, raidStep, releaseBlow, takeOption, takePotion, type RaidRun,
 } from '../../src/game/raid';
 import { POTIONS, RAIDS, type PotionId } from '../../src/game/raidContent';
@@ -19,7 +19,11 @@ function answer(s: GameState, run: RaidRun, reflex: Reflex, random: () => number
   if (random() < reflex.away) return;
   const at = () => RAID.windUp + normal(random) * reflex.sigma;
   const way = RAIDS[run.raid]!.answer;
-  if (way === 'timed') return pressBlow(s, at());
+  if (way === 'timed') {
+    // Each beat of the rhythm on its own.
+    for (const beat of blowBeats(run.raid, run.fight!.blow!.kind)) pressBlow(s, beat + normal(random) * reflex.sigma);
+    return;
+  }
   if (way === 'double') {
     pressBlow(s, at() - DOUBLE_GAP);
     return pressBlow(s, at());

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  RAID, abandonRaid, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, raidEnemyAttack, releaseBlow,
+  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, raidEnemyAttack, releaseBlow,
 } from './raid';
 import { deserialize, serialize } from './save';
 import { newGame, type GameState } from './state';
@@ -76,12 +76,24 @@ describe('raids', () => {
   });
 
   it('grade the answer to a blow by its moment, and only the first one', () => {
-    for (const [at, grade] of [[RAID.windUp, 'perfect'], [RAID.windUp - 0.2, 'good'], [0.2, 'miss']] as const) {
+    // Every beat of a rhythm: the answer is as good as its weakest press.
+    const beats = blowBeats(0, 0);
+    for (const [off, grade] of [[[0, 0, 0], 'perfect'], [[0, -0.15, 0], 'good'], [[0, 0.5, 0], 'miss']] as const) {
       const s = atBlow();
-      pressBlow(s, at);
-      pressBlow(s, RAID.windUp);
+      beats.forEach((beat, i) => pressBlow(s, beat + off[i]!));
       expect(landed(s)).toBe(grade);
     }
+    // A press far too early ends it, and what follows counts for nothing.
+    const early = atBlow();
+    pressBlow(early, 0.2);
+    for (const beat of beats) pressBlow(early, beat);
+    raidTick(early, 0.1);
+    expect(early.raid.run!.fight!.blow).toBe(null);
+    expect(early.raid.run!.fight!.last).toBe('miss');
+    // So does a beat that is let pass.
+    const late = atBlow();
+    pressBlow(late, beats[0]!);
+    expect(landed(late)).toBe('miss');
     const twice = atBlow(1);
     pressBlow(twice, RAID.windUp - 0.4);
     pressBlow(twice, RAID.windUp);

@@ -1151,6 +1151,46 @@ const SOUNDS = {
     bell(146.8, 5.45, 0.25, 1.6);
     for (let i = 0; i < 10; i++) noise('bandpass', 1200 + Math.random() * 1800, 0.04, 0.25, 5.4 + i * 0.05);
   },
+  // The gatekeeper is beaten: a short song. It sets out in the minor, as the place is, climbs and ends in the major.
+  triumph: () => {
+    const step = 0.24, bar = step * 8;
+    // Each bar: its chord, and the tune as [eighth, note, eighths held].
+    const bars: [chord: number[], tune: [number, number, number][]][] = [
+      [[146.8, 220, 293.7, 349.2], [[0, 440, 2], [2, 587.3, 2], [4, 698.5, 1], [5, 659.3, 1], [6, 587.3, 2]]],
+      [[116.5, 174.6, 233.1, 293.7], [[0, 698.5, 3], [3, 587.3, 1], [4, 932.3, 2], [6, 880, 2]]],
+      [[130.8, 196, 261.6, 329.6], [[0, 784, 2], [2, 659.3, 1], [3, 784, 1], [4, 880, 2], [6, 1046.5, 2]]],
+    ];
+    bars.forEach(([chord, tune], n) => {
+      const at = n * bar;
+      // Bells carry the tune, a pipe doubles it below.
+      for (const [when, f, long] of tune) {
+        bell(f, at + when * step, 0.17, long * step + 0.5);
+        pipe(f / 2, at + when * step, long * step + 0.08, 0.16);
+      }
+      // A harp runs through the chord beneath, over held voices and a deep floor.
+      [0, 1, 2, 3, 2, 3, 2, 1].forEach((k, i) => tone('triangle', chord[k]! * 2, chord[k]! * 2, 0.5, 0.08, at + i * step));
+      for (const f of chord.slice(1)) sing(f, at, bar + 0.15, 0.06);
+      dread(output, chord[0]! / 2, at, bar + 0.2, 0.14, 500, 0.3, 5);
+      // It steps out: a soft drum on each half.
+      for (const i of [0, 4]) tone('sine', 130, 45, 0.2, 0.3, at + i * step);
+    });
+    // The last chord, turned to major, rings long.
+    const end = 3 * bar;
+    for (const [i, f] of [587.3, 740, 880, 1174.7].entries()) {
+      bell(f, end + i * 0.09, 0.2, 2.8);
+      tone('triangle', f / 2, f / 2, 2.4, 0.11, end + i * 0.09);
+    }
+    for (const f of [293.7, 370, 440]) sing(f, end, 3, 0.12);
+    for (const f of [146.8, 220, 370]) shimmer(f, 3.2, 0.09, end);
+    dread(output, 36.7, end, 3, 0.2, 400, 0.2, 5);
+    tone('sine', 130, 40, 0.5, 0.5, end);
+    // Glitter of the green fire, and a far voice: the place is not done with anyone.
+    for (let i = 0; i < 10; i++) {
+      const f = [1174.7, 1480, 1760, 2349][i % 4]!;
+      tone('sine', f, f, 0.3, 0.045, end + 0.3 + i * 0.12);
+    }
+    wail(end + 0.9, [520, 660, 390], 2.2, 0.025);
+  },
   // Its noises between the blows.
   keeperidle: () => {
     const which = Math.floor(Math.random() * 3);
@@ -1394,7 +1434,7 @@ const channelOf = (sound: Sound): Channel =>
 const LIFT: Partial<Record<Sound, number>> = {
   cry0: 2.4, cry1: 2.4, cry2: 2.2, cry3: 2.2, die0: 2.4, die1: 2.4, die2: 2.2, die3: 2.2,
   attack0: 2.4, attack1: 2.8, attack2: 2.2, attack3: 2.2, idle0: 3, idle1: 3.6, idle2: 2.8, idle3: 2.8,
-  bellwarden: 1, phase1: 0.75, phase2: 0.65, keeperidle: 1.9, keeperattack: 1.2, keeperdie: 3, theme: 2.8, parry: 2.2, balk: 2.4, smite0: 1.6, smite1: 2.2, smite2: 1.5,
+  bellwarden: 1, phase1: 0.75, phase2: 0.65, keeperidle: 1.9, keeperattack: 1.2, keeperdie: 3, triumph: 3.4, theme: 2.8, parry: 2.2, balk: 2.4, smite0: 1.6, smite1: 2.2, smite2: 1.5,
 };
 const lifts = new Map<string, GainNode>();
 /** A louder way into a channel, with a limiter so that the loud parts do not crackle. */
@@ -1417,7 +1457,7 @@ let alarm: { into: GainNode; level: GainNode } | undefined;
  * The way of a warning: past the combat channel, which steps back while it sounds, so that nothing drowns it. It
  * keeps to the volume set for combat.
  */
-function warning(): GainNode {
+function warning(ms = 1900): GainNode {
   if (!alarm) {
     const into = context!.createGain();
     into.gain.value = 6;
@@ -1433,8 +1473,45 @@ function warning(): GainNode {
   const combat = channels.combat.gain;
   combat.cancelScheduledValues(now);
   combat.setTargetAtTime(full * 0.2, now, 0.04);
-  combat.setTargetAtTime(full, now + 1.9, 0.15);
+  combat.setTargetAtTime(full, now + ms / 1000, 0.15);
   return alarm.into;
+}
+
+let ringing: GainNode | undefined;
+
+/**
+ * A gatekeeper's blow told ahead as a rhythm: a sharp stroke to look up, then one on each moment to press. The three
+ * blows sound apart: bells, knocks from below the ground, and the deep knell.
+ */
+export function ringBlow(kind: number, beats: readonly number[]): void {
+  if (!enabled.combat || document.hidden || context?.state !== 'running') return;
+  ringing = context.createGain();
+  ringing.connect(warning((beats.at(-1)! + 0.3) * 1000));
+  output = ringing;
+  bell(880, 0, 0.3, 0.4);
+  bell(622, 0.07, 0.22, 0.35);
+  beats.forEach((at, i) => {
+    const last = i === beats.length - 1;
+    noise('highpass', 3000, 0.04, 0.4, at);
+    if (kind === 0) {
+      bell(last ? 587.3 : 440, at, 0.42, last ? 1 : 0.45);
+      bell(last ? 293.7 : 220, at, 0.34, last ? 1.2 : 0.5);
+    } else if (kind === 1) {
+      tone('sine', 190, 50, 0.2, 0.9, at);
+      noise('bandpass', 1100, 0.07, 0.7, at);
+      bell(i % 2 ? 392 : 330, at, 0.26, 0.3);
+    } else {
+      bell(i ? 370 : 196, at, 0.45, i && !last ? 0.3 : 1.1);
+      bell(i ? 392 : 98, at, 0.3, i && !last ? 0.3 : 1.1);
+    }
+  });
+}
+
+/** The answer is lost: what was still to ring stays silent. */
+export function hushBlow(): void {
+  if (!ringing) return;
+  ringing.gain.setTargetAtTime(0, context!.currentTime, 0.02);
+  ringing = undefined;
 }
 
 /** The least milliseconds between two of the same sound, where the usual 60 are too few. */
