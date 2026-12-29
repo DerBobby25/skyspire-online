@@ -14,6 +14,7 @@ function reviveRun(data: any): RaidRun {
     spores: Number(data.spores) || 0,
     poison: Number(data.poison) || 0,
     free: data.free === true,
+    chains: Array.isArray(data.chains) ? data.chains : [],
     coins: decimal(data.coins),
     xp: decimal(data.xp),
     hero: reviveHero(data.hero),

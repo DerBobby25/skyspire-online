@@ -921,6 +921,20 @@ const BREWS = {
   antidote: ['#105858', '#1c9090', '#5ae0e0', '#d0ffff'],
 };
 
+/** The trader's answer to chains: an old iron key, rusted through in places. */
+function rustedKey() {
+  const c = canvas(32, 46);
+  const RUST = ramp('#160a04', '#4a2410', '#7a3c18', '#a85a24', '#e0904a');
+  c.glow(16, 24, 15, '#ff8a28', 0.3);
+  c.ellipse(16, 11, 8.5, 8.5, RUST, { tex: 0.8, grain: 2 });
+  c.ellipse(16, 11, 4, 4, ramp('#06060a', '#0a0a10', '#101018'), { edge: false });
+  c.poly([[13.8, 17], [18.2, 17], [18.2, 42], [13.8, 42]], RUST, { round: 2, tex: 0.8, grain: 2 });
+  c.poly([[12, 19], [20, 19], [20, 22], [12, 22]], IRON, { round: 1.5, bias: 0.3 });
+  for (const [y, long] of [[32, 8], [38, 6]]) c.poly([[18, y], [18 + long, y], [18 + long, y + 4], [18, y + 4]], RUST, { round: 1.5, tex: 0.8, grain: 2 });
+  c.dot(12, 7, '#ffd8a0'); c.dot(15, 25, '#ffd8a0'); c.dot(15, 28, '#ffc080');
+  return c;
+}
+
 /** A flame of four frames side by side. */
 function fire(colors, wide, high) {
   const c = canvas(wide * 4, high);
@@ -1339,6 +1353,7 @@ save('splash', splash(), 2);
 save('camp', camp()); save('shop', shop()); save('mouth', mouth(), 6);
 for (const [name, c] of Object.entries(things)) save(name, c, 3);
 for (const [name, colors] of Object.entries(BREWS)) save(`flask-${name}`, flask(colors), 4);
+save('flask-key', rustedKey(), 4);
 save('greenfire', fire(FIRE, 40, 52), 4); save('campfire', fire(WARM, 56, 68), 4);
 // One plain pixel each, not a finer canvas: a single design pixel would fill only part of that.
 const black = new Fine(1, 1, 1);

@@ -12,17 +12,21 @@ export interface RaidDef {
   gatekeeper: string;
   answer: Answer;
   /** The gatekeeper's three blows, one more for every phase. */
-  blows: [string, string, string];
+  blows: string[];
   /**
    * For each blow the moments to press, in seconds after it is announced. Without, there is one moment, RAID.windUp,
    * answered as `answer` says.
    */
-  rhythms?: [number[], number[], number[]];
+  rhythms?: number[][];
   monsters: [string, string, string, string];
   /** The one special attack of each monster, in their order; how each is answered is MONSTER_BEATS. */
   specials: [string, string, string, string];
   /** The air is thick with spores, and what strikes leaves poison behind. */
   festering?: boolean;
+  /** Failed answers lay a sword art or a potion in chains here. */
+  chains?: boolean;
+  /** Its keeper holds a portal to the next world: the last of three raids, with a fourth phase and a fourth blow. */
+  portal?: boolean;
   /** How much more health this gatekeeper has than the common measure. */
   gatekeeperHealth?: number;
   /** Each hit of a monster here takes at least this share of max HP, however well the hero blocks. */
@@ -42,12 +46,15 @@ export const RAIDS: RaidDef[] = [
   { name: 'The Festering Deep', floor: 126, gatekeeper: 'The Plague Shepherd', answer: 'timed', festering: true, gatekeeperHealth: 1.3, monsterBite: 0.01, blows: ['Swarm', 'Bile Flood', 'Black Harvest'],
     // Every stroke is a double one: two knocks; one; three.
     rhythms: [[1.3, 1.56, 2.4, 2.66], [1.5, 1.76], [1.3, 1.56, 2.2, 2.46, 3.1, 3.36]], monsters: ['Spore Brute', 'Maw Crawler', 'Rot Priest', 'Hive Mother'], specials: ['Spore Slam', 'Double Bite', 'Twin Hex', 'Brood Burst'] },
-  { name: 'The Chained Abyss', floor: 150, gatekeeper: 'The Jailer', answer: 'hold', blows: ['Shackle', 'Falling Chains', 'Final Sentence'], monsters: ['Chain Ghoul', 'Void Warder', 'Rift Stalker', 'Iron Penitent'], specials: ['Chain Lash', 'Void Pulse', 'Rift Pounce', 'Iron Sentence'] },
+  { name: 'The Chained Abyss', floor: 150, gatekeeper: 'The Jailer', answer: 'hold', chains: true, portal: true, gatekeeperHealth: 1.6, monsterBite: 0.012, blows: ['Shackle', 'Falling Chains', 'Final Sentence', 'Portal Rend'],
+    // Each is held and let go at its one moment: soon, later, very late, and soon again.
+    rhythms: [[1.8], [2.4], [3.6], [1.5]], monsters: ['Chain Ghoul', 'Void Warder', 'Rift Stalker', 'Iron Penitent'], specials: ['Chain Lash', 'Void Pulse', 'Rift Pounce', 'Iron Sentence'] },
 ];
 
-export type PotionId = 'heal' | 'regen' | 'strength' | 'dodge' | 'guard' | 'antidote';
+export type PotionId = 'heal' | 'regen' | 'strength' | 'dodge' | 'guard' | 'antidote' | 'key';
 
 export const POTIONS: Record<PotionId, { name: string; text: string; seconds: number; price: number }> = {
+  key: { name: 'Rusted Key', text: 'Opens every chain at once', seconds: 0, price: 55 },
   heal: { name: 'Healing Potion', text: 'Heals 40% of max HP at once', seconds: 0, price: 50 },
   regen: { name: 'Regeneration Potion', text: 'Heals 5% of max HP per second for 10s', seconds: 10, price: 50 },
   strength: { name: 'Strength Potion', text: '+60% attack for 12s', seconds: 12, price: 55 },

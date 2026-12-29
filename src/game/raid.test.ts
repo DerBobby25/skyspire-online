@@ -1,7 +1,7 @@
 import Decimal from 'break_infinity.js';
 import { describe, expect, it } from 'vitest';
 import {
-  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, buyWare, raidCleanse, raidRest, raidShed, raidWash, raidBeats, raidAuto, toggleRaidAuto, useRaidArt, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, takeOption, raidEnemyAttack, releaseBlow, holdRaid, raidToll, raidStats, closeRaid } from './raid';
+  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, buyWare, raidCleanse, raidRest, raidShed, raidWash, raidBeats, raidAuto, toggleRaidAuto, useRaidArt, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, takeOption, raidEnemyAttack, releaseBlow, holdRaid, raidToll, raidStats, closeRaid, raidBreak, raidPhases } from './raid';
 import { STEP, advance } from './loop';
 import { afterBlock, enemyBlock } from './balance';
 import { RAIDS, rollRaidEvent } from './raidContent';
@@ -369,6 +369,48 @@ describe('raids', () => {
       expect(s.coins.toNumber()).toBe(leave ? 1000 : 0);
       expect(inRaid(s)).toBe(false);
     }
+  });
+
+  it('chain a sword art or a potion for a missed blow in the abyss, and break it by holding on', () => {
+    const s = atBlow(2);
+    const run = s.raid.run!;
+    run.potions = ['heal', 'guard'];
+    run.hp = run.hero.maxHp = run.hero.maxHp.times(1e30);
+    landed(s);
+    expect(run.chains).toHaveLength(1);
+    run.chains = ['slot1'];
+    drinkPotion(s, 1);
+    dropPotion(s, 1);
+    expect(run.potions).toEqual(['heal', 'guard']);
+    // It stays on its potion when another leaves the shelf.
+    dropPotion(s, 0);
+    expect([run.potions, run.chains]).toEqual([['guard'], ['slot0']]);
+    run.fight!.nextBlow = 99;
+    raidBreak(s, 'slot0');
+    for (let i = 0; i < RAID.chainSeconds * 10; i++) raidTick(s, 0.1);
+    expect(run.chains).toEqual([]);
+    run.chains = ['cleave', 'slot0'];
+    run.potions = ['guard', 'key'];
+    drinkPotion(s, 1);
+    expect(run.chains).toEqual([]);
+  });
+
+  it('put a fourth phase on the keeper of a portal, where the bell and the spores return', () => {
+    const s = atBlow(2);
+    const run = s.raid.run!;
+    const fight = run.fight!;
+    fight.blow = null;
+    for (let phase = 1; phase < raidPhases(2); phase++) {
+      fight.pause = 0;
+      fight.enemyHp = fight.enemyMaxHp.times((4 - phase) / 4).plus(1);
+      fight.heroTimer = 99;
+      run.hero.attack = fight.enemyMaxHp;
+      run.heroMissMeter = -9;
+      raidTick(s, 0.1);
+      expect(fight.phase).toBe(phase);
+    }
+    expect(raidToll(run)).toBeGreaterThan(1);
+    expect(raidPhases(0)).toBe(3);
   });
 
   it('keep the tower waiting until their end is left behind', () => {

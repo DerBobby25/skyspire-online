@@ -176,3 +176,16 @@ Gegner. 3. Nach OK Raids 2 und 3.
   Schein: gold, wo der Ring „Perfect“ ist, grün, wo er „Good“ ist, der Kreis selbst leuchtet dann grün und im Perfect-Fenster gelb; nach jedem Druck fliegt ein Funke zum nächsten;
   schnell aufeinander folgende Schläge (bis 0,3 s Abstand) teilen sich einen Kreis mit doppeltem Rand, mit einem Ring je
   Schlag und dem Zähler „×2“/„×3“), die beim Erscheinen aufblitzen (ohne zu wachsen, damit man das Timing am Ring liest), der Ring kommt von weit außen.
+
+## Raid 3: The Chained Abyss und der Portalkeeper
+
+Der letzte Boss jeder Dreierfolge ist kein Gatekeeper, sondern ein **Portalkeeper**: Sein Sieg öffnet ein Portal in die
+nächste Welt, deshalb kann man nach jedem dritten Raid neu einsteigen. The Jailer hält die fest, die aufgegeben haben.
+
+- **Ketten:** Ein verfehlter Angriff (nicht bei „good“) legt eine Sword Art oder einen Trankplatz in Ketten. Gesprengt
+  wird durch Gedrückthalten (2,5 s; Taste oder Maus), der Held schlägt so lange nicht zu. Die Kette bleibt an ihrem Trank.
+- **Rusted Key:** beim Händler und in Truhen, sprengt alle Ketten. **Amboss** im Lager: alle Ketten weg, keine Heilung.
+- **Halten und loslassen:** Die vier Angriffe des Jailers haben eigene Zeitpunkte (1,8 / 2,4 / 3,6 / 1,5 s).
+- **Vier Phasen:** In der vierten kommen der Glockenschlag (Toll) und die Sporen zurück, dazu Portal Rend.
+- **Design Portalkeeper** (noch offen: die Malerei): deutlich epischer, breiter, die Karte ist im Kampf weg, Name in
+  starkem Lila, Hintergrund dunkles Lila.

@@ -1,7 +1,7 @@
 /** How the players make their way through a raid: walking on, choosing, drinking and answering the gatekeeper. */
 import {
   DOUBLE_GAP, RAID, raidAnswer, raidBeats, buyPotion, buyWare, canTake, raidShed, raidWash, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidCleanse, raidOn, raidRest,
-  raidStats, raidStep, releaseBlow, toggleRaidAuto, useRaidArt, takeOption, takePotion, type RaidRun,
+  raidStats, raidStep, raidBreak, raidForge, releaseBlow, toggleRaidAuto, useRaidArt, takeOption, takePotion, type RaidRun,
 } from '../../src/game/raid';
 import { POTIONS, RAIDS, WARES, type PotionId } from '../../src/game/raidContent';
 import type { GameState } from '../../src/game/state';
@@ -28,12 +28,13 @@ function answer(s: GameState, run: RaidRun, reflex: Reflex, random: () => number
     pressBlow(s, at() - DOUBLE_GAP);
     return pressBlow(s, at());
   }
-  pressBlow(s, RAID.windUp - 1);
-  releaseBlow(s, at());
+  const moment = raidBeats(run, run.fight!.blow!.kind).at(-1)!;
+  pressBlow(s, moment - 1);
+  releaseBlow(s, moment + normal(random) * reflex.sigma);
 }
 
 /** What a potion is worth to keep, the more the higher. */
-const worth: Record<PotionId, number> = { heal: 5, guard: 4, antidote: 3.5, regen: 3, strength: 2, dodge: 1 };
+const worth: Record<PotionId, number> = { heal: 5, guard: 4, antidote: 3.5, key: 3.5, regen: 3, strength: 2, dodge: 1 };
 /** From how many spores those who reckon wash at a fire instead of resting, if they are well enough for it. */
 const WASH_AT = 10;
 
@@ -53,6 +54,13 @@ function fight(s: GameState, run: RaidRun, style: DungeonStyle, seen: { blow: nu
     // Drinks whatever is at hand, whenever it comes to mind.
     if (run.potions.length && random() < 0.01) drinkPotion(s, Math.floor(random() * run.potions.length));
     return;
+  }
+  // Chains: a key opens all of them; otherwise one is wrenched off between blows, what heals first.
+  if (run.chains.length) {
+    if (run.chains.length >= (style === 'wise' ? 2 : 3)) drink('key');
+    const heals = run.chains.find((id) => id === 'wind' || (id.startsWith('slot') && run.potions[Number(id.slice(4))] === 'heal'));
+    const next = heals ?? (style === 'normal' ? undefined : run.chains[0]);
+    if (next && !fight.blow && !fight.breaking && (style !== 'wise' || hp > 0.4)) raidBreak(s, next);
   }
   // The Bellwarden strikes harder the more life there is (Toll of the Living): those who reckon with it heal later, just above what a single blow takes,
   // against them.
@@ -127,6 +135,11 @@ export function raidTurn(s: GameState, style: DungeonStyle, deeper: boolean, see
       // On the way deeper the worst curse is left behind; the wild take any.
       if (run.free && worst) return raidShed(s, style === 'wild' ? run.curses[Math.floor(random() * run.curses.length)]! : worst);
       const fit = run.hp.div(raidStats(run).maxHp).toNumber() >= spare[style];
+      if (RAIDS[run.raid]!.chains) {
+        // The anvil, for one who is fit and much bound.
+        const forge = style === 'wild' ? random() < 0.3 : fit && run.chains.length >= 2;
+        if (forge) return raidForge(s);
+      }
       if (RAIDS[run.raid]!.festering) {
         const wash = style === 'wild' ? random() < 0.3 : fit && run.spores >= WASH_AT;
         return wash ? raidWash(s) : raidRest(s);

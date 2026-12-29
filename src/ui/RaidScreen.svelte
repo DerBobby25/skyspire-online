@@ -7,7 +7,7 @@
     DOUBLE_GAP, RAID, abandonRaid, buyPotion, buyWare, raidCleanse, raidShed, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
     pressBlow, raidArtReady, raidFighting, raidOn, raidRest, raidStats, raidStep, raidToll, releaseBlow, takeOption, takePotion, useRaidArt,
   } from '../game/raid';
-  import { dropPotion, holdRaid, raidAnswer, raidAuto, raidBeats, raidCooldown, toggleRaidAuto, raidMonster, raidSection } from '../game/raid';
+  import { chained, raidBreak, raidForge, raidPhases, slotChain, type ChainId, dropPotion, holdRaid, raidAnswer, raidAuto, raidBeats, raidCooldown, toggleRaidAuto, raidMonster, raidSection } from '../game/raid';
   import { BOON_POWER, POTIONS, RAIDS, WARES } from '../game/raidContent';
   import { buffDef } from '../game/dungeonBuffs';
   import { curseDef } from '../game/dungeonEvents';
@@ -370,6 +370,14 @@
   });
   const since = () => (performance.now() - began) / 1000;
 
+  const wrench = (id: ChainId | null) => act((s) => raidBreak(s, id));
+  function keyup(e: KeyboardEvent) {
+    if (e.code === 'Space') up();
+    else if (fight?.breaking && /^Digit[1-6]$/.test(e.code)) wrench(null);
+  }
+  /** A portal's keeper is a fight apart: more phases, its own colour, and nothing beside it. */
+  let portalFight = $derived(!!raid.portal && run.phase === 'fight' && boss);
+
   function down() {
     if (!blow) return;
     holding = true;
@@ -392,9 +400,14 @@
     }
     // 1 to 3 are the sword arts, 4 to 6 the flasks.
     const slot = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
-    if (slot < 0 || e.repeat) return;
+    if (slot < 0) return;
     const art = run.hero.arts[slot];
-    if (slot >= 3) act((s) => drinkPotion(s, slot - 3));
+    // What lies in chains is wrenched at for as long as its key is held.
+    const bound = slot >= 3 ? slotChain(slot - 3) : art;
+    // A key held since before the fight could be joined takes hold with its repeats.
+    if (bound && chained(run, bound)) wrench(bound);
+    else if (e.repeat) return;
+    else if (slot >= 3) act((s) => drinkPotion(s, slot - 3));
     else if (art) act((s) => useRaidArt(s, art));
   }
 
@@ -402,8 +415,9 @@
   let beats = $derived(blow ? raidBeats(run, blow.kind) : []);
   let answer = $derived(raidAnswer(run));
   /** Whether rings close on their beats one by one, as for all monsters and a gatekeeper with rhythms. */
-  let rhythmic = $derived(!boss || !!raid.rhythms);
-  let approach = $derived(rhythmic ? RAID.approach : RAID.windUp);
+  let rhythmic = $derived(answer === 'timed' && (!boss || !!raid.rhythms));
+  // A blow that is held through closes its one ring over its whole way.
+  let approach = $derived(rhythmic ? RAID.approach : answer === 'hold' ? beats[0] ?? RAID.windUp : RAID.windUp);
   /** How large a ring still is, next to its circle, this many seconds before it closes (it sets off at 4.2, see `close`). */
   const reach = (seconds: number) => 1 + (3.2 * seconds) / approach;
   /** Beats no further apart than this, in seconds, share one circle: several circles at once could not be told apart. */
@@ -447,11 +461,11 @@
   }
 </script>
 
-<svelte:window onkeydown={keydown} onkeyup={(e) => e.code === 'Space' && up()} onpointerup={up} />
+<svelte:window onkeydown={keydown} onkeyup={keyup} onpointerup={up} />
 
 <!-- A click anywhere but on a button answers a blow as the space bar does. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={['raid', `place-${run.raid}`, { painted, boss: run.phase === 'fight' && boss }]} onpointerdown={(e) => !(e.target as Element).closest('button, dialog') && down()}>
+<div class={['raid', `place-${run.raid}`, { painted, boss: run.phase === 'fight' && boss, portal: portalFight }]} onpointerdown={(e) => !(e.target as Element).closest('button, dialog') && down()}>
   {#if painted}<canvas class="place" aria-hidden="true" {@attach picture}></canvas>{/if}
   <header>
     <div class="title-row">
@@ -469,22 +483,24 @@
   <main>
     {#if run.phase === 'fight' && fight}
       <!-- A gatekeeper's name and life stand on a red glow of their own. -->
-      <div class={['crest', { greater: boss, unborn: painted && boss && fight.intro > 0 }]}>
+      <div class={['crest', { greater: boss, portal: portalFight, unborn: painted && boss && fight.intro > 0 }]}>
       <h3 class={{ greater: boss, unborn: painted && fight.intro > 0 }}>{name}</h3>
       {#if boss}
         <!-- One bar for each phase; the one on the right empties first. -->
         {const share = $derived(fight.enemyHp.div(fight.enemyMaxHp).toNumber())}
-        {const third = $derived(fight.enemyMaxHp.div(3))}
+        {const phases = $derived(raidPhases(run.raid))}
+        {const third = $derived(fight.enemyMaxHp.div(phases))}
+        {const locked = $derived(raid.portal ? '#35204c' : LOCKED)}
         <div class={['long', motion.level, { unborn: painted && fight.intro > 0 }]}>
-          {#each [0, 1, 2] as part (part)}
-            {const left = $derived(Math.max(0, Math.min(1, share * 3 - part)))}
+          {#each { length: phases }, part}
+            {const left = $derived(Math.max(0, Math.min(1, share * phases - part)))}
             <!-- Those of the phases still to come are dark and keep their numbers to themselves. -->
-            {const ahead = $derived(part < 2 - fight.phase)}
+            {const ahead = $derived(part < phases - 1 - fight.phase)}
             <!-- A phase that is over fades away; the next is unlocked while the gatekeeper changes. -->
-            <div class={['stage', { spent: part > 2 - fight.phase, opening: part === 2 - fight.phase && fight.phase > 0 && fight.pause > 0 }]}>
-              <Bar trail="orange" value={left} color={ahead ? LOCKED : '#c2455a'} label={part === 2 - fight.phase ? `${formatHp(third.times(left))} / ${formatHp(third)}` : ''} />
-              {#if ahead || (part === 2 - fight.phase && fight.phase > 0 && fight.pause > 0)}
-                {#if !ahead}<i class="cover" style:background={LOCKED}></i>{/if}
+            <div class={['stage', { spent: part > phases - 1 - fight.phase, opening: part === phases - 1 - fight.phase && fight.phase > 0 && fight.pause > 0 }]}>
+              <Bar trail="orange" value={left} color={ahead ? locked : '#c2455a'} label={part === phases - 1 - fight.phase ? `${formatHp(third.times(left))} / ${formatHp(third)}` : ''} />
+              {#if ahead || (part === phases - 1 - fight.phase && fight.phase > 0 && fight.pause > 0)}
+                {#if !ahead}<i class="cover" style:background={locked}></i>{/if}
                 <!-- Chained shut: two chains crossed over it, a band around each end and the lock in the middle. -->
                 <span class="chains" aria-hidden="true">
                   {#each ['falling', 'rising'] as way (way)}<span class={['chain', way]}><i></i><i></i></span>{/each}
@@ -495,7 +511,7 @@
                   {/if}
                 </span>
                 <span class="lock"><Icon name="lock" size="1.4rem" /></span>
-              {:else if part > 2 - fight.phase}
+              {:else if part > phases - 1 - fight.phase}
                 <!-- What stays behind is a broken frame one can see through, with stumps of the shards still in it. -->
                 <svg class="husk" aria-hidden="true" viewBox="0 0 300 28" preserveAspectRatio="none">
                   <path class="hollow" d="M3 2 L96 1 L104 5 L112 2 L214 2 L219 1 L297 3 L298 11 L293 15 L298 19 L297 26 L188 27 L181 22 L172 26 L58 26 L49 27 L3 26 L2 17 L7 13 L2 9 Z" />
@@ -636,6 +652,9 @@
         {:else if run.phase === 'campfire'}
           <h3>Camp</h3>
           <p>A moment of quiet. The fire is warm.</p>
+          {#if raid.chains && run.chains.length}
+            <button onclick={() => travel('rest', (s) => raidForge(s))}>Break all chains on the anvil, no healing</button>
+          {/if}
           {#if run.free}
             {#each [...new Set(run.curses)] as id (id)}
               <button onclick={() => act((s) => raidShed(s, id))}>Leave {curseDef(id)!.name} behind, for nothing</button>
@@ -646,7 +665,7 @@
             <button onclick={() => travel('rest', (s) => raidCleanse(s, id))}>Burn grave sage: lift {curseDef(id)!.name}, no healing</button>
           {/each}
         {:else if run.phase === 'gate' && !slain}
-          <h3>The gate opens</h3>
+          <h3>{raid.portal ? 'The portal opens' : 'The gate opens'}</h3>
           <p>{raid.gatekeeper} has fallen.</p>
           {#if run.raid + 1 < RAIDS.length}
             <button class="danger" onclick={() => act((s) => goDeeper(s))}>Go deeper: {RAIDS[run.raid + 1]!.name}<small>Die there and all loot is lost</small></button>
@@ -702,7 +721,7 @@
   {#if veil}<div class={['veil', veil]} aria-hidden="true"></div>{/if}
 
   {#if finding}<MapFind raid={run.raid} ontake={takeMap} />{/if}
-  {#if !unmapped}<div class={['way', { unroll: unrolling && motion.level !== 'minimal' }]} onanimationend={() => (unrolling = false)}><RaidMap {run} onflee={run.phase === 'over' ? undefined : giveUp} /></div>{/if}
+  {#if !unmapped && !portalFight}<div class={['way', { unroll: unrolling && motion.level !== 'minimal' }]} onanimationend={() => (unrolling = false)}><RaidMap {run} onflee={run.phase === 'over' ? undefined : giveUp} /></div>{/if}
 
   <footer>
     <div class="hero">
@@ -724,6 +743,7 @@
         {const cooling = $derived(Math.min(1, left / raidCooldown(run, id)))}
         {const auto = $derived(!!view.shop.owned.arts && !view.raid.manual.includes(id))}
         <div class="art-of">
+        {#if chained(run, id)}{@render chain(id, ARTS[id].name, i + 1)}{/if}
         <button class={['sigil', { ready: raidArtReady(run, id), cooling: left > 0 }]} aria-label={ARTS[id].name} disabled={!raidArtReady(run, id)} onclick={() => act((s) => useRaidArt(s, id))}>
           <span class="orb" style:--cooling="{cooling * 100}%"><SkillIcon {id} />{#if left > 0}<b>{Math.ceil(left)}</b>{/if}</span>
           <span class="tag"><b>{i + 1}</b> {ARTS[id].name}</span>
@@ -741,19 +761,37 @@
       {#each { length: RAID.potionSlots }, i}
         {const id = $derived(run.potions[i])}
         <div class="slot-of" role="presentation" onpointerenter={() => id && play('slosh')}>
+        {#if id && chained(run, slotChain(i))}{@render chain(slotChain(i), POTIONS[id].name, i + 4)}{/if}
         <button class={['bottle', { drinking: id && (run.effects[id] ?? 0) > 0 }]} aria-label={id ? POTIONS[id].name : 'Empty slot'} disabled={!id || run.phase !== 'fight' || !fight || !raidFighting(fight) || (run.effects[id] ?? 0) > 0} onclick={() => act((s) => drinkPotion(s, i))}>
           {#if id}<img src={flaskOf(id)} alt="" />{:else}<i class="ring-mark" aria-hidden="true"></i>{/if}
           <span class="tag"><b>{i + 4}</b> {id ? POTIONS[id].name.replace(' Potion', '') : ''}</span>
           {#if id}<span class="what">{POTIONS[id].text}</span>{/if}
         </button>
-        {#if id && run.phase !== 'over'}<button class="toss" aria-label="Throw away {POTIONS[id].name}" title="Throw away" onclick={() => { play('sell'); act((s) => dropPotion(s, i)); }}>✕</button>{/if}
+        {#if id && run.phase !== 'over' && !chained(run, slotChain(i))}<button class="toss" aria-label="Throw away {POTIONS[id].name}" title="Throw away" onclick={() => { play('sell'); act((s) => dropPotion(s, i)); }}>✕</button>{/if}
         </div>
       {/each}
     </div>
   </footer>
 </div>
 
+<!-- Chains over a sword art or a flask: held down, they give way. -->
+{#snippet chain(id: ChainId, name: string, key: number)}
+  <button class="shackled" aria-label="Break the chain on {name}" title="Hold the button or key {key} to break the chain" disabled={!fight || !raidFighting(fight)}
+    style:--broken="{fight?.breaking?.id === id ? (100 * fight.breaking.time) / RAID.chainSeconds : 0}%"
+    onpointerdown={() => wrench(id)} onpointerup={() => wrench(null)} onpointerleave={() => fight?.breaking?.id === id && wrench(null)}>
+    <i></i><i></i><Icon name="lock" size="1.3rem" /><small>Hold {key}</small>
+  </button>
+{/snippet}
+
 <style>
+  .art-of, .slot-of { position: relative; }
+  .shackled { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; min-height: 0; border: 2px solid #7a6a8a; border-radius: 0.5rem; background: linear-gradient(to top, #ff8a2899 var(--broken), #0a0612cc var(--broken)); color: #ffd8a0; overflow: hidden; touch-action: none; }
+  .shackled i { position: absolute; left: -20%; right: -20%; top: 45%; height: 0.55rem; rotate: 35deg; background: repeating-linear-gradient(90deg, #9a92a8 0 0.45rem, #2a2434 0.45rem 0.7rem); box-shadow: 0 2px 3px #000; }
+  .shackled i + i { rotate: -35deg; }
+  .shackled :global(svg), .shackled small { position: relative; filter: drop-shadow(0 0 3px #000); }
+  .place-2.portal { background: radial-gradient(ellipse at 50% 60%, #5a1ea0 0, #1c0838 45%, #020006 100%); }
+  .crest.greater.portal { background: radial-gradient(50% 50% at 50% 50%, #3a0a68f2 0, #2a0850d9 35%, #1a053870 68%, #10002800 100%); }
+  .crest.portal h3.greater { color: #c56bff; text-shadow: -3px -3px 0 #12001f, 0 -3px 0 #12001f, 3px -3px 0 #12001f, -3px 0 0 #12001f, 3px 0 0 #12001f, -3px 3px 0 #12001f, 0 3px 0 #12001f, 3px 3px 0 #12001f, 0 0 26px #a020ff; }
   .raid { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem 1.2rem; box-sizing: border-box; color: var(--text); user-select: none; overflow: hidden; }
   .place-0 { background: radial-gradient(ellipse at 50% 100%, #2c5a3a 0, #16211c 40%, #07090a 100%); }
   .place-1 { background: radial-gradient(ellipse at 50% 100%, #5a5a14 0, #2a1430 45%, #0a0410 100%); }
@@ -789,7 +827,7 @@
   /* As wide as leaves the map free on the right, and the same on the left to stay in the middle. */
   .long, .short { position: relative; width: min(70rem, 100vw - 2 * (clamp(14rem, 18vw, 19rem) + 2rem)); }
   .short { width: min(28rem, 80vw); }
-  .long { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .long { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
   .stage { position: relative; }
   .lock { position: absolute; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; color: #e8d0d4; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000); pointer-events: none; }
   .chains, .rubble { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
@@ -914,6 +952,7 @@
   .qte { z-index: 5; position: fixed; top: calc(50% - 15rem); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-shadow: 0 2px 6px #000; pointer-events: none; }
   /* The blow's name slams in on a red streak. */
   .cast { position: absolute; z-index: 8; top: calc(100% + 0.3rem); left: 50%; translate: -50% 0; white-space: nowrap; padding: 0 7rem; font-size: 2.8rem; line-height: 1.3; color: #fff2c0; -webkit-text-stroke: 6px #2a0404; paint-order: stroke fill; text-shadow: 0 0 18px #ff3018, 0 4px 4px #000; background: linear-gradient(90deg, #0000, #d01408e0 30% 70%, #0000); pointer-events: none; animation: slam 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+  .portal .cast { -webkit-text-stroke-color: #16022a; text-shadow: 0 0 18px #a020ff, 0 4px 4px #000; background: linear-gradient(90deg, #0000, #5a12a0e0 30% 70%, #0000); }
   .cast.reduced { animation: appear-soft 0.2s both; }
   .cast.minimal { animation: none; }
   @keyframes slam { from { opacity: 0; transform: scale(2.6); } }

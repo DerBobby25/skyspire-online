@@ -45,11 +45,11 @@ export const RAID = {
   growthSeconds: 60,
   bossGrowthSeconds: 240,
   /** Share of max HP a gatekeeper's blows take when they are not answered. */
-  blows: [0.22, 0.29, 0.4] as [number, number, number],
+  blows: [0.22, 0.29, 0.4, 0.34],
   /** Seconds between two blows in each of the three phases. */
-  blowEvery: [13, 11, 8.5] as [number, number, number],
+  blowEvery: [13, 11, 8.5, 7.5],
   /** How much faster than a monster a gatekeeper strikes, in each of the three phases. */
-  bossHaste: [1.15, 1.4, 1.7] as [number, number, number],
+  bossHaste: [1.15, 1.4, 1.7, 1.9],
   windUp: 1.8,
   /** Second Wind comes back far more slowly in a raid: at its usual pace it was a healing potion every few seconds. */
   windCooldown: 60,
@@ -78,7 +78,9 @@ export const RAID = {
   bossFreeze: 0.25,
   /** Nobody strikes while a gatekeeper changes. */
   /** Into the second and into the third phase: as long as the gatekeeper is heard changing shape. */
-  phasePause: [7.2, 8.4],
+  phasePause: [7.2, 8.4, 9.4],
+  /** A chain is broken by holding on to what it binds for this long; the hero does not strike meanwhile. */
+  chainSeconds: 2.5,
   /** Every so many raids, a later run may start from. */
   checkpoint: 3,
   first: { coinSeconds: 8 * 60, xpSeconds: 60 * 60, levels: 8 },
@@ -88,6 +90,9 @@ export const RAID = {
 export type RaidStep = 'monster' | 'event' | 'shop' | 'shady' | 'campfire' | 'boss';
 
 export type Grade = 'perfect' | 'good' | 'miss';
+
+/** What a chain can lie on: a sword art, or the potion in a slot. */
+export type ChainId = ArtId | 'slot0' | 'slot1' | 'slot2';
 
 /** A blow that is on its way. */
 export interface Blow {
@@ -118,8 +123,10 @@ export interface RaidFight {
   /** Seconds left until the enemy has appeared, and until it has fallen. */
   intro: number;
   dying: number;
-  /** The gatekeeper's phase, 0 to 2. */
+  /** The gatekeeper's phase, from 0: three of them, or four at a portal. */
   phase: number;
+  /** The chain the hero is wrenching at, and for how long already. */
+  breaking?: { id: ChainId; time: number } | null;
   pause: number;
   blow: Blow | null;
   nextBlow: number;
@@ -154,6 +161,8 @@ export interface RaidRun {
   /** Spores breathed in and not yet washed off, and the seconds of poison still to run. */
   spores: number;
   poison: number;
+  /** What lies in chains. A chain stays on its potion when others leave the flask shelf. */
+  chains: ChainId[];
   /** Going deeper, one curse may be left behind for nothing. */
   free: boolean;
   /** A potion found and not yet taken. */
@@ -226,7 +235,7 @@ export function enterRaid(s: GameState, raid = 0): void {
   const hero = snapshot(s);
   s.raid.run = {
     raid, hero, steps: raidPath(), at: -1, phase: 'march', hp: hero.maxHp, potions: [], effects: {}, glint: 0, boons: [], curses: [],
-    spores: 0, poison: 0, free: false, found: null, shop: [], wares: [], event: null, seen: [], notice: '', coins: new Decimal(0), xp: new Decimal(0), beaten: [], fight: null,
+    spores: 0, poison: 0, chains: [], free: false, found: null, shop: [], wares: [], event: null, seen: [], notice: '', coins: new Decimal(0), xp: new Decimal(0), beaten: [], fight: null,
     critMeter: 0, heroMissMeter: 0, enemyMissMeter: 0, result: null,
   };
   addLog(s, `Entered the raid on ${RAIDS[raid]!.name}.`);
@@ -254,7 +263,39 @@ export function raidStats(run: RaidRun) {
 export const raidSection = (run: RaidRun): number => run.steps.slice(0, Math.max(0, run.at)).filter((step) => step === 'campfire').length;
 
 /** The potions that turn up in the raid the hero is in. */
-const potionsOf = (run: RaidRun): PotionId[] => (RAIDS[run.raid]!.festering ? POTION_IDS : COMMON_POTIONS);
+const potionsOf = (run: RaidRun): PotionId[] => [...COMMON_POTIONS, ...(RAIDS[run.raid]!.festering ? (['antidote'] as const) : []), ...(RAIDS[run.raid]!.chains ? (['key'] as const) : [])];
+
+/** How many phases the keeper of a raid goes through. */
+export const raidPhases = (raid: number): number => (RAIDS[raid]!.portal ? 4 : 3);
+
+export const slotChain = (slot: number): ChainId => `slot${slot}` as ChainId;
+export const chained = (run: RaidRun, id: ChainId): boolean => run.chains.includes(id);
+
+/** Lays one more chain: on a sword art or a flask that is still free. A key is never bound, or nothing could open. */
+function shackle(run: RaidRun): void {
+  const open = [...run.hero.arts, ...run.potions.flatMap((p, i) => (p === 'key' ? [] : [slotChain(i)]))].filter((id) => !chained(run, id));
+  if (!open.length) return;
+  run.chains = [...run.chains, open[Math.floor(Math.random() * open.length)]!];
+}
+
+/** Takes the potion in `slot` from the shelf; the chains on those after it move along. */
+function takeFromShelf(run: RaidRun, slot: number): void {
+  run.potions = run.potions.filter((_, i) => i !== slot);
+  run.chains = run.chains.flatMap((id) => {
+    if (!id.startsWith('slot')) return [id];
+    const at = Number(id.slice(4));
+    return at === slot ? [] : [slotChain(at > slot ? at - 1 : at)];
+  });
+}
+
+/** Takes hold of a chain to wrench it off, or lets go again with null. */
+export function raidBreak(s: GameState, id: ChainId | null): void {
+  const run = s.raid.run;
+  if (!run || run.phase !== 'fight') return;
+  const fight = run.fight!;
+  if (id === null) fight.breaking = null;
+  else if (chained(run, id) && raidFighting(fight) && fight.breaking?.id !== id) fight.breaking = { id, time: 0 };
+}
 
 const breathe = (run: RaidRun, amount: number): void => void (run.spores = Math.max(0, Math.min(RAID.spores.max, run.spores + amount)));
 /** `share` of a dose of poison. */
@@ -292,6 +333,7 @@ export function raidOn(s: GameState): void {
     // Down in the deep the antidote is always among the flasks.
     const offer = shuffled([...COMMON_POTIONS]).slice(0, 3);
     if (RAIDS[run.raid]!.festering) offer[2] = 'antidote';
+    if (RAIDS[run.raid]!.chains) offer[2] = 'key';
     run.shop = offer.map((id) => ({ id, sold: false }));
     run.phase = 'shop';
   } else if (step === 'shady') {
@@ -373,13 +415,15 @@ function wound(s: GameState, run: RaidRun, damage: Decimal, crit: boolean, kind:
   const fight = run.fight!;
   addHit(s, 'enemy', damage, crit, kind);
   fight.enemyHp = fight.enemyHp.minus(damage);
-  if (raidStep(run) === 'boss' && fight.phase < 2) {
-    const floor = fight.enemyMaxHp.times((2 - fight.phase) / 3);
+  const phases = raidPhases(run.raid);
+  if (raidStep(run) === 'boss' && fight.phase < phases - 1) {
+    const floor = fight.enemyMaxHp.times((phases - 1 - fight.phase) / phases);
     if (fight.enemyHp.lte(floor)) {
       fight.enemyHp = floor;
       fight.phase += 1;
       fight.pause = RAID.phasePause[fight.phase - 1]!;
       fight.blow = null;
+      fight.breaking = null;
       fight.burn = 0;
       fight.nextBlow = RAID.blowEvery[fight.phase]! / 2;
       return true;
@@ -425,7 +469,7 @@ function strike(s: GameState, run: RaidRun, damage: Decimal): boolean {
 }
 
 export const raidArtReady = (run: RaidRun, id: ArtId): boolean =>
-  run.phase === 'fight' && run.hero.arts.includes(id) && raidFighting(run.fight!) && run.fight!.arts[id].cooldown <= 0 && run.fight!.pause <= 0;
+  run.phase === 'fight' && run.hero.arts.includes(id) && !chained(run, id) && raidFighting(run.fight!) && run.fight!.arts[id].cooldown <= 0 && run.fight!.pause <= 0;
 
 /** Seconds a sword art takes to come back in a raid. */
 export const raidCooldown = (run: RaidRun, id: ArtId): number => (id === 'wind' ? RAID.windCooldown : ARTS[id].cooldown) * (run.hero.cooldownFactor ?? 1);
@@ -450,11 +494,12 @@ export function useRaidArt(s: GameState, id: ArtId): void {
 export function drinkPotion(s: GameState, slot: number): void {
   const run = s.raid.run;
   const id = run?.potions[slot];
-  if (!run || run.phase !== 'fight' || !id || !raidFighting(run.fight!)) return;
+  if (!run || run.phase !== 'fight' || !id || chained(run, slotChain(slot)) || !raidFighting(run.fight!)) return;
   // A second of the same would be wasted while the first still works.
   if ((run.effects[id] ?? 0) > 0) return;
-  run.potions = run.potions.filter((_, i) => i !== slot);
-  if (id === 'heal') heal(s, run, raidStats(run).maxHp.times(0.4), true);
+  takeFromShelf(run, slot);
+  if (id === 'key') run.chains = [];
+  else if (id === 'heal') heal(s, run, raidStats(run).maxHp.times(0.4), true);
   else if (id === 'antidote') {
     run.poison = 0;
     breathe(run, -RAID.spores.antidote);
@@ -464,8 +509,8 @@ export function drinkPotion(s: GameState, slot: number): void {
 /** Throws a carried potion away, at any time: to make room. */
 export function dropPotion(s: GameState, slot: number): void {
   const run = s.raid.run;
-  if (!run || run.phase === 'over' || !run.potions[slot]) return;
-  run.potions = run.potions.filter((_, i) => i !== slot);
+  if (!run || run.phase === 'over' || !run.potions[slot] || chained(run, slotChain(slot))) return;
+  takeFromShelf(run, slot);
 }
 
 /** Takes the found potion, in place of another if every slot is full. */
@@ -473,7 +518,7 @@ export function takePotion(s: GameState, replace?: number): void {
   const run = s.raid.run;
   if (!run || run.phase !== 'loot' || !run.found) return;
   if (run.potions.length < RAID.potionSlots) run.potions = [...run.potions, run.found];
-  else if (replace !== undefined && run.potions[replace]) run.potions = run.potions.map((p, i) => (i === replace ? run.found! : p));
+  else if (replace !== undefined && run.potions[replace] && !chained(run, slotChain(replace))) run.potions = run.potions.map((p, i) => (i === replace ? run.found! : p));
   else return;
   run.found = null;
   run.phase = 'march';
@@ -567,6 +612,16 @@ export function raidRest(s: GameState): void {
   run.phase = 'march';
 }
 
+/** Instead of resting, in the abyss: the anvil strikes off every chain, and the night brings no healing. */
+export function raidForge(s: GameState): void {
+  const run = s.raid.run;
+  if (!run || run.phase !== 'campfire' || !RAIDS[run.raid]!.chains) return;
+  run.chains = [];
+  run.free = false;
+  run.notice = 'The chains fall from you on the anvil.';
+  run.phase = 'march';
+}
+
 /** Instead of resting, in the deep: the spring takes all spores and poison off, and the night brings no healing. */
 export function raidWash(s: GameState): void {
   const run = s.raid.run;
@@ -610,6 +665,7 @@ export function goDeeper(s: GameState): void {
   // What the deep puts on the hero stays in it, and the next land begins at a fire.
   run.spores = 0;
   run.poison = 0;
+  run.chains = [];
   run.free = run.curses.length > 0;
   run.notice = '';
   run.phase = 'campfire';
@@ -664,7 +720,7 @@ export function releaseBlow(s: GameState, seconds: number): void {
   const blow = run?.fight?.blow;
   if (!run || !blow || blow.grade || blow.pressed === null || raidAnswer(run) !== 'hold') return;
   // Held for too short a time is no holding at all.
-  blow.grade = seconds - blow.pressed < 0.5 ? 'miss' : graded(seconds - RAID.windUp);
+  blow.grade = seconds - blow.pressed < 0.5 ? 'miss' : graded(seconds - raidBeats(run, blow.kind).at(-1)!);
 }
 
 function land(s: GameState, run: RaidRun): void {
@@ -681,6 +737,7 @@ function land(s: GameState, run: RaidRun): void {
     poison(run, grade === 'good' ? 0.5 : 1);
     if (grade === 'miss' && raidStep(run) === 'boss') breathe(run, RAID.spores.blow);
   }
+  if (RAIDS[run.raid]!.chains && grade === 'miss') shackle(run);
   if (raidStep(run) !== 'boss') {
     // A special attack weighs as much as a few of the monster's ordinary hits.
     const hit = Decimal.max(afterBlock(raidEnemyAttack(run), stats.block), stats.maxHp.times(RAIDS[run.raid]!.monsterBite ?? 0)).times(stats.damageTaken);
@@ -706,12 +763,16 @@ function hurt(s: GameState, run: RaidRun, damage: Decimal): void {
   finish(s, run, 'died');
 }
 
+/** Whether a portal's keeper is in their last phase, where the powers of the two before them return. */
+export const echoes = (run: RaidRun): boolean => raidStep(run) === 'boss' && !!RAIDS[run.raid]!.portal && run.fight?.phase === 3;
+
 /**
  * The Bellwarden rings for the living: the more life the hero holds, the harder they strike, and they grow gentler as it
  * runs out. So nobody sits out this fight at full health. 1 in every other fight.
  */
 export function raidToll(run: RaidRun): number {
-  if (run.raid !== 0 || raidStep(run) !== 'boss') return 1;
+  // The last phase of a portal's keeper calls the bell back.
+  if (raidStep(run) !== 'boss' || (run.raid !== 0 && !echoes(run))) return 1;
   const share = Math.max(0, Math.min(1, run.hp.div(raidStats(run).maxHp).toNumber()));
   const { empty, half, full } = RAID.toll;
   return share < 0.5 ? empty + (half - empty) * share * 2 : half + (full - half) * (share - 0.5) * 2;
@@ -761,7 +822,7 @@ export function raidTick(s: GameState, dt: number): void {
   if (!run.hp.eq(maxHp)) run.hp = Decimal.min(maxHp, run.hp.plus(healPerSecond(maxHp, regen).times(dt * (boss ? BALANCE.bossHealShare : 1))).plus(drunk));
   const shed = Math.floor(fight.elapsed / RAID.spores.bossEvery);
   fight.elapsed += dt;
-  if (boss && RAIDS[run.raid]!.festering && Math.floor(fight.elapsed / RAID.spores.bossEvery) > shed) breathe(run, 1);
+  if (boss && (RAIDS[run.raid]!.festering || echoes(run)) && Math.floor(fight.elapsed / RAID.spores.bossEvery) > shed) breathe(run, 1);
   if (run.poison > 0) {
     // It bites once a second.
     const before = Math.ceil(run.poison - 1e-6);
@@ -786,7 +847,14 @@ export function raidTick(s: GameState, dt: number): void {
 
   const stats = raidStats(run);
   const floor = RAIDS[run.raid]!.floor;
-  fight.heroTimer += dt;
+  if (fight.breaking) {
+    fight.breaking.time += dt;
+    if (fight.breaking.time >= RAID.chainSeconds - 0.001) {
+      const open = fight.breaking.id;
+      run.chains = run.chains.filter((id) => id !== open);
+      fight.breaking = null;
+    }
+  } else fight.heroTimer += dt;
   if (fight.burn && run.hero.soul) {
     fight.burnTimer = (fight.burnTimer ?? 0) + dt;
     if (fight.burnTimer >= BURN_TICK - 0.001) {
