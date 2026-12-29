@@ -8,8 +8,8 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     version: '0.5.1',
-    title: 'Fixes in Raid 3',
-    sections: [],
+    title: 'It\'s Fixing Men, Hallelujah...',
+    sections: [{ heading: 'Raids', items: ['Fixes in Raid 3'] }],
   },
   {
     version: '0.5.0',
