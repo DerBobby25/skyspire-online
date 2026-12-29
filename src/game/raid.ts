@@ -10,7 +10,7 @@ import { curseDef } from './dungeonEvents';
 import { farmReward, inDungeon, skillDamage, snapshot, type Hero } from './dungeon';
 import { ARTS, addLog, gainXp, windFits, windShare } from './engine';
 import { noteRaid } from './history';
-import { BOONS, BOON_POWER, COMMON_POTIONS, POTIONS, POTION_IDS, MONSTER_BEATS, RAIDS, WARES, WARES_SHOWN, WARE_IDS, describeRaid, rollRaidEvent, type Answer, type PotionId, type RaidEffect, type RaidEvent } from './raidContent';
+import { BOONS, BOON_POWER, COMMON_POTIONS, POTIONS, POTION_IDS, MONSTER_BEATS, RAIDS, WARES, WARES_SHOWN, WARE_IDS, describeRaid, rollRaidEvent, type PotionId, type RaidEffect, type RaidEvent } from './raidContent';
 import type { ArtId } from './skills';
 import { BURN_TICK, BURN_TICKS } from './souls';
 import type { ArtState, GameState, HitEvent } from './state';
@@ -48,6 +48,8 @@ export const RAID = {
   blows: [0.22, 0.29, 0.4, 0.34],
   /** Seconds between two blows in each of the three phases. */
   blowEvery: [13, 11, 8.5, 7.5],
+  /** A portal's keeper spends that much less time between blows, and goes on striking while one winds up, this much slower. */
+  portal: { often: 0.6, pace: 0.6 },
   /** How much faster than a monster a gatekeeper strikes, in each of the three phases. */
   bossHaste: [1.15, 1.4, 1.7, 1.9],
   windUp: 1.8,
@@ -67,6 +69,8 @@ export const RAID = {
   /** How far off an answer may be, in seconds. */
   perfect: 0.11,
   good: 0.26,
+  /** A held beat has to be held at least this long. */
+  holdLeast: 0.5,
   /** Share of a blow that still lands after a good answer; a perfect one takes all of it away. */
   goodShare: 0.33,
   /** Seconds an enemy takes to appear and to fall. Nothing else happens meanwhile. */
@@ -340,7 +344,7 @@ export function raidOn(s: GameState): void {
     run.wares = shuffled([...WARE_IDS]).slice(0, WARES_SHOWN).map((id) => ({ id, sold: false }));
     run.phase = 'shady';
   } else if (step === 'event') {
-    run.event = rollRaidEvent(run.seen, RAIDS[run.raid]!.festering);
+    run.event = rollRaidEvent(run.seen, RAIDS[run.raid]!.festering, RAIDS[run.raid]!.chains);
     run.seen = [...run.seen, run.event.title];
     run.phase = 'event';
   } else {
@@ -371,7 +375,7 @@ function finish(s: GameState, run: RaidRun, outcome: RaidResult['outcome']): voi
   run.result = { outcome, cleared: run.beaten.length, ...gained };
   run.phase = 'over';
   run.fight = null;
-  addLog(s, outcome === 'left' ? 'You left the raid with your loot.' : 'The raid was too much.');
+  addLog(s, outcome !== 'left' ? 'The raid was too much.' : RAIDS[run.raid]!.portal ? 'You unlocked the portal and returned home.' : 'You left the raid with your loot.');
 }
 
 /** Gives the raid up: the loot stays behind. */
@@ -421,11 +425,11 @@ function wound(s: GameState, run: RaidRun, damage: Decimal, crit: boolean, kind:
     if (fight.enemyHp.lte(floor)) {
       fight.enemyHp = floor;
       fight.phase += 1;
-      fight.pause = RAID.phasePause[fight.phase - 1]!;
+      fight.pause = raidPause(run, fight.phase);
       fight.blow = null;
       fight.breaking = null;
       fight.burn = 0;
-      fight.nextBlow = RAID.blowEvery[fight.phase]! / 2;
+      fight.nextBlow = RAID.blowEvery[fight.phase]! * (RAIDS[run.raid]!.portal ? RAID.portal.often : 1) / 2;
       return true;
     }
   }
@@ -681,16 +685,14 @@ export function leaveWithLoot(s: GameState): void {
 /** What an answer given at `seconds` after the warning is worth, against the moment the blow lands. */
 const graded = (off: number): Grade => (Math.abs(off) <= RAID.perfect ? 'perfect' : Math.abs(off) <= RAID.good ? 'good' : 'miss');
 const worse = (a: Grade, b: Grade): Grade => (a === 'miss' || b === 'miss' ? 'miss' : a === 'good' || b === 'good' ? 'good' : 'perfect');
-/** The gap between the two presses of a double answer. */
-export const DOUBLE_GAP = 0.4;
 
 /** The moments at which a blow is answered. */
 export const blowBeats = (raid: number, kind: number): number[] => RAIDS[raid]!.rhythms?.[kind] ?? [RAID.windUp];
 
 /** Which of the four monsters of a raid stands at this step. */
 export const raidMonster = (run: RaidRun): number => Math.max(0, run.at) % 4;
-/** How the blows of the current fight are answered: a monster's always by pressing in time. */
-export const raidAnswer = (run: RaidRun): Answer => (raidStep(run) === 'boss' ? RAIDS[run.raid]!.answer : 'timed');
+/** The beats of a blow that are held and let go rather than pressed, by their place in it. */
+export const raidHolds = (run: RaidRun, kind: number): number[] => (raidStep(run) === 'boss' ? RAIDS[run.raid]!.holds?.[kind] ?? [] : []);
 /** The moments of a blow of the current fight. */
 export const raidBeats = (run: RaidRun, kind: number): number[] => (raidStep(run) === 'boss' ? blowBeats(run.raid, kind) : MONSTER_BEATS[raidMonster(run)]!);
 
@@ -701,26 +703,29 @@ export function pressBlow(s: GameState, seconds: number): void {
   const run = s.raid.run;
   const blow = run?.fight?.blow;
   if (!run || !blow || blow.grade) return;
-  const answer = raidAnswer(run);
-  if (answer === 'timed') {
-    // Each press is for the next beat; one that misses it ends the whole answer.
-    const beats = raidBeats(run, blow.kind);
-    const grade = graded(seconds - beats[blow.hit]!);
-    blow.worst = worse(blow.worst, grade);
-    blow.hit += 1;
-    if (grade === 'miss' || blow.hit === beats.length) blow.grade = blow.worst;
-  } else if (answer === 'hold') blow.pressed ??= seconds;
-  else if (blow.pressed === null) blow.pressed = seconds;
-  else blow.grade = worse(graded(blow.pressed - (RAID.windUp - DOUBLE_GAP)), graded(seconds - RAID.windUp));
+  // A held beat only begins here; it is judged as it is let go.
+  if (raidHolds(run, blow.kind).includes(blow.hit)) return void (blow.pressed ??= seconds);
+  // Each press is for the next beat; one that misses it ends the whole answer.
+  answered(blow, graded(seconds - raidBeats(run, blow.kind)[blow.hit]!), raidBeats(run, blow.kind).length);
 }
 
-/** The key or button comes up again; only holding cares. */
+/** The key or button comes up again; only a held beat cares. */
 export function releaseBlow(s: GameState, seconds: number): void {
   const run = s.raid.run;
   const blow = run?.fight?.blow;
-  if (!run || !blow || blow.grade || blow.pressed === null || raidAnswer(run) !== 'hold') return;
+  if (!run || !blow || blow.grade || blow.pressed === null) return;
+  const beats = raidBeats(run, blow.kind);
   // Held for too short a time is no holding at all.
-  blow.grade = seconds - blow.pressed < 0.5 ? 'miss' : graded(seconds - raidBeats(run, blow.kind).at(-1)!);
+  const grade = seconds - blow.pressed < RAID.holdLeast ? 'miss' : graded(seconds - beats[blow.hit]!);
+  blow.pressed = null;
+  answered(blow, grade, beats.length);
+}
+
+/** One beat more is answered; the whole answer is as good as its weakest beat. */
+function answered(blow: NonNullable<RaidFight['blow']>, grade: Grade, beats: number): void {
+  blow.worst = worse(blow.worst, grade);
+  blow.hit += 1;
+  if (grade === 'miss' || blow.hit === beats) blow.grade = blow.worst;
 }
 
 function land(s: GameState, run: RaidRun): void {
@@ -786,6 +791,9 @@ export function raidEnemyAttack(run: RaidRun): Decimal {
     (boss ? RAID.damage.boss : RAID.damage.monster * (1 + RAID.perSection.damage * raidSection(run))) * fightGrowth(run.fight!.elapsed, boss ? RAID.bossGrowthSeconds : RAID.growthSeconds) * bossRamp(floor),
   );
 }
+
+/** How long nobody strikes while the gatekeeper changes into its `phase` (1 being its second shape). */
+export const raidPause = (run: RaidRun, phase: number): number => (RAIDS[run.raid]!.pauses ?? RAID.phasePause)[phase - 1]!;
 
 /** Advances the current raid fight by `dt` seconds. HP only regenerates here. */
 /**
@@ -875,19 +883,20 @@ export function raidTick(s: GameState, dt: number): void {
     // A missed beat lets the blow fall at once. Otherwise a press may come a little late.
     const due = grade === 'miss' ? 0 : grade ? beats.at(-1)! : (beats[hit] ?? RAID.windUp) + RAID.good;
     if (elapsed >= due - 0.001) land(s, run);
-    // While it winds up, it does not strike.
-    return;
-  }
-  fight.nextBlow -= dt;
-  if (fight.nextBlow <= 0) {
-    // A monster has the one; a gatekeeper brings one more into the round with each phase.
-    fight.blow = { id: fight.blows + 1, kind: boss ? fight.blows % (fight.phase + 1) : 0, elapsed: 0, pressed: null, hit: 0, worst: 'perfect', grade: null };
-    fight.blows += 1;
-    fight.nextBlow = boss ? RAID.blowEvery[fight.phase]! : RAID.special.every;
-    return;
+    // While it winds up, it does not strike; only a portal's keeper has hands enough for both.
+    if (run.fight !== fight || !boss || !RAIDS[run.raid]!.portal) return;
+  } else {
+    fight.nextBlow -= dt;
+    if (fight.nextBlow <= 0) {
+      // A monster has the one; a gatekeeper brings one more into the round with each phase.
+      fight.blow = { id: fight.blows + 1, kind: boss ? fight.blows % (fight.phase + 1) : 0, elapsed: 0, pressed: null, hit: 0, worst: 'perfect', grade: null };
+      fight.blows += 1;
+      fight.nextBlow = boss ? RAID.blowEvery[fight.phase]! * (RAIDS[run.raid]!.portal ? RAID.portal.often : 1) : RAID.special.every;
+      return;
+    }
   }
 
-  fight.enemyTimer += dt * (boss ? RAID.bossHaste[fight.phase]! : 1);
+  fight.enemyTimer += dt * (boss ? RAID.bossHaste[fight.phase]! : 1) * (fight.blow ? RAID.portal.pace : 1);
   if (fight.enemyTimer < BALANCE.enemyAttackInterval) return;
   fight.enemyTimer -= BALANCE.enemyAttackInterval;
   const evade = Math.min(boss ? BALANCE.bossMaxMiss : 1, missChance(stats.evasion, enemyAccuracy(floor)));

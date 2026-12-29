@@ -20,7 +20,7 @@ import { sheetsOf } from './PixelMonster.svelte';
 const files = import.meta.glob<string>('../assets/*/**/*.png', { eager: true, query: '?url', import: 'default' });
 
 /** However slow the connection, the game starts after this long and the rest keeps arriving behind it. */
-const PATIENCE = 15_000;
+const PATIENCE = 22_000;
 
 const unpacked = new Set<string>();
 

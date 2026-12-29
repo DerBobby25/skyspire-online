@@ -20,6 +20,54 @@ export const SHADY: TaleStep[] = [
 ];
 
 export const TALES: Record<string, TaleStep[]> = {
+  "The Last Prisoner": [
+    { art: 'tale-prisoner-1', text: "Somebody coughs, politely, the way one does who has had long to practise." },
+    { art: 'tale-prisoner-2', text: "A man sits against the rock, irons on both wrists. \"Is it time?\" he asks. What will you do?" },
+  ],
+  "The Locksmith's Bench": [
+    { art: 'tale-bench-1', text: "You hear a file at work, three strokes and a pause. Then nothing." },
+    { art: 'tale-bench-2', text: "A workbench, left in a hurry. Keys hang above it in rows, each with a name. What will you do?" },
+  ],
+  "The Hanging Lantern": [
+    { art: 'tale-soullamp-1', text: "The shadows all lean one way, away from something ahead." },
+    { art: 'tale-soullamp-2', text: "A lantern on a chain. The light inside presses against the glass toward you. What will you do?" },
+  ],
+  "The Tally Wall": [
+    { art: 'tale-tally-1', text: "The rock ahead is pale with scratches." },
+    { art: 'tale-tally-2', text: "Somebody has counted their days here, and then somebody else has, and so on. What will you do?" },
+  ],
+  "The Open Cage": [
+    { art: 'tale-emptycage-1', text: "A hinge creaks, though nothing moves the air." },
+    { art: 'tale-emptycage-2', text: "One cage hangs low, its door wide, a blanket folded inside. It looks almost comfortable. What will you do?" },
+  ],
+  "The Warder's Table": [
+    { art: 'tale-wardtable-1', text: "You smell tallow and wine." },
+    { art: 'tale-wardtable-2', text: "A table with a candle, a jug and a little pile of coins. The chair is still warm. What will you do?" },
+  ],
+  "The Forge of Irons": [
+    { art: 'tale-hearth-1', text: "The dark turns orange at the edges." },
+    { art: 'tale-hearth-2', text: "A small forge still glows. Whoever worked it made irons by the hundred. What will you do?" },
+  ],
+  "The Counting Scales": [
+    { art: 'tale-scales-1', text: "Metal ticks against metal, settling." },
+    { art: 'tale-scales-2', text: "A great pair of scales, one pan heaped with obols. The other hangs empty, at the height of your hand. What will you do?" },
+  ],
+  "The Fallen Climber": [
+    { art: 'tale-climber-1', text: "Somebody stands very still on the ledge ahead." },
+    { art: 'tale-climber-2', text: "A climber turned to stone mid-reach, a satchel still on their hip. What will you do?" },
+  ],
+  "The Chain into the Dark": [
+    { art: 'tale-chainpull-1', text: "One chain hums louder than the rest." },
+    { art: 'tale-chainpull-2', text: "It runs over the edge and ends somewhere far below. Something is on it. What will you do?" },
+  ],
+  "The Crack in the World": [
+    { art: 'tale-crack-1', text: "The ledge is lit from below." },
+    { art: 'tale-crack-2', text: "The rock has split. Through the gap you glimpse somewhere else, green and far. What will you do?" },
+  ],
+  "The Singing Keys": [
+    { art: 'tale-keyring-1', text: "A bright jingling, though no one walks." },
+    { art: 'tale-keyring-2', text: "The keys turn slowly on their ring. One of them is silver, and silent. What will you do?" },
+  ],
   'Sleeping Patient': [
     { art: 'tale-patient-1', text: "Someone snores, very slowly, where no one should be asleep. A cot stands alone among the stalks, its blanket neatly tucked." },
     { art: 'tale-patient-2', text: "A thin man, grey with dust, a cup by his hand. Moss has begun on the blanket. His chest still rises. What will you do?" },
@@ -149,6 +197,16 @@ export const TALES: Record<string, TaleStep[]> = {
   ],
 };
 
+/** And the abyss has a locksmith, who sells what they could not use to get out. */
+export const LOCKSMITH: TaleStep[] = [
+  { art: 'tale-locksmith', text: 'Keys chime, one against another. On a small rock a very old someone sits behind a bench, sorting them by a candle.' },
+  { art: 'abyssshop', text: '"A customer with both hands free. Rare, down here." The Locksmith sets out flasks among the keys. "Obols. What else would I count?"' },
+];
+export const SHADY_ABYSS: TaleStep[] = [
+  { art: 'tale-abyssshady', text: 'Something swings past on a chain, lets go, and lands badly. It dusts off a familiar wide hat and a very long coat.' },
+  { art: 'tale-abyssshady-open', text: '"Psst. Do you know how hard it is to get out of a cage with all this stock on?" The coat flies open. "Obols. Quickly. I am sort of wanted here."' },
+];
+
 /** The deep has a trader of its own, and the one in the long coat has found the way down too. */
 export const APOTHECARY: TaleStep[] = [
   { art: 'tale-apothecary', text: 'Two lamps burn green between the ribs of the cave. Between them someone is weighing something on a little pair of scales.' },
@@ -214,8 +272,39 @@ export const DEEP_KEEPER: TaleStep[] = [
   { text: '"There you are," says the Plague Shepherd, and holds out his hand. "Such a long way to stray. Come and lie down with the others. I do not lose any of them."' },
 ];
 
+/** And for the abyss, where the Jailer keeps those who would climb no further. */
+export const ABYSS_LURKING: [string, string][] = [
+  ['Iron drags over stone, slowly, and stops. Then it drags again, closer.',
+    'Somebody is counting links under their breath. At the end of the chain they begin again.'],
+  ['A lantern passes behind the rocks. Nobody carries it, and it knows your name.',
+    'Keys chime softly overhead. Something is choosing the one that fits you.'],
+  ['The rock under you splits with a violet light, and something on the other side breathes in.',
+    'Claws tick along the underside of the ledge. Whatever it is, it does not mind which way is up.'],
+  ['A cage groans. Inside it something very large says it is sorry, over and over.',
+    'Each step shakes the chains above you. The one coming carries its own prison and is not tired yet.'],
+];
+export const ABYSS_MONSTERS: [string, string][] = [
+  ['It comes down on its chain and lands bent, as in a cell too low to stand in. The Chain Ghoul swings what used to hold it.',
+    'A prisoner with a sewn mouth lifts a spiked weight over its head. The Chain Ghoul does not want company. It wants you to stay.'],
+  ['An empty hood hangs in the air, a lantern in one hand and the keys in the other. The Void Warder has been expecting you.',
+    'The Void Warder looks you over without eyes to do it with, and chooses a key.'],
+  ['It pulls itself out of the crack, shoulders first, a broken collar round its neck. The Rift Stalker got away once, and only once.',
+    'Six eyes open in the light under the floor. The Rift Stalker is hungry for anything that still moves freely.'],
+  ['A giant welded into his own cage is lowered before you. The Iron Penitent asked for this, and thinks you should have it too.',
+    'He is all weights and bars and glowing seams. "It is so much easier," says the Iron Penitent, "when you cannot go anywhere."'],
+];
+export const ABYSS_KEEPER: TaleStep[] = [
+  { text: 'Every chain in the abyss draws tight at once. Before the portal something vast is let down out of the dark, a crown of keys on its hood.' },
+  { text: '"You are tired," says the Jailer, and it sounds almost kind. "Everyone who climbs is tired. I never let them fall again. Hold out your hands."' },
+];
+
 /** A line for the way between two stops, in the forest and nearer the gate. */
 export const WAY = {
+  abyss: [
+    ['The steps end in nothing and begin again a jump away. Someone has tied a ribbon where they turned back.', 'A banner still flies from a broken pillar. No wind moves it.', 'Far below, something glows like a forge.', 'Your boots ring on the stone, and a long way off a chain answers.'],
+    ['The cages turn as you pass. Some of those inside look up, most do not.', '"Stay," someone whispers. "It does not hurt after a while."', 'An empty cage stands open. It is about your size.', 'Irons lie heating in a brazier, and nobody tends them.'],
+    ['The chains all run the same way now, down to one place.', 'Violet light spills over the rocks ahead. It smells of rain and grass.', 'Two stone watchers bow their heads as you go by.', 'You can see it now: a way out, locked from this side.'],
+  ],
   /** The deep, one list for each of its stretches. */
   deep: [
     ['The passage narrows. Somebody has scratched days into the wall, and stopped at forty.', 'A blanket lies folded on a ledge, waiting for whoever left it.', 'Water drips. Somewhere below, something hums along.', 'The air grows warm, and every breath tastes of earth.'],
@@ -237,6 +326,9 @@ export const WAY = {
 };
 
 export const STOPS = {
+  abysscamp: 'A tent of old sailcloth and a bowl of fire, out on a rock of its own. Someone left their anvil here, and the hammer with it.',
+  anvil: 'What the chains hold, the anvil gives back. It is loud work, and there is no rest after it.',
+  abyssgate: 'Link after link the chains give way and fall into the dark. Only the lock still holds the portal. Through the ring comes warm air and the smell of grass.',
   chest: 'As the last of it crumbles, something heavy strikes the ground. A chest, bound in iron, with a skull for a lock.',
   sage: 'Someone left a bundle of grave sage by the stones. The old raiders burned it to smoke out whatever had crept into them on the road, though one who breathes it coughs all night and finds no rest.',
   spring: 'A spring runs clear out of the rock, the one clean thing down here. Washing takes the spores off you, but there is no rest in cold water.',
@@ -244,6 +336,8 @@ export const STOPS = {
   campfire: 'A ring of stones and a little dry wood: someone made camp here before you. For once, nothing is watching. You let your sword arm rest.',
   shop: '"Look all you like. I have nothing but time."',
   shady: '"Quality goods. The last owners had no further use for them."',
+  abyssshop: '"Every key here opened something once. Every flask still does."',
+  abyssshady: '"No refunds. Where would you even find me?"',
   deepshop: '"Every bottle tried on someone. Some of them are still grateful."',
   deepshady: '"Fresh stock. Well. Freshly wiped."',
   deepgate: 'The song breaks off in the middle of a line. All round the fold the sleepers sigh and lie still. Behind his seat the rock stands open, and cold air comes up.',

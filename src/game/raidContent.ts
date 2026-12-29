@@ -3,21 +3,23 @@ import { CURSES, curseDef } from './dungeonEvents';
 import { buffDef } from './dungeonBuffs';
 
 /** How a gatekeeper's blows are answered: one press, two presses, or holding and letting go. */
-export type Answer = 'timed' | 'double' | 'hold';
+
 
 export interface RaidDef {
   name: string;
   /** The tower floor its enemies are measured by. */
   floor: number;
   gatekeeper: string;
-  answer: Answer;
   /** The gatekeeper's three blows, one more for every phase. */
   blows: string[];
   /**
-   * For each blow the moments to press, in seconds after it is announced. Without, there is one moment, RAID.windUp,
-   * answered as `answer` says.
+   * For each blow the moments to answer, in seconds after it is announced. Without, there is one moment, RAID.windUp.
    */
   rhythms?: number[][];
+  /** For each blow the places in its rhythm that are held and let go rather than pressed. */
+  holds?: number[][];
+  /** Seconds each change of shape takes, where its sounds are not those of RAID.phasePause. */
+  pauses?: number[];
   monsters: [string, string, string, string];
   /** The one special attack of each monster, in their order; how each is answered is MONSTER_BEATS. */
   specials: [string, string, string, string];
@@ -40,15 +42,17 @@ export interface RaidDef {
 export const MONSTER_BEATS: [number[], number[], number[], number[]] = [[1.4], [1.4, 1.62], [1.3, 2], [1.7]];
 
 export const RAIDS: RaidDef[] = [
-  { name: 'Ashen Ossuary', floor: 104, gatekeeper: 'The Bellwarden', answer: 'timed', blows: ['Third Toll', 'Grave Quake', 'Death Knell'],
+  { name: 'Ashen Ossuary', floor: 104, gatekeeper: 'The Bellwarden', blows: ['Third Toll', 'Grave Quake', 'Death Knell'],
     // Three even strokes; two double knocks; one stroke, a long breath and then three at once.
     rhythms: [[1.4, 1.95, 2.5], [1.2, 1.45, 2.1, 2.35], [1.3, 2.3, 2.55, 2.8]], monsters: ['Bone Reaver', 'Cinder Wraith', 'Ossuary Hound', 'Pale Executioner'], specials: ['Cleaving Arc', 'Ember Kiss', 'Twin Fangs', "Headsman's Drop"] },
-  { name: 'The Festering Deep', floor: 126, gatekeeper: 'The Plague Shepherd', answer: 'timed', festering: true, gatekeeperHealth: 1.3, monsterBite: 0.01, blows: ['Swarm', 'Bile Flood', 'Black Harvest'],
+  { name: 'The Festering Deep', floor: 126, gatekeeper: 'The Plague Shepherd', festering: true, gatekeeperHealth: 1.3, monsterBite: 0.01, blows: ['Swarm', 'Bile Flood', 'Black Harvest'],
     // Every stroke is a double one: two knocks; one; three.
     rhythms: [[1.3, 1.56, 2.4, 2.66], [1.5, 1.76], [1.3, 1.56, 2.2, 2.46, 3.1, 3.36]], monsters: ['Spore Brute', 'Maw Crawler', 'Rot Priest', 'Hive Mother'], specials: ['Spore Slam', 'Double Bite', 'Twin Hex', 'Brood Burst'] },
-  { name: 'The Chained Abyss', floor: 150, gatekeeper: 'The Jailer', answer: 'hold', chains: true, portal: true, gatekeeperHealth: 1.6, monsterBite: 0.012, blows: ['Shackle', 'Falling Chains', 'Final Sentence', 'Portal Rend'],
-    // Each is held and let go at its one moment: soon, later, very late, and soon again.
-    rhythms: [[1.8], [2.4], [3.6], [1.5]], monsters: ['Chain Ghoul', 'Void Warder', 'Rift Stalker', 'Iron Penitent'], specials: ['Chain Lash', 'Void Pulse', 'Rift Pounce', 'Iron Sentence'] },
+  { name: 'The Chained Abyss', floor: 150, gatekeeper: 'The Jailer', chains: true, portal: true, gatekeeperHealth: 1.6, monsterBite: 0.012, blows: ['Shackle', 'Falling Chains', 'Final Sentence', 'Portal Rend'],
+    // Taps, holds and double strokes strung together: a tap and a hold; two taps and a double; two taps, a hold and a
+    // double; a double, a hold and a double.
+    rhythms: [[1.2, 2.6], [1.2, 1.9, 2.9, 3.15], [1.2, 1.9, 3.5, 4.4, 4.65], [1.2, 1.45, 2.9, 3.8, 4.05]],
+    holds: [[1], [], [2], [2]], pauses: [4.4, 6, 8], monsters: ['Chain Ghoul', 'Void Warder', 'Rift Stalker', 'Iron Penitent'], specials: ['Chain Lash', 'Void Pulse', 'Rift Pounce', 'Iron Sentence'] },
 ];
 
 export type PotionId = 'heal' | 'regen' | 'strength' | 'dodge' | 'guard' | 'antidote' | 'key';
@@ -536,9 +540,169 @@ const DEEP_EVENTS: (() => RaidEvent)[] = [
   }),
 ];
 
+/** What is met in the abyss: what those who gave up left lying about. */
+const ABYSS_EVENTS: (() => RaidEvent)[] = [
+  () => ({
+    title: "The Last Prisoner",
+    story: "A man in irons, still waiting for someone to ask.",
+    options: [
+      chance("Strike off his irons", 0.6,
+        [[boon('heart', 'skin', 'quick')], 'The irons fall. He weeps, shows you how to slip a grip, and walks off into the dark.'],
+        [[fight], 'The irons fall. They were not holding him for nothing.']),
+      chance("Take his bread", 0.65,
+        [[hp(0.3)], 'Dry, old, and the best thing you have eaten in days.'],
+        [[curse()], 'You chew what was meant to last forever. It does.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Locksmith's Bench",
+    story: "Keys half filed, and a vice that still holds one.",
+    options: [
+      chance("Take a finished key", 0.65,
+        [[{ type: 'potion', id: 'key' }], 'It is rusted and heavy, and it turns in anything.'],
+        [[hp(-0.2)], 'The hook it hung from snaps shut on your hand.']),
+      chance("Open the strongbox", 0.6,
+        [[glint(75)], 'Whoever paid the locksmith paid well, and was never given their key.'],
+        [[curse()], 'The lid was the last thing keeping something in.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Hanging Lantern",
+    story: "A light in a cage, beating like a slow heart.",
+    options: [
+      chance("Let the light out", 0.6,
+        [[boon('edge', 'instinct', 'savage')], 'It circles you twice, warm, and settles behind your eyes.'],
+        [[curse()], 'It had been locked up for a reason.']),
+      chance("Warm your hands", 0.7,
+        [[hp(0.3)], 'The warmth goes all the way down to old wounds.'],
+        [[hp(-0.2)], 'The light bites. It was hungry, not warm.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Tally Wall",
+    story: "Days scratched in rows of five, more than one life holds.",
+    options: [
+      chance("Count the days", 0.6,
+        [[boon('quick', 'instinct', 'edge')], 'Halfway through you see the pattern: when the chains move, and when they rest.'],
+        [[curse()], 'You lose count, begin again, and part of you never stops.']),
+      chance("Scratch out a line", 0.65,
+        [[boon('heart', 'skin')], 'One day fewer for someone. You feel lighter for it.'],
+        [[hp(-0.25)], 'The wall does not give days back. It takes some of yours.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Open Cage",
+    story: "A cell with clean straw and the door standing open.",
+    options: [
+      chance("Lie down a while", 0.6,
+        [[hp(0.4)], 'The best sleep since the first floor. You wake, and the door is still open.'],
+        [[fight], 'The door swings to. Its owner has come home.']),
+      chance("Search the straw", 0.65,
+        [[potion()], 'Hidden where guards never look: a flask.'],
+        [[hp(-0.2)], 'Something in the straw was waiting for a finger.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Warder's Table",
+    story: "A laid table, and a chair pushed back a moment ago.",
+    options: [
+      chance("Drink the wine", 0.65,
+        [[hp(0.35)], 'Somebody kept the good bottle for himself. It was very good.'],
+        [[curse()], 'It was what they give the new ones, so that they forget the way out.']),
+      chance("Pocket the coins", 0.65,
+        [[glint(70)], 'Bribes, most likely. None of them bought anyone anything.'],
+        [[fight], 'A voice behind you counts them along with you.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Forge of Irons",
+    story: "Embers, an anvil and a heap of unworn shackles.",
+    options: [
+      chance("Temper your blade", 0.6,
+        [[boon('edge', 'savage')], 'The steel drinks the heat and comes out hungry.'],
+        [[hp(-0.25)], 'The coals spit. This fire was made for binding, not for blades.']),
+      chance("Rake the embers", 0.65,
+        [[glint(80)], 'Melted obols, run together and cooled. Still good.'],
+        [[hp(-0.2)], 'Something under the ash is still hot, and it is angry.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Counting Scales",
+    story: "Two pans, and weights shaped like little men.",
+    options: [
+      chance("Lay your hand in the pan", 0.55,
+        [[glint(100)], 'You are worth more than you thought. The difference is paid out.'],
+        [[glint(-40)], 'Found wanting. The difference is collected.']),
+      chance("Take a weight", 0.6,
+        [[boon('skin', 'heart')], 'Small, and heavy as a whole man. Nothing moves you easily now.'],
+        [[curse()], 'It is somebody, and they cling.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Fallen Climber",
+    story: "A figure in stone, one arm still reaching up.",
+    options: [
+      chance("Take their hand", 0.6,
+        [[boon('quick', 'savage', 'heart')], 'For a breath you both want the same thing: up.'],
+        [[curse()], 'The stone fingers close. It takes a while to get yours back, and not all of you comes.']),
+      chance("Take the satchel", 0.65,
+        [[potion()], 'Packed for a summit they never saw.'],
+        [[fight], 'The strap breaks, and something that was using them as a perch wakes.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Chain into the Dark",
+    story: "A single chain, taut, going down further than light.",
+    options: [
+      chance("Haul it up", 0.6,
+        [[potion(), glint(30)], 'A prisoner\'s bundle, lowered long ago and never drawn up again.'],
+        [[fight], 'It climbs the last stretch by itself.']),
+      chance("Climb down a way", 0.6,
+        [[boon('instinct', 'quick')], 'Down there it is silent enough to hear yourself. You come back surer.'],
+        [[hp(-0.3)], 'The chain jerks. You learn how far down it goes.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Crack in the World",
+    story: "Violet light, and a smell of rain.",
+    options: [
+      chance("Reach through", 0.6,
+        [[{ type: 'potion', id: pick(POTION_IDS.filter((id) => id !== 'antidote')) }], 'Your hand comes back holding something from the other side.'],
+        [[hp(-0.3)], 'Something on the other side reaches too.']),
+      chance("Listen at it", 0.65,
+        [[boon('heart', 'instinct', 'edge')], 'Birdsong. You had forgotten what it was for.'],
+        [[curse()], 'Somebody over there is calling your name, and will not stop.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: "The Singing Keys",
+    story: "A ring of keys as wide as a wheel, chiming on its own.",
+    options: [
+      chance("Take the silver key", 0.6,
+        [[{ type: 'potion', id: 'key' }], 'It comes away without a sound.'],
+        [[fight], 'The others scream, and their keeper comes.']),
+      chance("Ring them", 0.65,
+        [[hp(0.3)], 'The tune is the one somebody sang you as a child.'],
+        [[curse()], 'Every lock you ever closed answers.']),
+      walk,
+    ],
+  }),
+];
+
 /** An event not yet met in this run; its title is told apart from those in `seen`. */
-export function rollRaidEvent(seen: readonly string[] = [], festering = false): RaidEvent {
-  const events = (festering ? DEEP_EVENTS : EVENTS).map((make) => make());
+export function rollRaidEvent(seen: readonly string[] = [], festering = false, chains = false): RaidEvent {
+  const events = (chains ? ABYSS_EVENTS : festering ? DEEP_EVENTS : EVENTS).map((make) => make());
   const fresh = events.filter((event) => !seen.includes(event.title));
   return pick(fresh.length ? fresh : events);
 }

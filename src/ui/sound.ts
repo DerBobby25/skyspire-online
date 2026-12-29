@@ -348,7 +348,7 @@ function scream(at: number, rage: 0 | 1 | 2): void {
 
 // ---- the sound of a place, for as long as one is there ----
 
-export type Ambience = 'wild' | 'camp' | 'shop' | 'gate' | 'deep' | 'deepcamp';
+export type Ambience = 'wild' | 'camp' | 'shop' | 'gate' | 'deep' | 'deepcamp' | 'abyss' | 'abysscamp' | 'portal';
 let place: { kind: Ambience; out: GainNode; wind: AudioScheduledSourceNode[]; next: number } | undefined;
 
 /** Wind that never stops, rising and falling. */
@@ -403,7 +403,23 @@ export function setAmbience(kind: Ambience | null): void {
   if (now < place.next) return;
   output = place.out;
   const chance = Math.random();
-  if (kind === 'camp' || kind === 'deepcamp') {
+  if (kind === 'abyss' || kind === 'abysscamp' || kind === 'portal') {
+    // The wind out of the depth never stops.
+    roar(output, kind === 'abysscamp' ? 180 : 300, kind === 'abysscamp' ? 260 : 130, 0, 4.4, kind === 'abysscamp' ? 0.05 : 0.1, 1.8);
+    if (kind === 'portal') {
+      rift([164.8, 207.7, 246.9][Math.floor(chance * 3)]!, 0, 4.4, 0.09);
+      dread(output, 55, 0, 4.4, 0.08, 260, 2, 5);
+      for (let i = 0; i < 4; i++) glass(1300 + Math.random() * 1800, Math.random() * 3.5, 1.2, 0.025);
+    } else if (kind === 'abysscamp') {
+      for (let i = 0; i < 26; i++) noise('highpass', 2000 + Math.random() * 3500, 0.02, 0.09, Math.random() * 3.4);
+      if (chance < 0.45) for (let i = 0; i < 3; i++) anvil(0.6 + i * 0.55, 0.05 - i * 0.008, 0.9);
+      else if (chance < 0.65) chain(1, 1, 0.025, 9);
+    } else if (chance < 0.35) chain(Math.random() * 2, 1.4, 0.035, 12);
+    else if (chance < 0.55) strain(0.5, 2.2, 0.025, 50, 68);
+    else if (chance < 0.68) wail(1, [240, 300, 170], 1.8, 0.012);
+    else if (chance < 0.8) lock(Math.random() * 2, 0.05);
+    place.next = now + 3 + Math.random() * 1.5;
+  } else if (kind === 'camp' || kind === 'deepcamp') {
     // The fire snaps softly, now and then a little louder; above ground crickets answer one another.
     for (let i = 0; i < 5; i++) noise('highpass', 2200 + Math.random() * 3000, 0.015 + Math.random() * 0.03, 0.05 + Math.random() ** 3 * 0.32, Math.random() * 0.4);
     roar(output, 500, 350, 0, 0.6, 0.07, 0.3);
@@ -1032,15 +1048,335 @@ function seep(camp: boolean, at: number, step: number, bar: number): void {
   if (bar % 8 === (camp ? 1 : 3) || bar % 8 === (camp ? 5 : 7)) phrase(CRADLE[bar % 8 > 4 ? 1 : 0]![1], length / 6, (f, when) => chime(f * 2, at + when, camp ? 0.075 : 0.055));
 }
 
+// ---- the music of the abyss ----
+// The Jailer's fight is a requiem: a tune one can hum, sung in words by a choir of four parts in a great stone room. In
+// its last phase the tune only ever falls, half step by half step, over chords with no way out.
+
+const VOWELS = { a: [800, 1150, 2900], o: [470, 820, 2800], e: [430, 1700, 2600], i: [320, 2200, 2950], u: [350, 720, 2700] } as const;
+type Vowel = keyof typeof VOWELS;
+
+/** One section of a choir singing one syllable: a handful of singers, each a little off, through the shape of a mouth. */
+function voices(f: number, at: number, length: number, volume: number, vowel: Vowel = 'a'): void {
+  const start = context!.currentTime + at, men = f < 330 ? 0.82 : 1;
+  const level = context!.createGain();
+  level.gain.setValueAtTime(0.001, start);
+  level.gain.exponentialRampToValueAtTime(volume, start + Math.min(0.07, length * 0.3));
+  level.gain.setValueAtTime(volume, start + length * 0.8);
+  level.gain.exponentialRampToValueAtTime(0.001, start + length + 0.12);
+  level.connect(output);
+  const mouths = VOWELS[vowel].map((formant, i) => {
+    const mouth = context!.createBiquadFilter(), part = context!.createGain();
+    mouth.type = 'bandpass';
+    mouth.Q.value = [5, 8, 10][i]!;
+    mouth.frequency.value = formant * men;
+    part.gain.value = [3.2, 2, 0.8][i]!;
+    mouth.connect(part).connect(level);
+    return mouth;
+  });
+  const chest = context!.createBiquadFilter(), body = context!.createGain();
+  chest.type = 'lowpass';
+  chest.frequency.value = f * 2;
+  body.gain.value = 0.35;
+  chest.connect(body).connect(level);
+  for (const [cents, speed] of [[-16, 4.7], [-7, 5.4], [0, 5.9], [8, 5.1], [17, 6.2]] as const) {
+    const osc = context!.createOscillator(), sway = context!.createOscillator(), depth = context!.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f;
+    osc.detune.value = cents;
+    sway.frequency.value = speed;
+    // The sway only comes once the note is taken.
+    depth.gain.setValueAtTime(0, start);
+    depth.gain.linearRampToValueAtTime(f * 0.011, start + Math.min(0.45, length));
+    sway.connect(depth).connect(osc.frequency);
+    for (const mouth of mouths) osc.connect(mouth);
+    osc.connect(chest);
+    osc.start(start + Math.random() * 0.025);
+    sway.start(start);
+    osc.stop(start + length + 0.15);
+    sway.stop(start + length + 0.15);
+  }
+  noise('bandpass', 2600, 0.035, volume * 1.2, at);
+}
+
+/** A sound that starts at once and dies away over its length, through a lowpass that closes. */
+function struck(into: AudioNode, at: number, length: number, volume: number, from: number, to: number, hold: number, parts: readonly (readonly [ratio: number, cents: number])[], f: number): void {
+  const start = context!.currentTime + at;
+  const soft = context!.createBiquadFilter();
+  soft.type = 'lowpass';
+  soft.frequency.setValueAtTime(from, start);
+  soft.frequency.exponentialRampToValueAtTime(to, start + length);
+  const level = context!.createGain();
+  level.gain.setValueAtTime(0.001, start);
+  level.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+  level.gain.setValueAtTime(volume, start + Math.max(0.012, length * hold));
+  level.gain.exponentialRampToValueAtTime(0.001, start + length);
+  soft.connect(level).connect(into);
+  for (const [ratio, cents] of parts) {
+    const osc = context!.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f * ratio;
+    osc.detune.value = cents;
+    osc.connect(soft);
+    osc.start(start);
+    osc.stop(start + length);
+  }
+}
+/** Low strings struck short and hard. */
+const saw = (f: number, at: number, length: number, volume: number): void =>
+  struck(output, at, length, volume, 2800, 600, 0, [[1, -9], [1, 8], [0.5, 0]], f);
+/** A torn power chord: root, fifth and octave. */
+const chug = (f: number, at: number, length: number, volume: number): void =>
+  struck(grit(output), at, length, volume, 2600, 500, 0.6, [[1, -8], [1, 9], [1.498, 0], [2, 4]], f);
+
+/** Low brass: saws through a mouth that bursts open and closes. */
+function brass(f: number, at: number, length: number, volume: number): void {
+  const start = context!.currentTime + at;
+  const open = context!.createBiquadFilter();
+  open.type = 'lowpass';
+  open.Q.value = 2;
+  open.frequency.setValueAtTime(f * 1.5, start);
+  open.frequency.exponentialRampToValueAtTime(f * 9, start + Math.min(0.14, length * 0.4));
+  open.frequency.exponentialRampToValueAtTime(f * 3, start + length);
+  open.connect(swell(output, start, length + 0.08, volume, 0.04));
+  for (const detune of [-11, 0, 9]) {
+    const osc = context!.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f;
+    osc.detune.value = detune;
+    osc.connect(open);
+    osc.start(start);
+    osc.stop(start + length + 0.08);
+  }
+}
+
+function timpani(f: number, at: number, loud: number): void {
+  tone('sine', f * 1.06, f, 1.1, 0.6 * loud, at);
+  tone('sine', f * 1.5, f * 1.48, 0.5, 0.2 * loud, at);
+  noise('lowpass', 500, 0.12, 0.35 * loud, at);
+}
+/** A war drum of hide and iron. */
+function wardrum(at: number, loud: number): void {
+  tone('sine', 115, 38, 0.6, 0.75 * loud, at);
+  noise('lowpass', 420, 0.22, 0.45 * loud, at);
+  noise('bandpass', 1500, 0.04, 0.2 * loud, at);
+}
+function snare(at: number, loud: number): void {
+  noise('bandpass', 1800, 0.16, 0.55 * loud, at);
+  noise('highpass', 4000, 0.1, 0.25 * loud, at);
+  tone('triangle', 230, 140, 0.1, 0.3 * loud, at);
+}
+function kick(at: number, loud: number): void {
+  tone('sine', 165, 40, 0.24, 0.9 * loud, at);
+  noise('lowpass', 2500, 0.015, 0.4 * loud, at);
+}
+/** An anvil: hard partials that fit nowhere, very bright, ringing. */
+function anvil(at: number, volume: number, pitch = 1): void {
+  for (const [f, share, long] of [[523, 0.7, 1.4], [1187, 1, 1], [1790, 0.6, 0.8], [2650, 0.45, 0.5], [3870, 0.25, 0.3]] as const) tone('sine', f * pitch, f * pitch * 0.998, long, volume * share, at);
+  noise('highpass', 3500, 0.05, volume * 2, at);
+}
+/** One link of a chain striking another. */
+function link(at: number, volume: number): void {
+  const f = 1400 + Math.random() * 2200;
+  tone('square', f, f * 0.93, 0.045, volume * 0.35, at);
+  tone('sine', f * 1.47, f * 1.46, 0.12, volume * 0.5, at);
+  noise('bandpass', f * 1.8, 0.035, volume, at);
+}
+/** A chain that runs: so many links in `length` seconds. */
+function chain(at: number, length: number, volume: number, links = Math.round(length * 26)): void {
+  for (let i = 0; i < links; i++) link(at + (i / links) * length + Math.random() * 0.03, volume * (0.5 + Math.random() * 0.7));
+}
+/** Metal under strain: a groan that climbs. */
+function strain(at: number, length: number, volume: number, from = 90, to = 260): void {
+  const start = context!.currentTime + at, bite = context!.createBiquadFilter();
+  bite.type = 'bandpass';
+  bite.Q.value = 9;
+  bite.frequency.setValueAtTime(from * 6, start);
+  bite.frequency.exponentialRampToValueAtTime(to * 6, start + length);
+  bite.connect(swell(output, start, length, volume * 3, length * 0.5));
+  for (const apart of [1, 1.013, 1.5]) {
+    const osc = context!.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(from * apart, start);
+    osc.frequency.exponentialRampToValueAtTime(to * apart, start + length);
+    osc.connect(bite);
+    osc.start(start);
+    osc.stop(start + length);
+  }
+}
+/** A lock that snaps shut, or open. */
+function lock(at: number, volume: number): void {
+  noise('highpass', 2200, 0.03, volume * 1.4, at);
+  tone('square', 1900, 900, 0.04, volume * 0.5, at);
+  noise('bandpass', 900, 0.09, volume, at + 0.07);
+  tone('sine', 320, 290, 0.25, volume, at + 0.07);
+}
+/** The voice of the portal: glassy tones that bend around one another. */
+function rift(f: number, at: number, length: number, volume: number): void {
+  shimmer(f, length, volume, at);
+  shimmer(f * 1.498, length * 0.85, volume * 0.5, at + length * 0.1);
+  glass(f * 4, at + length * 0.25, length * 0.6, volume * 0.25);
+}
+/** The Jailer's voice: huge throats a fifth apart, under iron. */
+function judge(at: number, f: number, length: number, volume: number): void {
+  const before = output;
+  output = voiceBus();
+  dread(output, f, at, length, volume, 800, length * 0.18, 9);
+  dread(output, f * 1.5, at + 0.05, length, volume * 0.5, 600, length * 0.25);
+  wail(at, [f * 3.2, f * 3.6, f * 2.4], length, volume * 0.3);
+  hiss(at, 1400, 500, length, volume * 0.25);
+  output = before;
+}
+/** A siren that is no machine: many throats sliding from one pitch to another. */
+function siren(at: number, length: number, from: number, to: number, volume: number): void {
+  const start = context!.currentTime + at, level = swell(output, start, length, volume, length * 0.8);
+  for (const ratio of [1, 1.012, 1.414]) {
+    const osc = context!.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(from * ratio, start);
+    osc.frequency.exponentialRampToValueAtTime(to * ratio, start + length);
+    osc.connect(level);
+    osc.start(start);
+    osc.stop(start + length);
+  }
+}
+/** A stone hall, as deep as a church. */
+function hall(into: AudioNode): GainNode {
+  const long = RATE * 2.2, echo = context!.createBuffer(1, long, RATE), data = echo.getChannelData(0);
+  for (let k = 0; k < long; k++) data[k] = (Math.random() * 2 - 1) * (1 - k / long) ** 2.6;
+  const room = context!.createConvolver(), wet = context!.createGain(), dry = context!.createGain(), way = context!.createGain();
+  room.buffer = echo;
+  wet.gain.value = 0.75;
+  dry.gain.value = 0.85;
+  way.connect(dry).connect(into);
+  way.connect(room).connect(wet).connect(into);
+  return way;
+}
+
+/** Each bar: the root, the two inner voices, and the tune with a syllable to every note. */
+type Verse = readonly [root: number, inner: readonly [number, number], tune: readonly (readonly [f: number, beats: number, vowel: Vowel])[]];
+const REQUIEM: Verse[] = [
+  [82.4, [196, 246.9], [[659.3, 2, 'a'], [622.3, 1, 'e'], [659.3, 1, 'i']]],
+  [65.4, [196, 261.6], [[784, 3, 'o'], [659.3, 1, 'e']]],
+  [110, [261.6, 329.6], [[880, 2, 'a'], [784, 1, 'i'], [740, 1, 'e']]],
+  [61.7, [246.9, 311.1], [[740, 2, 'o'], [622.3, 2, 'a']]],
+  [82.4, [246.9, 329.6], [[659.3, 1, 'e'], [784, 1, 'i'], [987.8, 2, 'a']]],
+  [65.4, [261.6, 329.6], [[1046.5, 3, 'a'], [987.8, 1, 'e']]],
+  [87.3, [261.6, 349.2], [[880, 1, 'o'], [784, 1, 'e'], [698.5, 2, 'a']]],
+  [61.7, [246.9, 311.1], [[740, 2, 'i'], [493.9, 1, 'e'], [622.3, 1, 'a']]],
+];
+const DEATH: Verse[] = ([
+  [82.4, [[659.3, 2, 'o'], [622.3, 2, 'o']]], [82.4, [[587.3, 2, 'o'], [554.4, 2, 'o']]], [87.3, [[698.5, 3, 'a'], [659.3, 1, 'o']]], [82.4, [[659.3, 4, 'o']]],
+  [82.4, [[523.3, 2, 'o'], [493.9, 2, 'u']]], [87.3, [[466.2, 2, 'o'], [440, 2, 'u']]], [58.3, [[466.2, 3, 'a'], [440, 1, 'o']]], [61.7, [[415.3, 4, 'u']]],
+] as const).map(([root, tune]) => [root, [root * 2 * 1.189, root * 2 * 1.414], tune]);
+/** The torn riff that runs under the last phase, as steps of its root; 0 rests. */
+const RIFF = [1, 0, 0, 1, 0, 0, 1, 0, 1, 1.0595, 0, 1, 0, 1.414, 1.335, 0];
+/** Seconds between two beats in the four phases: the last one does not hurry, it comes. */
+const TREAD = [0.44, 0.42, 0.4, 0.41];
+
+/** One bar of the fight with the Jailer. Each phase brings more on top. */
+function requiem(rage: number, bar: number, step: number): void {
+  const last = rage === 3, [root, inner, tune] = (last ? DEATH : REQUIEM)[bar % 8]!;
+  const length = step * 4;
+  const sung = (play: (f: number, at: number, long: number, vowel: Vowel) => void) => {
+    let gone = 0;
+    for (const [f, beats, vowel] of tune) { play(f, gone * step, beats * step, vowel); gone += beats; }
+  };
+  // The motor: low strings in eighths, three and three and two.
+  for (let i = 0; i < 8; i++) saw(root * 2 * (i === 7 ? 1.0595 : 1), i * step / 2, step * 0.48, i === 0 || i === 3 || i === 6 ? 0.13 : 0.06);
+  timpani(root, 0, last ? 0.4 : 1);
+  timpani(root, 1.5 * step, last ? 0.4 : 0.6);
+  if (bar % 2) timpani(root * 1.5, 3 * step, 0.55);
+  organ(root * 2, 0, length * 1.05, 0.05);
+  // The men carry the tune from the first bar, an octave down, over their own bass.
+  sung((f, at, long, vowel) => voices(f / 2, at, long, 0.1, vowel));
+  voices(root * 2, 0, length, 0.07, 'o');
+  if (bar === 0) {
+    if (!last) impact(output, 0, 0.55);
+    gong(root * 2, 0, 3.5, 0.09);
+  }
+  if (rage >= 1) {
+    // Phase 2: the women take it up above them, and the inner voices fill the room.
+    sung((f, at, long, vowel) => voices(f, at, long, last ? 0.055 : 0.09, vowel));
+    for (const f of inner) voices(f, 0, length, 0.05, 'a');
+    timpani(root, 2 * step, 0.8);
+    if (bar % 4 === 0) bell(root * 4, 0, 0.12, 2.4);
+  }
+  if (rage >= 2) {
+    // Phase 3: brass under the tune, and the altos hammering short words between the long ones.
+    sung((f, at, long) => { brass(f / 2, at, long, 0.075); brass(f / 4, at, long, 0.07); });
+    for (let i = 0; i < 8; i++) voices(inner[1] * 2, i * step / 2, step * 0.36, i === 0 || i === 3 || i === 6 ? 0.085 : 0.04, i % 2 ? 'e' : 'a');
+    for (let i = 0; i < 16; i++) saw(root * (last ? 2 : 8) * [1, 1.189, last ? 1.414 : 1.498, 1.189][i % 4]!, i * step / 4, step * 0.22, last ? 0.05 : 0.028);
+    if (bar % 4 === 3) {
+      cymbal(length - 1.2, 1.2, 0.12);
+      for (let i = 0; i < 8; i++) timpani(root * (last ? 1.414 : 1.5), 2 * step + i * step / 4, 0.25 + i * 0.09);
+    }
+    // And under all of it the floor fills up: a held deep choir and organ, stone, anvil, chains and drums.
+    hymn(root, 0, length * 1.15, 0.1);
+    hymn(root * 2, 0, length * 1.15, 0.075);
+    throats(root, 0, length * 1.15, 0.09);
+    organ(root * 4, 0, length * 1.1, 0.05);
+    impact(output, 0, last ? 0.25 : 0.4);
+    wardrum(0, last ? 0.55 : 1);
+    wardrum(2 * step, 0.9);
+    wardrum(3.5 * step, 0.45);
+    anvil(step, 0.07, 0.7);
+    anvil(3 * step, 0.09, 0.7);
+    chain(2 * step, step * 2, 0.05, 14);
+    if (bar % 2 === 0) gong(root * 2, 0, 3.5, 0.08);
+    for (const i of [0, 1.5, 2, 2.5]) kick(i * step, i % 2 === 0 ? 0.85 : 0.5);
+    for (const i of [1, 3]) snare(i * step, 0.75);
+    for (let i = 0; i < 8; i++) noise('highpass', 7000, 0.05, i % 2 ? 0.1 : 0.06, i * step / 2);
+    if (bar % 2 === 1) for (let i = 0; i < 4; i++) wardrum(3 * step + i * step / 4, 0.4 + i * 0.15);
+  }
+  // In the third phase, where the tune comes round: a stroke on each of the choir's two "Ah"s.
+  if (rage === 2 && (bar % 8 === 7 || bar % 8 === 0)) {
+    const at = bar % 8 === 7 ? 3 * step : 0;
+    timpani(root, at, 1);
+    wardrum(at, 0.95);
+    tone('sine', 70, 30, 0.7, 0.45, at);
+  }
+  if (!last) return;
+  // Phase 4: everything at once, and all of it goes down.
+  for (let i = 0; i < 16; i++) { if (RIFF[i]) chug(root * 2 * RIFF[i]!, i * step / 4, step * 0.34, 0.1); }
+  for (let i = 0; i < 16; i++) kick(i * step / 4, i % 4 === 0 ? 0.75 : i % 2 ? 0.25 : 0.45);
+  for (const i of [1, 3]) { snare(i * step, 0.8); wardrum(i * step, 0.8); }
+  for (let i = 0; i < 8; i++) noise('highpass', 6000, 0.09, 0.11, i * step / 2);
+  // The whole choir strikes the words, three and three and two, over low brass a half step apart.
+  for (const i of [0, 3, 6]) {
+    for (const f of inner) voices(f * 2, i * step / 2, step * 0.55, 0.07, i === 6 ? 'o' : 'a');
+    brass(root * 2, i * step / 2, step * 0.5, 0.1);
+    brass(root * 2 * 1.0595, i * step / 2, step * 0.5, 0.07);
+  }
+  organ(root, 0, length * 1.1, 0.1);
+  organ(root * 2.828, 0, length * 1.1, 0.03);
+  dread(output, root / 2, 0, length, 0.2, 500, step, 13);
+  cymbal(0, 0.02, bar % 2 ? 0.07 : 0.13);
+  if (bar % 4 === 3) {
+    cymbal(length - 1.4, 1.4, 0.16);
+    for (let i = 0; i < 16; i++) {
+      snare(2 * step + i * step / 8, 0.15 + i * 0.05);
+      timpani(root * (i < 8 ? 1.414 : 1.0595), 2 * step + i * step / 8, 0.15 + i * 0.04);
+    }
+  }
+  if (bar % 8 === 0) { impact(output, 0, 0.3); gong(root, 0, 5, 0.09); }
+  for (let i = 0; i < 16; i++) link(i * step / 4, i % 4 === 0 ? 0.08 : 0.04);
+  hymn(root * 2.828, 0, length * 1.1, 0.045);
+  if (bar % 2) siren(2 * step, 2 * step, root * 8, root * 2, 0.05);
+  sung((f, at, long) => { voices(f / 4, at, long, 0.13, 'o'); voices(f / 2 * 1.0595, at, long, 0.035, 'u'); brass(f / 4, at, long, 0.1); });
+  if (bar % 2 === 0) { bell(root * 2, 0, 0.3, 3); bell(root * 2.828, 2 * step, 0.16, 2.5); }
+  for (let i = 0; i < 4; i++) timpani(i === 3 ? root * 1.0595 : root, i * step, i === 0 ? 0.3 : 0.65);
+  if (bar % 2) cymbal(length - 1, 1, 0.1);
+}
+
 // The music is far too much to make while it plays: each phase is worked out once, ahead of time, as a loop of its
 // eight bars, and that is played like a recording.
 const RATE = 48_000;
-/** For each raid its three phases. */
-const loops: AudioBuffer[][] = [[], []];
+/** For each raid its phases: three, and four for the keeper of the portal. */
+const loops: AudioBuffer[][] = [[], [], []];
 let preparing: Promise<void> | undefined;
 
 async function renderPhase(raid: number, rage: number): Promise<AudioBuffer> {
-  const step = (raid ? SWAY : PACE)[rage]!, bar = step * 8, whole = new Float32Array(Math.round(bar * DIRGE.length * RATE));
+  const step = [PACE, SWAY, TREAD][raid]![rage]!, bar = step * (raid === 2 ? 4 : 8), whole = new Float32Array(Math.round(bar * DIRGE.length * RATE));
   const parts: Promise<AudioBuffer>[] = [];
   for (let i = 0; i < DIRGE.length; i++) {
     // Bar by bar, with room for what rings on; the makers of sounds play into whatever `context` and `output` are.
@@ -1052,9 +1388,12 @@ async function renderPhase(raid: number, rage: number): Promise<AudioBuffer> {
       const data = noiseBuffer.getChannelData(0);
       for (let k = 0; k < data.length; k++) data[k] = Math.random() * 2 - 1;
     }
-    output = offline.createGain();
-    output.connect(offline.destination);
-    (raid ? lullstorm : assault)(rage, i, step);
+    if (raid === 2) output = hall(offline.destination);
+    else {
+      output = offline.createGain();
+      output.connect(offline.destination);
+    }
+    [assault, lullstorm, requiem][raid]!(rage, i, step);
     context = live;
     output = into;
     parts.push(offline.startRendering());
@@ -1066,7 +1405,13 @@ async function renderPhase(raid: number, rage: number): Promise<AudioBuffer> {
     // What rings past the end belongs to the start of the loop.
     for (let k = 0; k < data.length; k++) whole[(from + k) % whole.length]! += data[k]!;
   });
-  if (raid) {
+  if (raid === 2) {
+    // Each phase a step louder than the last, but never driven far into the ceiling, however loud it wants to be.
+    const rms = Math.sqrt(whole.reduce((sum, v) => sum + v * v, 0) / whole.length);
+    const peak = whole.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+    const by = Math.min([0.3, 0.36, 0.45, 0.54][rage]! / rms, [2.2, 2.2, 2.4, 2.8][rage]! / peak);
+    for (let k = 0; k < whole.length; k++) whole[k] = 0.85 * Math.tanh(whole[k]! * by);
+  } else if (raid) {
     // Brought to one strength, however the pipes and stones happen to add up.
     const by = HEFT[rage]! / Math.sqrt(whole.reduce((sum, v) => sum + v * v, 0) / whole.length);
     for (let k = 0; k < whole.length; k++) whole[k]! *= by;
@@ -1076,10 +1421,12 @@ async function renderPhase(raid: number, rage: number): Promise<AudioBuffer> {
   return loop;
 }
 
-/** Works out both gatekeepers' music; cheap to call again. */
+/** Works out the music of all keepers; cheap to call again. */
 export function prepareBossTheme(): Promise<void> {
   preparing ??= (async () => {
-    for (const [raid, own] of loops.entries()) for (let rage = 0; rage < PACE.length; rage++) own[rage] ??= await renderPhase(raid, rage);
+    for (const [raid, own] of loops.slice(0, 2).entries()) for (let rage = 0; rage < PACE.length; rage++) own[rage] ??= await renderPhase(raid, rage);
+    // The Jailer's four are worked out side by side, or the loading screen would wait too long for them.
+    await Promise.all(TREAD.map(async (_, rage) => { loops[2]![rage] ??= await renderPhase(2, rage); }));
   })().catch(() => {
     // Tried again the next time it is asked for.
     preparing = undefined;
@@ -1116,13 +1463,15 @@ export function setBattleTheme(rage: number | null, raid = 0): void {
   source.buffer = buffer;
   source.loop = true;
   out.gain.setValueAtTime(0.001, now);
-  out.gain.linearRampToValueAtTime(SWELL[rage]!, now + (share ? 0.5 : 0.1));
+  out.gain.linearRampToValueAtTime((raid === 2 ? [2.1, 2.55, 2.94, 3.63] : SWELL)[rage]!, now + (share ? 0.5 : 0.1));
   // Held together, so that the loudest bars do not crack.
   hold.threshold.value = -3;
   hold.ratio.value = 6;
   hold.attack.value = 0.004;
   hold.release.value = 0.25;
-  source.connect(out).connect(hold).connect(lifted('raidmusic', 1.8));
+  // The requiem is pressed together already: it goes straight in.
+  if (raid === 2) source.connect(out).connect(channels.raidmusic);
+  else source.connect(out).connect(hold).connect(lifted('raidmusic', 1.8));
   source.start(now, share * buffer.duration);
   battle = { out, source, raid, rage, from: now - share * buffer.duration };
 }
@@ -1279,6 +1628,12 @@ export function setWildTheme(mood: Mood | null, raid = 0): void {
   if (stroll.next - now > 0.35) return;
   const step = AMBLE[mood], at = stroll.next - now, length = step * 8;
   output = stroll.out;
+  if (raid === 2) {
+    abyssBar(mood, at, PACES[mood], strolled);
+    strolled += 1;
+    stroll.next += PACES[mood] * 8;
+    return;
+  }
   if (raid === 1) {
     if (mood === 'fight') scuttle(at, step, strolled);
     else if (mood === 'omen') vigil(at, step, strolled);
@@ -1441,6 +1796,31 @@ export function blip(deep = false): void {
 
 /** The sound of the deed itself, by the choice made. */
 const DEEDS: Record<string, (o: GainNode) => void> = {
+  // The abyss's own deeds.
+  'Strike off his irons': () => { anvil(0, 0.12, 1.3); chain(0.1, 0.8, 0.14); },
+  'Take his bread': () => { for (let i = 0; i < 4; i++) noise('bandpass', 1400, 0.07, 0.22, i * 0.17); },
+  'Take a finished key': () => { keys(0, 0.16, 6); lock(0.45, 0.3); },
+  'Open the strongbox': () => { lock(0, 0.35); strain(0.15, 0.6, 0.05, 120, 260); keys(0.7, 0.1, 8); },
+  'Let the light out': () => { lock(0, 0.2); rift(330, 0.1, 1.4, 0.12); },
+  'Warm your hands': (o) => { roar(o, 500, 900, 0, 1.2, 0.12, 0.6); shimmer(220, 1.2, 0.08, 0.2); },
+  'Count the days': () => { for (let i = 0; i < 9; i++) tone('square', 900, 700, 0.03, 0.05, i * 0.1); },
+  'Scratch out a line': (o) => { roar(o, 6000, 3000, 0, 0.35, 0.16, 0.7); },
+  'Lie down a while': () => { strain(0, 1, 0.04, 60, 80); lull(0.3, 0.06, 3); },
+  'Search the straw': (o) => { for (const at of [0, 0.22, 0.44]) roar(o, 2600, 1400, at, 0.12, 0.16, 1); },
+  'Drink the wine': () => { for (let i = 0; i < 3; i++) tone('sine', 420, 200, 0.14, 0.18, i * 0.2); },
+  'Pocket the coins': () => { for (let i = 0; i < 6; i++) bell(1500 + Math.random() * 600, i * 0.08, 0.06, 0.25); },
+  'Temper your blade': () => { for (let i = 0; i < 3; i++) anvil(i * 0.3, 0.14, 1); noise('highpass', 4500, 0.5, 0.18, 0.95); },
+  'Rake the embers': () => { for (let i = 0; i < 14; i++) noise('highpass', 2000 + Math.random() * 3000, 0.02, 0.12, Math.random() * 0.8); },
+  'Lay your hand in the pan': () => { anvil(0, 0.05, 2); anvil(0.35, 0.04, 1.8); chain(0, 0.5, 0.06); },
+  'Take a weight': (o) => { impact(o, 0.2, 0.35); anvil(0.2, 0.08, 0.6); },
+  'Take their hand': (o) => { dread(o, 70, 0, 1, 0.14, 300, 0.4, 3); shimmer(392, 1.2, 0.08, 0.3); },
+  'Take the satchel': (o) => { roar(o, 1800, 700, 0, 0.3, 0.2, 1); lock(0.35, 0.15); },
+  'Haul it up': () => { for (let i = 0; i < 3; i++) { strain(i * 0.3, 0.25, 0.06, 90, 150); chain(i * 0.3, 0.25, 0.1, 6); } },
+  'Climb down a way': () => { chain(0, 1.2, 0.1, 18); strain(0.6, 0.6, 0.05, 80, 120); },
+  'Reach through': () => { rift(220, 0, 1.2, 0.16); },
+  'Listen at it': () => { rift(440, 0, 1.4, 0.07); for (const at of [0.4, 0.55, 1]) tone('sine', 2600, 3400, 0.09, 0.05, at); },
+  'Take the silver key': () => { keys(0, 0.14, 4); },
+  'Ring them': () => { keys(0, 0.16, 12); keys(0.6, 0.1, 8); },
   // The deep's own deeds.
   'Wake him': (o) => { roar(o, 700, 300, 0, 0.7, 0.14, 1); wail(0.5, [220, 260, 180], 0.7, 0.04); },
   'Take his medicine': () => { bell(1046, 0, 0.1, 0.4); for (let i = 0; i < 3; i++) tone('sine', 420, 200, 0.14, 0.18, 0.25 + i * 0.2); },
@@ -1528,7 +1908,151 @@ function bell(note: number, at: number, volume: number, length: number): void {
   }
 }
 
+// ---- the abyss: what is heard on the way, of its monsters, its keeper and its chains ----
+
+/** A ring of keys. */
+function keys(at: number, volume: number, many = 8): void {
+  for (let i = 0; i < many; i++) {
+    const f = 2300 + Math.random() * 2400;
+    tone('sine', f, f * 0.99, 0.16, volume * 0.4, at + i * 0.045 + Math.random() * 0.03);
+  }
+}
+const ABYSS_EM = [41.2, 82.4, 98, 123.5], ABYSS_C = [65.4, 130.8, 164.8, 196], ABYSS_G = [49, 98, 123.5, 146.8], ABYSS_F = [43.65, 87.3, 110, 130.8], ABYSS_DM = [73.4, 146.8, 174.6, 220], ABYSS_B = [61.7, 123.5, 155.6, 185]
+const SENTENCE: [chord: number[], tune: Line][] = [
+  [ABYSS_EM, [[329.6, 3], [349.2, 1], [329.6, 4]]], [ABYSS_EM, [[246.9, 4], [196, 4]]], [ABYSS_C, [[261.6, 3], [293.7, 1], [261.6, 4]]], [ABYSS_EM, [[246.9, 8]]],
+  [ABYSS_G, [[392, 3], [440, 1], [392, 4]]], [ABYSS_F, [[349.2, 4], [329.6, 4]]], [ABYSS_DM, [[293.7, 2], [329.6, 2], [349.2, 4]]], [ABYSS_B, [[311.1, 4], [246.9, 4]]],
+]
+
+/** The way through the abyss, bar by bar: down the chains, by the forge, in a fight, and before the Jailer. */
+const PACES = { calm: 0.46, camp: 0.52, fight: 0.23, omen: 0.6 }
+function abyssBar(mood: Mood, at: number, step: number, bar: number): void {
+  const [chord, tune] = SENTENCE[bar % 8]!
+  const length = step * 8, root = chord[1]!
+  if (mood === 'calm') {
+    for (const f of chord.slice(1)) shimmer(f, length * 1.3, 0.045, at)
+    tone('sine', chord[0]!, chord[0]!, length, 0.11, at)
+    if (bar % 2 === 0) phrase(tune, step, (f, when, long) => pipe(f, at + when, long + 0.2, 0.09))
+    chain(at + step * (bar % 2 ? 2 : 5), step * 2, 0.025, 7)
+    if (bar % 4 === 3) { rift(chord[3]! * 2, at + step * 2, step * 6, 0.05); strain(at + step * 3, step * 4, 0.02, 60, 75) }
+    for (let i = 0; i < 2; i++) glass(chord[2 + i]! * 8, at + Math.random() * length, 1.4, 0.014)
+  } else if (mood === 'camp') {
+    // Warm for once: the Sentence turned to rest, and the smith at work far off.
+    for (const f of chord.slice(1)) shimmer(f * 2, length * 1.2, 0.05, at)
+    ;[1, 2, 3, 2].forEach((n, i) => tone('triangle', chord[n]! * 2, chord[n]! * 2, 1.5, i ? 0.07 : 0.1, at + i * step * 2))
+    if (bar % 2 === 1) phrase(tune, step, (f, when, long) => chime(f * 2, at + when, 0.06))
+    anvil(at + step * 3, 0.018, 0.9); anvil(at + step * 3.6, 0.01, 0.9)
+    for (let i = 0; i < 10; i++) noise('highpass', 2500 + Math.random() * 3000, 0.02, 0.04, at + Math.random() * length)
+  } else if (mood === 'fight') {
+    for (let i = 0; i < 16; i++) bow(root * [1, 1, 1.059, 1, 1.189, 1, 1.059, 1][i % 8]! * 2, at + i * step / 2, step * 0.42, i % 4 === 0 ? 0.075 : 0.04, 1900)
+    for (const i of [0, 3, 4, 6]) wardrum(at + i * step, i % 4 === 0 ? 0.9 : 0.5)
+    anvil(at + 2 * step, 0.05); anvil(at + 6 * step, 0.07)
+    phrase(tune, step, (f, when, long) => brass(f, at + when, long, 0.075))
+    for (let i = 0; i < 8; i++) link(at + (i + 0.5) * step, 0.06)
+    if (bar % 4 === 3) { chain(at + step * 6, step * 2, 0.08, 14); cymbal(at + length - 0.8, 0.8, 0.1) }
+  } else {
+    dread(output, chord[0]!, at, length * 1.15, 0.2, 260, length * 0.4, 2.5)
+    for (const f of chord.slice(1)) throats(f, at, length * 1.3, 0.055)
+    wardrum(at, 0.5); wardrum(at + 0.45, 0.28)
+    if (bar % 2 === 0) chain(at + step * 3, step * 4, 0.035, 12)
+    if (bar % 2 === 1) { keys(at + step * 4, 0.05); brass(chord[0]! * 2, at + step * 5, step * 3, 0.05) }
+    if (bar % 4 === 3) strain(at + step * 2, step * 6, 0.04, 55, 140)
+    rift(chord[3]! * 2, at + length / 2, length * 0.6, 0.02)
+  }
+}
+
+/** The arrival: wind out of the depth, one chain after another pulled tight, the portal, and the Sentence. */
+function abyssArrival(here: AudioNode): void {
+  roar(here, 120, 500, 0, 7, 0.11, 3)
+  dread(here, 41.2, 0, 11, 0.16, 280, 3, 3)
+  for (let i = 0; i < 4; i++) { chain(0.8 + i * 0.9, 0.7, 0.05 + i * 0.015, 14); lock(1.55 + i * 0.9, 0.12 + i * 0.03) }
+  for (const f of [164.8, 246.9, 329.6]) rift(f, 3.4, 4, 0.07)
+  for (const [at, long, chord] of [[4.4, 2.6, ABYSS_EM], [6.9, 1.8, ABYSS_F], [8.6, 3.2, ABYSS_EM]] as const) for (const f of chord.slice(1)) { hymn(f, at, long, 0.07); sing(f * 2, at, long + 0.3, 0.05) }
+  ;[[329.6, 4.6, 1.1], [349.2, 5.7, 0.4], [329.6, 6.1, 0.9], [349.2, 7, 1.5], [329.6, 8.6, 2.8]].forEach(([f, at, long]) => { brass(f, at, long, 0.13); brass(f / 2, at, long, 0.12) })
+  wardrum(4.4, 1); wardrum(6.9, 1)
+  impact(here, 8.6, 0.6); anvil(8.6, 0.14); gong(82.4, 8.6, 4, 0.2)
+}
+/** As the Jailer's name is shown. */
+function abyssBanner(): void {
+  output = lifted('raidmusic', 2.2)
+  const here = output
+  impact(here, 0, 0.8); anvil(0, 0.16, 0.7); chain(0, 0.5, 0.1, 16)
+  ;[[164.8, 0, 0.5], [174.6, 0.55, 0.25], [164.8, 0.85, 0.5], [246.9, 1.45, 1.8]].forEach(([f, at, long]) => { brass(f, at, long, 0.16); brass(f * 2, at, long, 0.08); brass(f / 2, at, long, 0.14) })
+  for (const f of [82.4, 123.5, 164.8, 246.9]) hymn(f, 1.45, 2.4, 0.09)
+  wardrum(0.55, 0.7); wardrum(0.85, 0.7); wardrum(1.45, 1.2); cymbal(1.45, 1, 0.14); bell(82.4, 1.45, 0.4, 3)
+}
+/** The Jailer is beaten: chains fall, the portal opens, and for the first time the Sentence ends in major. */
+function abyssTriumph(): void {
+  output = lifted('raidmusic', 2.5)
+  for (let i = 0; i < 5; i++) { lock(i * 0.22, 0.1); chain(i * 0.22, 0.6, 0.06, 10) }
+  impact(output, 1.2, 0.5)
+  for (const f of [164.8, 207.7, 246.9, 329.6]) { hymn(f, 1.4, 4.5, 0.1); sing(f * 2, 1.8, 4, 0.06) }
+  ;[[329.6, 1.4, 0.5], [415.3, 1.95, 0.5], [493.9, 2.5, 0.5], [659.3, 3.1, 2.8]].forEach(([f, at, long]) => brass(f, at, long, 0.12))
+  for (const f of [329.6, 415.3, 493.9]) rift(f, 3, 3.5, 0.06)
+  for (let i = 0; i < 14; i++) chime([1318.5, 1661, 1975.5, 2637][i % 4], 3.2 + i * 0.16, 0.05)
+  wardrum(1.4, 1); wardrum(3.1, 1.2); cymbal(3.1, 1.6, 0.14)
+}
+/** Hung up with the others: a cage shut, and the Sentence falling. */
+function abyssOver(): void {
+  output = lifted('raidmusic', 1.9)
+  chain(0, 1.3, 0.09, 26); lock(1.4, 0.3); anvil(1.4, 0.08, 0.5); impact(output, 1.4, 0.5)
+  for (const f of [82.4, 98, 123.5]) hymn(f, 1.6, 6, 0.09)
+  ;[[329.6, 2, 1.1], [311.1, 3.1, 1.1], [261.6, 4.2, 1.1], [246.9, 5.3, 2.8]].forEach(([f, at, long]) => { brass(f / 2, at, long + 0.3, 0.12); sing(f, at, long + 0.4, 0.06) })
+  for (let i = 0; i < 3; i++) strain(3 + i * 2, 1.4, 0.03, 70, 55)
+  bell(82.4, 5.3, 0.3, 4)
+}
+
+/** The voices of the abyss: the Jailer, the chains and its four monsters. */
+const ABYSS_SOUNDS = {
+  // Chains run tight from all sides, a lock, keys, and then he speaks.
+  jailer: () => { chain(0, 2.2, 0.1); strain(0.3, 2, 0.08); lock(2.3, 0.35); impact(output, 2.4, 0.8); keys(2.8, 0.14, 14); judge(3.3, 55, 2.6, 0.4); anvil(3.3, 0.08, 0.6) },
+  // Phase 2: the first chain on him breaks.
+  jailer2: () => { strain(0, 1.6, 0.11, 80, 240); lock(1.6, 0.3); anvil(1.7, 0.2); chain(1.7, 1.2, 0.12); judge(2.4, 62, 2.4, 0.42) },
+  // Phase 3: he tears himself open; fire and iron, and three strokes on the anvil.
+  jailer3: () => { strain(0, 2, 0.13, 70, 300); roar(output, 300, 3500, 0.4, 2.2, 0.3, 1.6); for (const at of [2.4, 2.9, 3.4]) { anvil(at, 0.22, 0.75); impact(output, at, 0.45) } chain(2.4, 1.6, 0.13); judge(3.8, 73, 2.6, 0.45) },
+  // Phase 4: the portal answers him, the bell and the lullaby rise out of it, everything breaks.
+  jailer4: () => { rumble(0, 5, 0.5); for (const f of [82.4, 116.5, 164.8]) rift(f, 0, 5, 0.09); bell(146.8, 1, 0.35, 3); bell(146.8, 2.2, 0.35, 3); lull(1.4, 0.16, 6, 1.06); strain(2, 2.4, 0.14, 60, 420); for (let i = 0; i < 6; i++) lock(4.4 + i * 0.09, 0.25); impact(output, 4.5, 0.9); anvil(4.5, 0.25, 0.5); chain(4.5, 1.8, 0.16); judge(5.2, 49, 3.4, 0.5); judge(5.4, 98, 3, 0.25); cymbal(3.6, 0.9, 0.2) },
+  // His scream under the banner, as the music holds its long note.
+  jailerroar: () => {
+    judge(2.2, 82, 2.8, 0.5); wail(2.2, [260, 620, 150], 2.6, 0.12); wail(2.25, [390, 930, 220], 2.3, 0.07)
+    roar(output, 500, 2600, 2.2, 2.4, 0.34, 0.9); hiss(2.2, 3200, 700, 2, 0.16); impact(output, 2.2, 0.7); chain(2.3, 1.8, 0.1, 30)
+  },
+  jaileridle: () => { const which = Math.floor(Math.random() * 3); if (which === 0) { keys(0, 0.1, 10); keys(0.6, 0.07, 6) } else if (which === 1) judge(0, 52, 1.6, 0.25); else { chain(0, 1.4, 0.07); strain(0.3, 1.2, 0.05, 60, 90) } },
+  jailerattack: () => { chain(0, 0.3, 0.14, 12); hiss(0, 600, 4000, 0.3, 0.25); impact(output, 0.28, 0.5); anvil(0.28, 0.1) },
+  jailerdie: () => { judge(0, 65, 3, 0.45); strain(0.4, 2.4, 0.12, 300, 45); for (let i = 0; i < 9; i++) { lock(1 + i * 0.28, 0.22 - i * 0.012); chain(1 + i * 0.28, 0.5, 0.09, 9) } keys(3.6, 0.18, 24); impact(output, 4.1, 0.9); gong(41, 4.1, 5, 0.3) },
+  // The chains on the hero's own powers.
+  chainon: () => { chain(0, 0.4, 0.2, 16); lock(0.45, 0.45) },
+  wrench: () => { strain(0, 0.5, 0.11, 110, 230); chain(0, 0.45, 0.08, 8) },
+  chainbreak: () => { anvil(0, 0.14, 1.4); noise('highpass', 2000, 0.15, 0.7); chain(0.03, 0.6, 0.12, 18); impact(output, 0, 0.3) },
+  chainkey: () => { keys(0, 0.18, 10); for (let i = 0; i < 5; i++) lock(0.45 + i * 0.07, 0.2); chain(0.6, 0.9, 0.1); for (const f of [659, 988, 1318]) shimmer(f, 1.2, 0.08, 0.7) },
+  forge: () => { for (let i = 0; i < 3; i++) { anvil(i * 0.45, 0.2, 0.9); noise('highpass', 4000, 0.2, 0.2, i * 0.45) } chain(1.4, 0.7, 0.1); hiss(1.5, 6000, 900, 1, 0.14) },
+  portalopen: () => { rumble(0, 4, 0.35); for (const f of [110, 164.8, 220]) rift(f, 0.4, 4.5, 0.11); roar(output, 100, 5000, 0.5, 2.6, 0.2, 2.2); impact(output, 3, 0.7); for (let i = 0; i < 12; i++) chime([1318.5, 1661, 1975.5][i % 3], 3.1 + i * 0.14, 0.06) },
+  // Chain Ghoul: a wet throat behind a cage, and a flail.
+  acry0: () => { wail(0, [180, 340, 110], 0.9, 0.13); dread(output, 68, 0, 1, 0.3, 700, 0.1, 19); chain(0.3, 0.8, 0.09, 14) },
+  aattack0: () => { chain(0, 0.25, 0.14, 10); hiss(0.05, 900, 3000, 0.25, 0.25); impact(output, 0.3, 0.45); noise('bandpass', 700, 0.12, 0.5, 0.3) },
+  aidle0: () => { dread(output, 74, 0, 0.6, 0.18, 500, 0.15, 22); chain(0.2, 0.5, 0.04, 6) },
+  adie0: () => { wail(0, [300, 200, 60], 1.2, 0.13); chain(0.4, 1, 0.12, 22); impact(output, 1.2, 0.4) },
+  // Void Warder: armour with nothing in it, and a voice from very far inside.
+  acry1: () => { for (const at of [0, 0.3]) { anvil(at, 0.07, 0.45); wardrum(at, 0.6) } rift(146.8, 0.4, 1.4, 0.14); wail(0.5, [120, 160, 100], 1, 0.07) },
+  aattack1: () => { rift(220, 0, 0.7, 0.16); roar(output, 200, 3000, 0, 0.45, 0.3, 0.4); impact(output, 0.45, 0.55); anvil(0.45, 0.06, 0.45) },
+  aidle1: () => { anvil(0, 0.025, 0.4); rift(110, 0.1, 1.5, 0.09); strain(0.2, 0.8, 0.03, 70, 80) },
+  adie1: () => { rift(330, 0, 1.6, 0.14); roar(output, 3000, 80, 0.2, 1.4, 0.25, 0.1); for (let i = 0; i < 5; i++) anvil(0.8 + i * 0.16 + Math.random() * 0.05, 0.08 - i * 0.01, 0.4 + Math.random() * 0.3) },
+  // Rift Stalker: clicking, quick and high.
+  acry2: () => { wail(0, [500, 1300, 700], 0.6, 0.11); for (let i = 0; i < 8; i++) tone('square', 1500 + Math.random() * 1500, 700, 0.025, 0.1, 0.5 + i * 0.06); rift(440, 0.1, 0.8, 0.08) },
+  aattack2: () => { hiss(0, 1000, 6000, 0.18, 0.35); wail(0.05, [700, 1400, 500], 0.3, 0.1); noise('bandpass', 2400, 0.08, 0.7, 0.22); impact(output, 0.22, 0.25) },
+  aidle2: () => { for (let i = 0; i < 6; i++) tone('square', 1800 + Math.random() * 900, 900, 0.02, 0.06, i * 0.07 + Math.random() * 0.03) },
+  adie2: () => { wail(0, [1200, 800, 150], 1, 0.12); rift(330, 0.3, 1.2, 0.1); noise('highpass', 3000, 0.5, 0.15, 0.7) },
+  // Iron Penitent: heavy, praying through a grille, every step a chain.
+  acry3: () => { throats(110, 0, 1.8, 0.2); throats(116.5, 0.2, 1.6, 0.14); for (const at of [0.2, 0.8]) { wardrum(at, 0.9); chain(at, 0.35, 0.09, 8) } },
+  aattack3: () => { strain(0, 0.4, 0.09, 80, 180); impact(output, 0.42, 0.7); anvil(0.42, 0.14, 0.55); chain(0.45, 0.4, 0.09, 10) },
+  aidle3: () => { throats([98, 103.8, 92.5][Math.floor(Math.random() * 3)], 0, 1.4, 0.13); chain(0.3, 0.6, 0.03, 5) },
+  adie3: () => { throats(110, 0, 1, 0.18); throats(87.3, 0.8, 1.4, 0.16); impact(output, 1.3, 0.7); anvil(1.3, 0.1, 0.4); chain(1.35, 0.9, 0.12, 20) },
+}
+
 const SOUNDS = {
+  ...ABYSS_SOUNDS,
+  abysstheme: abyssBanner,
+  abysstriumph: abyssTriumph,
+  abyssover: abyssOver,
   hit: () => {
     noise('bandpass', 1800, 0.07, 0.5);
     tone('triangle', 220, 90, 0.08, 0.35);
@@ -2038,6 +2562,91 @@ const SOUNDS = {
     scream(0, 1);
   },
   // A blow turned aside: bright steel, a glittering after it, and an angry growl from the one who missed.
+  // The Jailer's blows, each stroke on the moment its picture strikes (see `sentence` in gfx/raid/ossuary.ts).
+  // Shackle: the jaws snap shut, then the lock drops on them.
+  sentence0: () => {
+    chain(0, 0.25, 0.2, 14);
+    lock(0.19, 0.5);
+    impact(output, 0.26, 0.4);
+    hiss(0.3, 4000, 600, 0.17, 0.2);
+    lock(0.4, 0.55);
+    impact(output, 0.47, 0.45);
+    anvil(0.47, 0.12, 0.8);
+  },
+  // Falling Chains: five weights, one after another.
+  sentence1: () => {
+    hiss(0, 5000, 300, 0.6, 0.22);
+    chain(0, 0.55, 0.16, 30);
+    [0.24, 0.33, 0.42, 0.51, 0.6].forEach((at, i) => {
+      impact(output, at, 0.32);
+      anvil(at, 0.09, 0.7 + i * 0.08);
+    });
+  },
+  // Final Sentence: the cage crashes down, chains cross it, the lock shuts and he speaks.
+  sentence2: () => {
+    hiss(0, 3000, 200, 0.32, 0.25);
+    impact(output, 0.32, 0.7);
+    anvil(0.32, 0.2, 0.6);
+    chain(0.5, 0.28, 0.14, 12);
+    lock(0.71, 0.55);
+    bell(82.4, 0.78, 0.45, 2.4);
+    anvil(0.78, 0.3, 0.5);
+    impact(output, 0.78, 0.9);
+    judge(0.86, 41, 1.4, 0.35);
+  },
+  // Portal Rend: the world is torn open, and hands come out of it.
+  sentence3: () => {
+    for (const f of [185, 233.1, 370]) rift(f, 0, 1.5, 0.13);
+    roar(output, 80, 8000, 0, 0.28, 0.35, 0.24);
+    impact(output, 0.26, 0.8);
+    for (let i = 0; i < 14; i++) glass(1200 + Math.random() * 3000, 0.26 + Math.random() * 0.3, 0.5, 0.07);
+    for (const at of [0.46, 0.53, 0.6]) noise('bandpass', 700, 0.14, 0.45, at);
+    impact(output, 0.52, 0.45);
+  },
+  // The same four, turned aside: the jaws burst on the ward.
+  turned0: () => {
+    chain(0, 0.25, 0.14, 12);
+    anvil(0.26, 0.26, 1.5);
+    impact(output, 0.26, 0.4);
+    noise('highpass', 2500, 0.3, 0.35, 0.26);
+    chain(0.3, 0.55, 0.17, 20);
+    shimmer(988, 0.9, 0.08, 0.27);
+  },
+  // One stroke goes through all the chains, and the weights drop.
+  turned1: () => {
+    chain(0, 0.42, 0.13, 20);
+    hiss(0.4, 600, 9000, 0.12, 0.35);
+    anvil(0.47, 0.24, 1.7);
+    chain(0.48, 0.7, 0.17, 28);
+    impact(output, 0.47, 0.3);
+    for (const at of [1, 1.09, 1.17]) impact(output, at, 0.14);
+  },
+  // The cage comes down, and is cloven in two.
+  turned2: () => {
+    hiss(0, 3000, 200, 0.32, 0.2);
+    impact(output, 0.32, 0.55);
+    hiss(0.42, 500, 9000, 0.12, 0.38);
+    anvil(0.52, 0.3, 1.33);
+    lock(0.54, 0.4);
+    chain(0.6, 0.65, 0.12, 18);
+    bell(392, 0.52, 0.2, 1.6);
+    impact(output, 1.25, 0.3);
+  },
+  // The wound opens, two strokes cross it, and it slams shut.
+  turned3: () => {
+    for (const f of [185, 370]) rift(f, 0, 0.85, 0.12);
+    roar(output, 80, 6000, 0, 0.28, 0.25, 0.24);
+    impact(output, 0.26, 0.35);
+    for (const [at, pitch] of [[0.6, 1.5], [0.69, 1.78]] as const) {
+      hiss(at - 0.05, 600, 9000, 0.1, 0.32);
+      anvil(at, 0.18, pitch);
+    }
+    roar(output, 5000, 80, 0.64, 0.26, 0.35, 0.2);
+    impact(output, 0.88, 0.85);
+    anvil(0.88, 0.3, 0.67);
+    shimmer(659, 1.2, 0.08, 0.9);
+    shimmer(988, 1.2, 0.07, 0.9);
+  },
   parry: () => {
     for (const f of [880, 1318.5, 1760]) bell(f, 0, 0.3, 0.9);
     noise('highpass', 5000, 0.12, 0.7);
@@ -2141,9 +2750,9 @@ const SOUNDS = {
 export type Sound = keyof typeof SOUNDS;
 
 /** Sounds only a raid makes, by their channel. */
-const RAID_MUSIC: readonly Sound[] = ['theme', 'triumph', 'deeptheme', 'deeptriumph', 'gameover', 'deepover'];
-const RAID_EFFECTS: readonly Sound[] = ['steps', 'rest', 'creak', 'thud', 'coat', 'slosh', 'cleanse', 'gate'];
-const RAID_COMBAT = /^(bellwarden|phase\d|keeper\w+|shepherd\w*|shush|surge\d|d?(cry|die|attack|idle)\d|smite\d|gloat\d|parry|balk|tolls|toll)$/;
+const RAID_MUSIC: readonly Sound[] = ['theme', 'triumph', 'deeptheme', 'deeptriumph', 'gameover', 'deepover', 'abysstheme', 'abysstriumph', 'abyssover'];
+const RAID_EFFECTS: readonly Sound[] = ['steps', 'rest', 'creak', 'thud', 'coat', 'slosh', 'cleanse', 'gate', 'chainkey', 'forge', 'portalopen'];
+const RAID_COMBAT = /^(bellwarden|phase\d|keeper\w+|shepherd\w*|shush|surge\d|[ad]?(cry|die|attack|idle)\d|jailer\w*|chain(on|break)|wrench|smite\d|sentence\d|turned\d|gloat\d|parry|balk|tolls|toll)$/;
 /** Sounds of fighting that the tower and a raid share: in a raid they are the raid's. */
 const SHARED: readonly Sound[] = ['hit', 'crit', 'miss', 'hurt', 'heal', 'arrive', 'overlord', 'boss'];
 let raiding = false;
@@ -2167,6 +2776,8 @@ const LIFT: Partial<Record<Sound, number>> = {
   dattack0: 1.8, dattack1: 2.4, dattack2: 2.4, dattack3: 2.4, didle0: 2.8, didle1: 3, didle2: 3, didle3: 3,
   shepherd: 1.6, shepherd1: 1.4, shepherd2: 1.2, shush: 2, surge0: 2.2, surge1: 1.4, surge2: 1.2, shepherdidle: 2, shepherdattack: 1.3, shepherddie: 2,
   bellwarden: 1, phase1: 0.75, phase2: 0.65, keeperidle: 1.9, keeperattack: 1.2, keeperdie: 3, triumph: 3.4, theme: 2.2, deeptriumph: 3.4, deeptheme: 2.2, gameover: 2.6, deepover: 2.2, parry: 2.2, balk: 2.4, smite0: 1.6, smite1: 2.2, smite2: 1.5,
+  jailer: 1.3, jailer2: 1.2, jailer3: 1, jailer4: 0.9, jailerroar: 1.2, jaileridle: 2, jailerattack: 1.4, jailerdie: 1.6, chainon: 1.6, wrench: 4, chainbreak: 1.5, chainkey: 1.6, forge: 1.5, portalopen: 1.4, acry0: 1.8, aattack0: 1.8, aidle0: 2.6, adie0: 1.8, acry1: 1.8, aattack1: 1.8, aidle1: 4.5, adie1: 2.8, acry2: 3.2, aattack2: 1.8, aidle2: 6, adie2: 2.8, acry3: 1.8, aattack3: 1.8, aidle3: 4.5, adie3: 1.8, abysstheme: 2.2, abysstriumph: 2.5, abyssover: 1.9,
+  sentence0: 1.8, sentence1: 1.8, sentence2: 1, sentence3: 1.8, turned0: 1.8, turned1: 1.8, turned2: 1.8, turned3: 1.8,
 };
 const lifts = new Map<string, GainNode>();
 /** A louder way into a channel, with a limiter so that the loud parts do not crackle. */
@@ -2248,6 +2859,40 @@ export function warnBlow(beats: readonly number[]): void {
   }
 }
 
+/**
+ * The Jailer's blow told ahead as it is to be answered: iron to look up, a stroke on the anvil for each tap, two for a
+ * double, and for a hold a chain that winds tighter from the moment to take the key up to the moment to let it go.
+ */
+export function announceBlow(kind: number, beats: readonly number[], holds: readonly number[]): void {
+  if (!enabled.raidcombat || document.hidden || context?.state !== 'running') return;
+  ringing = context.createGain();
+  // The anvil is loud by itself: held back, so that it does not crackle.
+  ringing.gain.value = 0.5;
+  ringing.connect(warning());
+  output = ringing;
+  const pitch = [1, 1.33, 0.67, 1.78][kind]!;
+  lock(0, 0.3);
+  anvil(0, 0.07, pitch);
+  beats.forEach((at, i) => {
+    const before = beats[i - 1] ?? 0.15;
+    if (holds.includes(i)) {
+      const long = Math.max(0.2, at - before - 0.05);
+      lock(before, 0.25);
+      strain(before + 0.05, long, 0.06, [110, 90, 60, 150][kind]!, [330, 300, 260, 500][kind]!);
+      for (let t = before + 0.2; t < at - 0.15; t += 0.2) link(t, 0.1);
+      anvil(at, 0.28, pitch);
+      wardrum(at, 0.9);
+    } else {
+      // The second stroke of a double rings higher.
+      const second = i > 0 && at - before <= 0.3;
+      noise('highpass', 3200, 0.04, 0.35, at);
+      anvil(at, 0.17, pitch * (second ? 1.19 : 1));
+      wardrum(at, 0.6);
+    }
+    if (kind === 2 && i === beats.length - 1) bell(98, at, 0.4, 1.4);
+  });
+}
+
 /** The answer is lost: what was still to ring stays silent. */
 export function hushBlow(): void {
   if (!ringing) return;
@@ -2267,6 +2912,7 @@ export function playVista(raid = 0): void {
   vista = context.createGain();
   vista.connect(lifted('raidmusic', 2));
   output = vista;
+  if (raid === 2) return abyssArrival(vista);
   // The deep: drips, the cave breathing, voices far below, his bell, and his lullaby in a music box and then hummed.
   if (raid === 1) {
     dread(output, 41, 0, 10.5, 0.12, 280, 2.5, 4);

@@ -17,11 +17,16 @@
       text: 'By the spring a bag lies forgotten, as if its owner meant to come straight back.',
       margin: 'Show them the way gently. The warm pasture, then where they sleep. None of them must be lost.',
     },
+    {
+      land: 'abyss', title: 'One who sat down', thing: 'Take the map from their lap',
+      text: 'A warder leans against the first rock, long since still. A chain lies across their feet, and a map across their knees.',
+      margin: 'Cells filled: all but one. When the last is filled the ring may stay shut for good.',
+    },
   ];
   let find = $derived(FINDS[raid]!);
   let read = $state(false);
   function pick() {
-    play(raid ? 'coat' : 'creak');
+    play(raid === 1 ? 'coat' : 'creak');
     read = true;
   }
 </script>

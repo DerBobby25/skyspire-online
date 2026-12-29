@@ -1328,6 +1328,29 @@ const deepFigure = (open, wares) => {
 };
 for (const [name, c] of [['deepshady', deepFigure(true)], ['tale-deepshady', deepFigure(false)], ['tale-deepshady-open', deepFigure(true, true)]])
   writeFileSync(new URL(`../../src/assets/raids/festering/${name}.png`, import.meta.url), png(c.w, c.h, c.px));
+// And up into the Chained Abyss, on a rock of their own among the chains.
+function abyssNook() {
+  const c = canvas();
+  fade(c, 0, H, ['#02020a', '#0a0820', '#181044', '#2a1660', '#12082c', '#020106']);
+  const ROCK = ramp('#04040c', '#0c0c1c', '#161830', '#232848', '#343c66'), IRON = ramp('#050508', '#121218', '#22222e', '#3a3a4c', '#62627a');
+  for (let i = 0; i < 180; i++) c.dot(noise(i, 571) * W, noise(i, 572) * H, noise(i, 573) > 0.8 ? '#e8c8ff' : '#6a68a8');
+  for (let i = 1; i <= 8; i++) c.glow(240, 120, 22 * i, '#6a18c0', 0.05);
+  for (const [x, y0, y1] of [[40, -10, 214], [86, -10, 120], [404, -10, 150], [452, -10, 214]]) for (let y = y0; y < y1; y += 13) c.ellipse(x, y, (y / 13) % 2 ? 2.5 : 5, 9, IRON);
+  c.poly([[20, FLOOR - 2], [460, FLOOR - 2], [430, H + 10], [50, H + 10]], ROCK, { round: 8, tex: 1.2, grain: 5 });
+  c.line(20, FLOOR - 2, 460, FLOOR - 2, '#6a6ab0');
+  pebbles(c, FLOOR + 2, H, 90, 574);
+  for (const x of [102, 378]) { c.glow(x, FLOOR, 34, '#ffb040', 0.3); candle(c, x, FLOOR + 22, 12); candle(c, x + (x < 240 ? 9 : -9), FLOOR + 22, 7); }
+  for (let i = 0; i < 44; i++) { const x = noise(i, 575) * W, y = noise(i, 576) * FLOOR; c.glow(x, y, 3, i % 3 ? '#a850ff' : '#ff7a14', 0.5); }
+  return c;
+}
+const abyssFigure = (open, wares) => {
+  const c = abyssNook();
+  shadyFigure(c, 240, open);
+  if (wares) ['edge', 'skin', 'heart', 'quick'].forEach((name, i) => hang(c, ware(name), HOOKS[i], HOOK));
+  return c;
+};
+for (const [name, c] of [['abyssshady', abyssFigure(true)], ['tale-abyssshady', abyssFigure(false)], ['tale-abyssshady-open', abyssFigure(true, true)]])
+  writeFileSync(new URL(`../../src/assets/raids/abyss/${name}.png`, import.meta.url), png(c.w, c.h, c.px));
 for (const name of Object.keys(WARE_ART)) save(`ware-${name}`, ware(name), 6);
 
 /** A bundle of grave sage, tied with a red cord, one end already smouldering. */

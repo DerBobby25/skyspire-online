@@ -15,12 +15,15 @@ export interface Scene {
   deed: string;
   /** Whether it happens down in the deep. */
   deep?: boolean;
+  /** Whether it happens in the abyss. */
+  abyss?: boolean;
   /** The flask won, if one was. */
   flask?: string;
 }
 
 /** What an event is about; where its choices are about different things, by the choice. */
 const SUBJECTS: Record<string, string> = {
+  "The Last Prisoner": 'prisoner', "The Locksmith's Bench": 'bench', "The Hanging Lantern": 'soullamp', "The Tally Wall": 'tally', "The Open Cage": 'emptycage', "The Warder's Table": 'wardtable', "The Forge of Irons": 'hearth', "The Counting Scales": 'scales', "The Fallen Climber": 'climber', "The Chain into the Dark": 'chainpull', "The Crack in the World": 'crack', "The Singing Keys": 'keyring',
   'Sleeping Patient': 'patient', 'The Cocoon': 'cocoon', 'Little Shrine': 'bowls', 'Giant Puffball': 'puffball', 'The Last Nurse': 'nurse',
   'Watching Wall': 'eyewall', 'Lost Lamb': 'lamb', 'Medicine Cabinet': 'cabinet', 'Bile Pool': 'bilepool', 'Bell on a Stalk': 'stalkbell',
   'Singing Hollow': 'hollow', 'Rat Nest': 'ratnest', 'Herb Garden': 'herbs', 'First Grave': 'coffin',
@@ -31,6 +34,8 @@ const SUBJECTS: Record<string, string> = {
   'Take the left way': 'left', 'Take the right way': 'right', Drink: 'cup', 'Search the bottom': 'pool',
 };
 const ACTS: Record<string, Act> = {
+  'Strike off his irons': 'shake', 'Open the strongbox': 'shake', 'Let the light out': 'swing', 'Warm your hands': 'swing', 'Search the straw': 'swing', 'Lie down a while': 'swing',
+  'Rake the embers': 'shake', 'Lay your hand in the pan': 'shake', 'Haul it up': 'shake', 'Climb down a way': 'loom', 'Reach through': 'loom', 'Listen at it': 'loom', 'Ring them': 'shake', 'Take the silver key': 'shake',
   'Cut it open': 'shake', 'Search below it': 'swing', 'Burst it': 'shake', 'Cut a slice': 'shake', 'Follow the lamb': 'hop', 'Take its bell': 'hop',
   'Search the cabinet': 'shake', 'Listen to the song': 'loom', 'Drop a stone': 'loom', 'Raid the nest': 'shake', 'Burn the nest': 'shake',
   'Ring it gently': 'shake', 'Cut it down': 'shake', 'Open the coffin': 'shake',

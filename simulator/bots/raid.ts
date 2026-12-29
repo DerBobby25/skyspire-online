@@ -1,6 +1,6 @@
 /** How the players make their way through a raid: walking on, choosing, drinking and answering the gatekeeper. */
 import {
-  DOUBLE_GAP, RAID, raidAnswer, raidBeats, buyPotion, buyWare, canTake, raidShed, raidWash, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidCleanse, raidOn, raidRest,
+  RAID, raidBeats, raidHolds, buyPotion, buyWare, canTake, raidShed, raidWash, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidCleanse, raidOn, raidRest,
   raidStats, raidStep, raidBreak, raidForge, releaseBlow, toggleRaidAuto, useRaidArt, takeOption, takePotion, type RaidRun,
 } from '../../src/game/raid';
 import { POTIONS, RAIDS, WARES, type PotionId } from '../../src/game/raidContent';
@@ -17,20 +17,16 @@ const normal = (random: () => number) => Math.sqrt(-2 * Math.log(1 - random())) 
 
 function answer(s: GameState, run: RaidRun, reflex: Reflex, random: () => number): void {
   if (random() < reflex.away) return;
-  const at = () => RAID.windUp + normal(random) * reflex.sigma;
-  const way = raidAnswer(run);
-  if (way === 'timed') {
-    // Each beat of the rhythm on its own.
-    for (const beat of raidBeats(run, run.fight!.blow!.kind)) pressBlow(s, beat + normal(random) * reflex.sigma);
-    return;
+  // Each beat of the rhythm on its own; a held one is taken up well before it is let go.
+  const { kind } = run.fight!.blow!, holds = raidHolds(run, kind);
+  for (const [i, beat] of raidBeats(run, kind).entries()) {
+    const moment = beat + normal(random) * reflex.sigma;
+    if (!holds.includes(i)) pressBlow(s, moment);
+    else {
+      pressBlow(s, beat - 0.8);
+      releaseBlow(s, moment);
+    }
   }
-  if (way === 'double') {
-    pressBlow(s, at() - DOUBLE_GAP);
-    return pressBlow(s, at());
-  }
-  const moment = raidBeats(run, run.fight!.blow!.kind).at(-1)!;
-  pressBlow(s, moment - 1);
-  releaseBlow(s, moment + normal(random) * reflex.sigma);
 }
 
 /** What a potion is worth to keep, the more the higher. */

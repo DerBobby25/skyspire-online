@@ -16,6 +16,11 @@ const SPUN = 'M12 1v5 M8 14a4 8 0 1 0 8 0a4 8 0 1 0-8 0z M8 11l8 3 M8 16l8 2';
 const TENT = 'M3 21L12 5l9 16z M9 21l3-7 3 7 M12 5V2 M1 21h22';
 const CROOK = 'M15 23V7q0-5-5-5T5 7q0 3 3 3 M5 12l-2 5h6l-2-5 M6 19v0';
 
+const STAIR = 'M2 21h5v-4h5v-4h5V9h5 M4 23h0 M12 21h0 M20 16h0';
+const LINKS = 'M4 6a3 3 0 0 1 6 0v3a3 3 0 0 1-6 0z M7 9v5 M7 14a3 3 0 0 0 0 6h3a3 3 0 0 0 0-6z M13 17h4 M17 14a3 3 0 0 1 0 6';
+const CAGE = 'M12 1v5 M5 11q7-9 14 0 M5 11v10h14V11 M9 8v13 M12 7v14 M15 8v13';
+const RING = 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0z M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0z M3 3l18 18 M21 3L3 21';
+
 export interface Landmark {
   /** How high up it is drawn, in percent of the sheet; its side follows from the way. */
   y: number;
@@ -51,5 +56,18 @@ export const MAPS: Partial<Record<number, Landmark[]>> = {
     { y: 22, size: 2.4, d: RIBS },
     { y: 14, size: 2.2, d: SKULLS },
     { y: 8, size: 2.8, d: CROOK, name: 'The Fold' },
+  ],
+  // The abyss: the stair that breaks off, the cells that hang over nothing, and the ring that is locked.
+  2: [
+    { y: 91, size: 2.4, d: STAIR, name: 'The Broken Stair' },
+    { y: 82, size: 2.1, d: LINKS },
+    { y: 72, size: 2.2, d: STAIR },
+    { y: 62, size: 2.4, d: CAGE, name: 'The Hanging Cells' },
+    { y: 53, size: 2.1, d: CAGE },
+    { y: 44, size: 2.2, d: LINKS },
+    { y: 34, size: 2.5, d: CAGE },
+    { y: 24, size: 2.3, d: SKULLS },
+    { y: 16, size: 2.1, d: LINKS },
+    { y: 8, size: 2.8, d: RING, name: 'The Portal' },
   ],
 };

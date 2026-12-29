@@ -4,10 +4,10 @@
 -->
 <script lang="ts">
   import {
-    DOUBLE_GAP, RAID, abandonRaid, buyPotion, buyWare, raidCleanse, raidShed, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
+    RAID, abandonRaid, buyPotion, buyWare, raidCleanse, raidShed, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
     pressBlow, raidArtReady, raidFighting, raidOn, raidRest, raidStats, raidStep, raidToll, releaseBlow, takeOption, takePotion, useRaidArt,
   } from '../game/raid';
-  import { chained, raidBreak, raidForge, raidPhases, slotChain, type ChainId, dropPotion, holdRaid, raidAnswer, raidAuto, raidBeats, raidCooldown, toggleRaidAuto, raidMonster, raidSection } from '../game/raid';
+  import { chained, raidBreak, raidForge, raidPhases, slotChain, type ChainId, dropPotion, holdRaid, raidAuto, raidBeats, raidHolds, raidCooldown, toggleRaidAuto, raidMonster, raidSection, raidPause } from '../game/raid';
   import { BOON_POWER, POTIONS, RAIDS, WARES } from '../game/raidContent';
   import { buffDef } from '../game/dungeonBuffs';
   import { curseDef } from '../game/dungeonEvents';
@@ -20,14 +20,20 @@
   import DamageNumbers from './DamageNumbers.svelte';
   import HeroAvatar from './HeroAvatar.svelte';
   import Icon from './Icon.svelte';
-  import MonsterStage from './MonsterStage.svelte';
   import Narrator from './Narrator.svelte';
-  import { DEEP_KEEPER, DEEP_LURKING, DEEP_MONSTERS, KEEPER, LURKING, MONSTERS } from './raidTales';
+  import { ABYSS_KEEPER, ABYSS_LURKING, ABYSS_MONSTERS, DEEP_KEEPER, DEEP_LURKING, DEEP_MONSTERS, KEEPER, LURKING, MONSTERS } from './raidTales';
   import RaidBag from './RaidBag.svelte';
+  import RaidGuide from './RaidGuide.svelte';
+  import RaidRules from './RaidRules.svelte';
   import MapFind from './MapFind.svelte';
   import RaidMap from './RaidMap.svelte';
   import RaidStatus from './RaidStatus.svelte';
   import obol from '../assets/raids/obol.png';
+  import bindChain from '../assets/raids/abyss/bind-chain.png';
+  import bindLock from '../assets/raids/abyss/bind-lock.png';
+  import bindCrest from '../assets/raids/abyss/bind-crest.png';
+  import bindWing from '../assets/raids/abyss/bind-wing.png';
+  import bindDangle from '../assets/raids/abyss/bind-dangle.png';
   import RaidOver from './RaidOver.svelte';
   import type { Scene } from './raidScenes';
   import RaidSplash from './RaidSplash.svelte';
@@ -35,7 +41,7 @@
   import SkillIcon from './SkillIcon.svelte';
   import { ossuaryScene, type Look } from './gfx/raid/ossuary';
   import { stage } from './gfx/stage';
-  import { SHEPHERD_SONG, play, hushBlow, prepareBossTheme, ringBlow, warnBlow, setAmbience, setBattleTheme, setRaiding, setWildTheme, speak } from './sound';
+  import { SHEPHERD_SONG, play, hushBlow, prepareBossTheme, ringBlow, warnBlow, announceBlow, setAmbience, setBattleTheme, setRaiding, setWildTheme, speak } from './sound';
   import { onMount, untrack } from 'svelte';
   import { motion } from './motion.svelte';
 
@@ -69,19 +75,16 @@
   let told = $state('');
   let faced = $state('');
   let here = $derived(`${run.raid} ${run.at}`);
-  let waiting = $derived(run.raid <= 1 && run.phase === 'fight' && !!fight && fight.dying <= 0 && fight.elapsed === 0 && faced !== here);
+  let waiting = $derived(run.phase === 'fight' && !!fight && fight.dying <= 0 && fight.elapsed === 0 && faced !== here);
   let lurking = $derived(waiting && !boss && (heard !== here || !!outcome));
   $effect.pre(() => holdRaid(lurking ? 'lurking' : !waiting ? '' : boss ? 'telling' : 'risen'));
-  /** Stand-ins: figures borrowed from the tower. */
-  let theme = $derived([5, 2, 7][run.raid] ?? 0);
-  let swapping = $state(false);
-
-  /** Whether this raid has pictures of its own; the last still borrows from the tower. */
-  let painted = $derived(run.raid <= 1);
+  /** Whether this raid has its own sounds and music yet; the abyss is still silent. */
   /** The Bellwarden has sounds and a way of striking that are theirs alone. */
   let warden = $derived(run.raid === 0);
   /** A monster's sound: each land's have their own voices. */
-  const creature = (kind: 'idle' | 'attack' | 'cry' | 'die') => `${warden ? '' : 'd'}${kind}${monster as 0 | 1 | 2 | 3}` as const;
+  const creature = (kind: 'idle' | 'attack' | 'cry' | 'die') => `${(['', 'd', 'a'] as const)[run.raid]!}${kind}${monster as 0 | 1 | 2 | 3}` as const;
+  /** What the gatekeeper of this land is heard by. */
+  const keeperSound = (kind: 'idle' | 'attack' | 'die') => `${(['keeper', 'shepherd', 'jailer'] as const)[run.raid]!}${kind}` as const;
   const flasks = import.meta.glob<string>('../assets/raids/ossuary/flask-*.png', { eager: true, query: '?url', import: 'default' });
   const flaskOf = (id: string) => flasks[`../assets/raids/ossuary/flask-${id}.png`];
 
@@ -90,6 +93,13 @@
   let enemyHp = Infinity, heroHp = Infinity, met = '';
   /** The theme plays once for each gatekeeper, as its name appears. */
   let heralded = false;
+  /** What each land says of itself as it is first seen, and what is told of its enemies. */
+  const MOTTOS = ['Where the dead keep their bells', 'Where no one is left behind', 'Where those who gave up hang'];
+  const TALES_OF = [
+    { lurking: LURKING, monsters: MONSTERS, keeper: KEEPER },
+    { lurking: DEEP_LURKING, monsters: DEEP_MONSTERS, keeper: DEEP_KEEPER },
+    { lurking: ABYSS_LURKING, monsters: ABYSS_MONSTERS, keeper: ABYSS_KEEPER },
+  ];
   /** The red grey of a bar that is still chained shut. */
   const LOCKED = '#56393f';
   /** Where the links of a burst chain fly to: across and down in rem, and how far they spin. */
@@ -149,7 +159,7 @@
     if (own < heroHp - 0.001) {
       look.struck = heroHp === Infinity ? 0 : now;
       // Heard with each of its blows.
-      if (painted && fight && heroHp !== Infinity) untrack(() => play(boss ? (warden ? 'keeperattack' : 'shepherdattack') : creature('attack')));
+      if (fight && heroHp !== Infinity) untrack(() => play(boss ? keeperSound('attack') : creature('attack')));
     }
     // Both follow the game's time: it may stand still while the page's clock runs on, as behind the loading screen.
     if (fight && fight.intro > 0) {
@@ -158,7 +168,7 @@
       const from = now - (look.birth + (boss ? RAID.herald * 1000 : 0) - fight.intro * 1000);
       if (!look.born || Math.abs(from - look.born) > 250) look.born = from;
       // Once it stands whole, it laughs (as `bellwarden` is heard to), and only then is there anything to read.
-      if (painted && boss && fight.intro > RAID.herald && rising !== run.raid) {
+      if (run.raid < 2 && boss && fight.intro > RAID.herald && rising !== run.raid) {
         rising = run.raid;
         const at = now + (fight.intro - RAID.herald) * 1000 + 100;
         // The Shepherd instead sings from there to the end of their lullaby, in time with `shepherd`.
@@ -167,23 +177,25 @@
         laughing = true;
         setTimeout(() => (laughing = false), look.laugh.until - now);
       }
-      if (painted && boss && fight.intro <= RAID.herald && !waiting && !heralded) {
+      if (boss && fight.intro <= RAID.herald && !waiting && !heralded) {
         heralded = true;
         // Each gatekeeper has banner music of their own; the Bellwarden's carries their laughter.
-        untrack(() => play(warden ? 'theme' : 'deeptheme'));
+        untrack(() => play((['theme', 'deeptheme', 'abysstheme'] as const)[run.raid]!));
+        // The Jailer screams into theirs.
+        if (run.raid === 2) untrack(() => play('jailerroar'));
         // As the banner's music has them laugh, or in time with the four great notes of the Shepherd's.
-        look.laugh = warden ? { from: now + 2800, finale: now + 5050, until: now + 6150 } : { from: now + 2200, finale: now + 2200, until: now + 6800, notes: [0, 1100, 2200, 3150] };
+        look.laugh = run.raid === 2 ? { from: now + 2200, finale: now + 2200, until: now + 4800 } : warden ? { from: now + 2800, finale: now + 5050, until: now + 6150 } : { from: now + 2200, finale: now + 2200, until: now + 6800, notes: [0, 1100, 2200, 3150] };
       }
     }
     // A new phase begins with its pause: the change of shape runs along with it.
     if (fight && boss && fight.pause > 0 && fight.phase > 0) {
-      const from = now - (RAID.phasePause[fight.phase - 1]! - fight.pause) * 1000;
+      const from = now - (raidPause(run, fight.phase) - fight.pause) * 1000;
       if (!look.turned || Math.abs(from - look.turned) > 250) {
         look.turned = from;
         // In time with the sound of the change (`phase1`, `phase2`).
         const until = from + [6850, 8100][fight.phase - 1]!;
         const sung = from + SHEPHERD_SONG.change * 1000;
-        look.laugh = warden ? { from: from + 2300, finale: until - [1550, 2000][fight.phase - 1]!, until } : { from: sung, finale: sung, until: sung + SHEPHERD_SONG.length, notes: SHEPHERD_SONG.notes };
+        look.laugh = run.raid === 2 ? null : warden ? { from: from + 2300, finale: until - [1550, 2000][fight.phase - 1]!, until } : { from: sung, finale: sung, until: sung + SHEPHERD_SONG.length, notes: SHEPHERD_SONG.notes };
       }
     }
     if (fight && fight.dying > 0) {
@@ -191,13 +203,13 @@
       const from = now - (look.death - fight.dying * 1000);
       const first = !look.died;
       if (first || Math.abs(from - look.died) > 250) look.died = from;
-      if (painted && first) untrack(() => play(boss ? (warden ? 'keeperdie' : 'shepherddie') : creature('die')));
+      if (first) untrack(() => play(boss ? keeperSound('die') : creature('die')));
     }
     enemyHp = foe;
     heroHp = own;
     Object.assign(look, {
       view: kind,
-      land: run.raid === 1 ? 1 : 0,
+      land: run.raid as Look['land'],
       stretch: Math.min(2, Math.floor(raidSection(run) / 2)),
       woods: forest ? raidSection(run) : null,
       // The gate draws closer over the second half of the way alone.
@@ -217,23 +229,23 @@
     setRaiding(true);
     let nextNoise = 0, nextTalk = 0;
     const place = setInterval(() => {
-      setAmbience(!painted || sighting || run.phase === 'over' ? null : run.phase === 'campfire' ? (warden ? 'camp' : 'deepcamp') : run.phase === 'shop' || run.phase === 'shady' ? 'shop' : !warden ? 'deep' : run.phase === 'gate' || boss ? 'gate' : 'wild');
+      const rest = run.phase === 'campfire', trading = run.phase === 'shop' || run.phase === 'shady', threshold = run.phase === 'gate' || boss;
+      setAmbience(sighting || run.phase === 'over' ? null : trading ? 'shop' : run.raid === 2 ? (rest ? 'abysscamp' : threshold ? 'portal' : 'abyss') : run.raid === 1 ? (rest ? 'deepcamp' : 'deep') : rest ? 'camp' : threshold ? 'gate' : 'wild');
       // Its theme goes on for as long as the fight does, faster with every phase.
       // The way has its own quiet music, gentlest by a fire; the gatekeeper brings their own.
       const fighting = run.phase === 'fight';
-      setWildTheme(!painted || sighting || run.phase === 'over' || slain ? null : fighting && boss ? (waiting ? 'omen' : null) : run.phase === 'campfire' ? 'camp' : fighting && fight && fight.intro <= 0 && fight.dying <= 0 ? 'fight' : 'calm', run.raid === 1 ? 1 : 0);
-      // Silent while the gatekeeper changes shape; the new phase's music then sets in from its first bar.
-      setBattleTheme(painted && boss && run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 && fight.pause <= 0 ? fight.phase : null, run.raid === 1 ? 1 : 0);
+      setWildTheme(sighting || run.phase === 'over' || slain ? null : fighting && boss ? (waiting ? 'omen' : null) : run.phase === 'campfire' ? 'camp' : fighting && fight && fight.intro <= 0 && fight.dying <= 0 ? 'fight' : 'calm', run.raid);
+      // Silent while the gatekeeper changes shape, for their cry.
+      setBattleTheme(boss && run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 && fight.pause <= 0 ? fight.phase : null, run.raid);
       const now = performance.now();
-      if (!painted) return;
       if (run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 && fight.pause <= 0) {
         if (!nextNoise) nextNoise = now + 1500;
         if (now >= nextNoise) {
-          play(boss ? (warden ? 'keeperidle' : 'shepherdidle') : creature('idle'));
+          play(boss ? keeperSound('idle') : creature('idle'));
           nextNoise = now + (boss ? 4000 : 2500) + Math.random() * 2500;
         }
       } else nextNoise = 0;
-      if ((run.phase !== 'shop' && run.phase !== 'shady') || (painted && told !== `${run.raid}:${run.at}`)) nextTalk = 0;
+      if ((run.phase !== 'shop' && run.phase !== 'shady') || (told !== `${run.raid}:${run.at}`)) nextTalk = 0;
       else if (motion.level !== 'minimal') {
         if (!nextTalk) nextTalk = now + 700;
         if (now >= nextTalk) {
@@ -262,13 +274,21 @@
   /** A painted area is first seen whole, before the first step into it. */
   let seen = $state(-1);
   // The deep begins at a fire.
-  let sighting = $derived(painted && seen !== run.raid && run.at === -1 && (run.phase === 'march' || run.phase === 'campfire'));
+  let sighting = $derived(seen !== run.raid && run.at === -1 && (run.phase === 'march' || run.phase === 'campfire'));
   /** The land whose map has been found. It lies at the mouth of each, so only a run that stands there looks for it. */
   let mapped = $state(-1);
   /** Whether the map has only just been taken, and unrolls. */
   let unrolling = $state(false);
-  let unmapped = $derived(painted && run.at === -1 && mapped !== run.raid && (run.phase === 'march' || run.phase === 'campfire'));
+  let unmapped = $derived(run.at === -1 && mapped !== run.raid && (run.phase === 'march' || run.phase === 'campfire'));
   let finding = $derived(unmapped && !sighting);
+  /**
+   * Each shown once: how a raid goes, on the way into a first one and before anything of it is told; and how blows are
+   * answered, as the first fight is about to begin. An open dialog stops the game, so nothing strikes meanwhile.
+   */
+  const RULED = 'skyspire-raid-rules-seen', GUIDED = 'skyspire-raid-blows-seen';
+  let ruled = $state(localStorage.getItem(RULED) !== null), guided = $state(localStorage.getItem(GUIDED) !== null);
+  let ruling = $derived(!ruled && !sighting && !outcome && run.phase !== 'fight' && run.phase !== 'over');
+  let guiding = $derived(!guided && !outcome && run.phase === 'fight' && !!fight && fight.dying <= 0 && !waiting);
   function takeMap() {
     mapped = run.raid;
     unrolling = true;
@@ -282,11 +302,11 @@
     cheered = run.raid;
     slain = true;
     setTimeout(() => (slain = false), CHEER * 1000);
-    if (painted) untrack(() => play(warden ? 'triumph' : 'deeptriumph'));
+    untrack(() => play((['triumph', 'deeptriumph', 'abysstriumph'] as const)[run.raid]!));
   });
   let cried = '';
   $effect(() => {
-    if (!painted || run.phase !== 'fight' || boss) return;
+    if (run.phase !== 'fight' || boss) return;
     const key = `${run.raid} ${run.at} ${lurking}`;
     if (key === cried) return;
     cried = key;
@@ -320,6 +340,10 @@
   /** A moment of the blow as a delay from when its circles came up. */
   const at = (seconds: number) => `${seconds - lead}s`;
   let holding = $state(false);
+  /** For a blow that is held through: how long the circle takes to fill, and whether it was only tapped. */
+  let filling = $state(0);
+  let tapped = $state(false);
+  let heldSince = 0;
   /** The blow on its way, to know it has landed once it is gone; and the one that just did, for the screen. */
   let coming: { id: number; kind: number; elapsed: number; phase: number; keeper: boolean } | null = null;
   let smitten = $state<{ id: number; kind: number; dodged: boolean } | null>(null);
@@ -330,18 +354,23 @@
       const { kind, elapsed, phase, keeper } = coming;
       // A new phase or its fall take a blow away without it ever arriving; a perfect answer turns it aside.
       const landed = run.phase === 'over' ? run.hp.lte(0) : !!fight && fight.pause <= 0 && fight.dying <= 0;
-      if (fight?.last === 'miss') hushBlow();
+      // Whoever has fallen hears nothing more of what was still to come.
+      if (run.phase === 'over' || fight?.last === 'miss') hushBlow();
       const dodged = run.phase !== 'over' && fight?.last === 'perfect';
-      if (landed && painted) untrack(() => {
+      if (landed) untrack(() => {
         smitten = { id: coming!.id, kind, dodged };
         // What comes down on the hero is painted for the Bellwarden's blows alone; the Shepherd only hushes.
         if (keeper) look.smite = { kind, at: performance.now(), dodged };
+        // The Jailer's blows are heard as they are seen, landing or turned aside.
+        const chained = keeper && run.raid === 2;
+        if (chained) play(`${dodged ? 'turned' : 'sentence'}${kind as 0 | 1 | 2 | 3}`);
         if (dodged) {
           play('parry');
           if (keeper && warden) play('balk');
           // The hero leaps out of the way.
           if (motion.level === 'full') figure?.animate([{ translate: '0 0' }, { translate: '7rem -3rem', offset: 0.35 }, { translate: '7rem 0', offset: 0.6 }, { translate: '0 0' }], { duration: 1100, easing: 'ease-out' });
         } else if (!keeper) play('thud');
+        else if (chained) return;
         else if (!warden) {
           play((['surge0', 'surge1', 'surge2'] as const)[kind]!);
           play('shush');
@@ -357,18 +386,45 @@
     shown = id;
     holding = false;
     if (blow) {
+      tapped = false;
       began = performance.now() - blow.elapsed * 1000;
       lead = blow.elapsed;
       // The Bellwarden rings its blow in; a monster's steel is heard.
-      if (painted && blow.elapsed < 0.3) {
+      if (blow.elapsed < 0.3) {
         const ahead = raidBeats(run, blow.kind).map((beat) => Math.max(0, beat - blow.elapsed));
-        if (!boss) warnBlow(ahead);
+        if (boss && run.raid === 2) announceBlow(blow.kind, ahead, raidHolds(run, blow.kind));
+        else if (!boss) warnBlow(ahead);
         else if (raid.rhythms) ringBlow(blow.kind, ahead);
         else play('tolls');
       }
     }
   });
   const since = () => (performance.now() - began) / 1000;
+
+  /** The chains are heard: laid on, pulled at, bursting, or all opened by a key. */
+  let chains = untrack(() => [...run.chains]);
+  /** Where a chain has just burst, for as long as its links are still flying. */
+  let snapped = $state<ChainId[]>([]);
+  $effect(() => {
+    const held = [...run.chains];
+    untrack(() => {
+      const gone = chains.filter((id) => !held.includes(id));
+      if (held.length > chains.length) play('chainon');
+      else if (gone.length && run.phase === 'fight') {
+        play(gone.length > 1 ? 'chainkey' : 'chainbreak');
+        snapped = [...snapped, ...gone];
+        setTimeout(() => (snapped = snapped.filter((id) => !gone.includes(id))), 700);
+      }
+      chains = held;
+    });
+  });
+  let pulling = $derived(!!fight?.breaking);
+  $effect(() => {
+    if (!pulling) return;
+    untrack(() => play('wrench'));
+    const again = setInterval(() => play('wrench'), 550);
+    return () => clearInterval(again);
+  });
 
   const wrench = (id: ChainId | null) => act((s) => raidBreak(s, id));
   function keyup(e: KeyboardEvent) {
@@ -381,11 +437,15 @@
   function down() {
     if (!blow) return;
     holding = true;
-    act((s) => pressBlow(s, since()));
+    heldSince = since();
+    if (holds.includes(blow.hit)) filling = Math.max(0.1, beats[blow.hit]! - heldSince);
+    act((s) => pressBlow(s, heldSince));
   }
   function up() {
     if (!blow || !holding) return;
     holding = false;
+    // As the game counts it: shorter than this is no holding at all.
+    if (holds.includes(blow.hit) && since() - heldSince < RAID.holdLeast) tapped = true;
     act((s) => releaseBlow(s, since()));
   }
 
@@ -413,13 +473,12 @@
 
   /** The moments of the blow on screen, and how long each ring takes to close onto its circle. */
   let beats = $derived(blow ? raidBeats(run, blow.kind) : []);
-  let answer = $derived(raidAnswer(run));
-  /** Whether rings close on their beats one by one, as for all monsters and a gatekeeper with rhythms. */
-  let rhythmic = $derived(answer === 'timed' && (!boss || !!raid.rhythms));
-  // A blow that is held through closes its one ring over its whole way.
-  let approach = $derived(rhythmic ? RAID.approach : answer === 'hold' ? beats[0] ?? RAID.windUp : RAID.windUp);
+  /** Which of them are held and let go. */
+  let holds = $derived(blow ? raidHolds(run, blow.kind) : []);
+  /** A held beat closes its ring over the whole way from the beat before it, so that there is time to take it up. */
+  const span = (beat: number) => (holds.includes(beat) ? beats[beat]! - (beats[beat - 1] ?? 0) : RAID.approach);
   /** How large a ring still is, next to its circle, this many seconds before it closes (it sets off at 4.2, see `close`). */
-  const reach = (seconds: number) => 1 + (3.2 * seconds) / approach;
+  const reach = (seconds: number, approach: number) => 1 + (3.2 * seconds) / approach;
   /** Beats no further apart than this, in seconds, share one circle: several circles at once could not be told apart. */
   const BURST = 0.3;
   /** The circles of the blow on screen, each with the beats it takes, by their place in the blow. */
@@ -453,7 +512,6 @@
     void blowKey;
     return untrack(() => scatter(circles.length));
   });
-  const HOW = { timed: 'Press SPACE as the ring closes', double: 'Press SPACE twice, as each ring closes', hold: 'Hold SPACE, let go as the ring closes' };
   const GRADE = { perfect: 'Perfect!', good: 'Good', miss: 'Hit!' };
 
   function giveUp() {
@@ -465,8 +523,8 @@
 
 <!-- A click anywhere but on a button answers a blow as the space bar does. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={['raid', `place-${run.raid}`, { painted, boss: run.phase === 'fight' && boss, portal: portalFight }]} onpointerdown={(e) => !(e.target as Element).closest('button, dialog') && down()}>
-  {#if painted}<canvas class="place" aria-hidden="true" {@attach picture}></canvas>{/if}
+<div class={['raid', `place-${run.raid}`, 'painted', { boss: run.phase === 'fight' && boss, portal: portalFight }]} onpointerdown={(e) => !(e.target as Element).closest('button, dialog') && down()}>
+  <canvas class="place" aria-hidden="true" {@attach picture}></canvas>
   <header>
     <div class="title-row">
       <span class="gear">{@render settings()}</span>
@@ -483,15 +541,22 @@
   <main>
     {#if run.phase === 'fight' && fight}
       <!-- A gatekeeper's name and life stand on a red glow of their own. -->
-      <div class={['crest', { greater: boss, portal: portalFight, unborn: painted && boss && fight.intro > 0 }]}>
-      <h3 class={{ greater: boss, unborn: painted && fight.intro > 0 }}>{name}</h3>
+      <div class={['crest', { greater: boss, portal: portalFight, unborn: boss && fight.intro > 0 }]}>
+      <h3 class={[{ greater: boss, unborn: fight.intro > 0, keeper: portalFight }, portalFight && motion.level]}>
+        {name}
+        {#if portalFight}
+          {#each ['left', 'right'] as side (side)}
+            <span class={['wing', side]} aria-hidden="true"><img src={bindWing} alt="" /><img class="dangle" src={bindDangle} alt="" /><i class="eye"></i></span>
+          {/each}
+        {/if}
+      </h3>
       {#if boss}
         <!-- One bar for each phase; the one on the right empties first. -->
         {const share = $derived(fight.enemyHp.div(fight.enemyMaxHp).toNumber())}
         {const phases = $derived(raidPhases(run.raid))}
         {const third = $derived(fight.enemyMaxHp.div(phases))}
         {const locked = $derived(raid.portal ? '#35204c' : LOCKED)}
-        <div class={['long', motion.level, { unborn: painted && fight.intro > 0 }]}>
+        <div class={['long', motion.level, { unborn: fight.intro > 0 }]}>
           {#each { length: phases }, part}
             {const left = $derived(Math.max(0, Math.min(1, share * phases - part)))}
             <!-- Those of the phases still to come are dark and keep their numbers to themselves. -->
@@ -538,7 +603,7 @@
           {/if}
         </div>
       {:else}
-        <div class={['short', { unborn: painted && fight.intro > 0 }]}><Bar trail="orange" value={fight.enemyHp.div(fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(fight.enemyHp)} / {formatHp(fight.enemyMaxHp)}" />
+        <div class={['short', { unborn: fight.intro > 0 }]}><Bar trail="orange" value={fight.enemyHp.div(fight.enemyMaxHp).toNumber()} color="#c2455a" label="{formatHp(fight.enemyHp)} / {formatHp(fight.enemyMaxHp)}" />
           {#if blow}
             {#key blow.id}<b class={['cast', motion.level]}>{raid.specials[monster]}</b>{/key}
           {/if}
@@ -546,15 +611,9 @@
       {/if}
       </div>
       <div class="foe">
-        {#if !painted}
-          {#if boss}<div class="barred" aria-hidden="true"></div>{/if}
-          <div class="figure">
-            <MonsterStage {theme} index={monster} rank="overlord" view={[0, 0, 120, 100]} shadow={{ colour: '#8a2be2', halo: '#0b0014', drop: 0 }} />
-          </div>
-        {/if}
         <DamageNumbers target="enemy" />
         {#if fight.pause > 0}
-          <p class={['call', { late: painted }]}>Phase {fight.phase + 1}</p>
+          <p class="call late">Phase {fight.phase + 1}</p>
         {/if}
         {#if blow}
           {#key blow.id}
@@ -562,27 +621,33 @@
             <div class={['warn', motion.level]} aria-hidden="true"></div>
             <div class={['qte', motion.level]}>
               <!-- One circle for each beat, pressed from left to right. -->
-              <div class="targets" style:--good={reach(RAID.good)} style:--perfect={reach(RAID.perfect)}>
+              <div class="targets">
                 {#each circles as circle, c (c)}
                   {const first = $derived(circle[0]!)}
                   {const done = $derived(Math.max(0, Math.min(circle.length, blow.hit - first)))}
                   {const lost = $derived(blow.grade === 'miss' && circle.includes(blow.hit - 1))}
-                  <div class={['target', { volley: circle.length > 1, met: done === circle.length && !lost, next: circle.includes(blow.hit) && !blow.grade, lost }]} style:--appear={at(beats[first]! - approach)} style:--x="{spots[c]?.[0] ?? 0}rem" style:--y="{spots[c]?.[1] ?? 0}rem">
-                    {#if answer === 'double'}<span class="ring" style:animation-delay={at(0)} style:animation-duration="{RAID.windUp - DOUBLE_GAP}s"></span>{/if}
+                  {const held = $derived(holds.includes(first))}
+                  {const gripped = $derived(held && holding && blow.hit === first)}
+                  <div class={['target', { hold: held, holding: gripped, volley: circle.length > 1, met: done === circle.length && !lost, next: circle.includes(blow.hit) && !blow.grade, lost }]} style:--appear={at(beats[first]! - span(first))} style:--good={reach(RAID.good, span(first))} style:--perfect={reach(RAID.perfect, span(first))} style:--x="{spots[c]?.[0] ?? 0}rem" style:--y="{spots[c]?.[1] ?? 0}rem">
                     <!-- One ring for each beat; a ring goes with the press that answered it. -->
                     {#each circle as i (i)}
-                      {#if i >= blow.hit}<span class="ring" style:animation-delay={at(beats[i]! - approach)} style:animation-duration="{approach}s"></span>{/if}
+                      {#if i >= blow.hit}<span class="ring" style:animation-delay={at(beats[i]! - span(i))} style:animation-duration="{span(i)}s"></span>{/if}
                     {/each}
                     <!-- The target lights up for as long as an answer counts: green for a good one, gold while it would be perfect. -->
-                    {#if answer === 'double'}<span class="now" style:animation-delay={at(RAID.windUp - DOUBLE_GAP - RAID.good)} style:animation-duration="{RAID.good * 2}s"></span><span class="now gold" style:animation-delay={at(RAID.windUp - DOUBLE_GAP - RAID.perfect)} style:animation-duration="{RAID.perfect * 2}s"></span>{/if}
                     {#each circle as i (i)}
                       <span class="now" style:animation-delay={at(beats[i]! - RAID.good)} style:animation-duration="{RAID.good * 2}s"></span>
                       <span class="now gold" style:animation-delay={at(beats[i]! - RAID.perfect)} style:animation-duration="{RAID.perfect * 2}s"></span>
                     {/each}
                     <!-- Within a burst, each press is answered with a flash. -->
                     {#if circle.length > 1 && done > 0 && done < circle.length}{#key done}<span class="tick"></span>{/key}{/if}
-                    {#if holding && answer === 'hold'}<span class="held"></span>{/if}
-                    {#if circle.length > 1}<em>×{circle.length - done}</em>{:else if circles.length > 1}<em>{c + 1}</em>{/if}
+                    {#if held}
+                      {#if gripped}
+                        <span class="held" style:animation-duration="{filling}s"></span>
+                        <b class="word">Holding</b>
+                        <b class="word go" style:animation-delay={at(beats[first]! - RAID.good)} style:animation-duration="{RAID.good * 2}s">Let go!</b>
+                      {:else}<b class="word">Hold</b>{/if}
+                    {/if}
+                    {#if circle.length > 1}<em>×{circle.length - done}</em>{:else if circles.length > 1 && !held}<em>{c + 1}</em>{/if}
                   </div>
                 {/each}
                 <!-- A spark flies from a circle that is done with to the next, for the eyes to follow. -->
@@ -596,123 +661,56 @@
                   {/key}
                 {/if}
               </div>
-              <small>{blow.grade ? GRADE[blow.grade] : rhythmic ? 'Press SPACE in time, as each ring closes' : HOW[answer]}</small>
+              {#if blow.grade}<small>{GRADE[blow.grade]}</small>{/if}
             </div>
           {/key}
         {:else if fight.last}
-          {#key fight.blows}<p class={['grade', fight.last, { still: motion.level !== 'full' }]}>{GRADE[fight.last]}</p>{/key}
-        {/if}
-      </div>
-    {:else if !painted}
-      <div class={['stop', run.phase]}>
-        {#if run.notice && run.phase !== 'over'}<p class="notice">{run.notice}</p>{/if}
-        {#if run.phase === 'march'}
-          <h3>The way goes on</h3>
-          <button class="primary" onclick={() => act((s) => raidOn(s))}>Walk on</button>
-        {:else if run.phase === 'loot' && run.found}
-          <h3>A chest!</h3>
-          <p><b>{POTIONS[run.found].name}</b><br />{POTIONS[run.found].text}</p>
-          {#if run.potions.length < RAID.potionSlots}
-            <button class="primary" onclick={() => act((s) => takePotion(s))}>Take it</button>
-          {:else if swapping}
-            {#each run.potions as id, i (i)}
-              <button onclick={() => { swapping = false; act((s) => takePotion(s, i)); }}>Drop {POTIONS[id].name}</button>
-            {/each}
-          {:else}
-            <button class="primary" onclick={() => (swapping = true)}>Swap for one you carry</button>
-          {/if}
-          <button onclick={() => { swapping = false; travel('steps', (s) => { leavePotion(s); raidOn(s); }); }}>Move on</button>
-        {:else if run.phase === 'event' && run.event}
-          <h3>{run.event.title}</h3>
-          <p>{run.event.story}</p>
-          {#each run.event.options as option, i (option.label)}
-            <button disabled={!canTake(run, option.effects)} onclick={() => act((s) => takeOption(s, i))}>
-              <b>{option.label}</b>
-                          </button>
-          {/each}
-        {:else if run.phase === 'shop'}
-          <h3>A trader in the dark</h3>
-          {#if run.potions.length >= RAID.potionSlots}<p class="notice">Your potion slots are full.</p>{/if}
-          {#each run.shop as item, i (item.id)}
-            <button disabled={item.sold || run.glint < POTIONS[item.id].price || run.potions.length >= RAID.potionSlots} onclick={() => act((s) => buyPotion(s, i))}>
-              <b>{POTIONS[item.id].name}</b>
-              <small>{POTIONS[item.id].text} · {#if item.sold}Sold{:else}{POTIONS[item.id].price} <img class="coin" src={obol} alt="Obols" />{/if}</small>
-            </button>
-          {/each}
-          <button class="primary" onclick={() => travel('steps', (s) => { leaveRaidShop(s); raidOn(s); })}>Move on</button>
-        {:else if run.phase === 'shady'}
-          <h3>The shady trader</h3>
-          {#each run.wares as item, i (item.id)}
-            <button disabled={item.sold || run.glint < WARES[item.id]!.price} onclick={() => act((s) => buyWare(s, i))}>
-              <b>{WARES[item.id]!.name}</b>
-              <small>{buffDef(item.id)!.text(BOON_POWER)} · {#if item.sold}Sold{:else}{WARES[item.id]!.price} <img class="coin" src={obol} alt="Obols" />{/if}</small>
-            </button>
-          {/each}
-          <button class="primary" onclick={() => travel('steps', (s) => { leaveRaidShop(s); raidOn(s); })}>Move on</button>
-        {:else if run.phase === 'campfire'}
-          <h3>Camp</h3>
-          <p>A moment of quiet. The fire is warm.</p>
-          {#if raid.chains && run.chains.length}
-            <button onclick={() => travel('rest', (s) => raidForge(s))}>Break all chains on the anvil, no healing</button>
-          {/if}
-          {#if run.free}
-            {#each [...new Set(run.curses)] as id (id)}
-              <button onclick={() => act((s) => raidShed(s, id))}>Leave {curseDef(id)!.name} behind, for nothing</button>
-            {/each}
-          {/if}
-          <button class="primary" onclick={() => act((s) => raidRest(s))}>Rest and heal</button>
-          {#each [...new Set(run.curses)] as id (id)}
-            <button onclick={() => travel('rest', (s) => raidCleanse(s, id))}>Burn grave sage: lift {curseDef(id)!.name}, no healing</button>
-          {/each}
-        {:else if run.phase === 'gate' && !slain}
-          <h3>{raid.portal ? 'The portal opens' : 'The gate opens'}</h3>
-          <p>{raid.gatekeeper} has fallen.</p>
-          {#if run.raid + 1 < RAIDS.length}
-            <button class="danger" onclick={() => act((s) => goDeeper(s))}>Go deeper: {RAIDS[run.raid + 1]!.name}<small>Die there and all loot is lost</small></button>
-          {/if}
-          <button class="primary" onclick={() => act((s) => leaveWithLoot(s))}>Leave with your loot</button>
-        {:else if run.result}
-          <h3>{run.result.outcome === 'left' ? 'You made it out' : 'You have fallen'}</h3>
-          <p>
-            {#if run.result.outcome === 'left'}
-              Gatekeepers beaten: {run.result.cleared}<br />+{format(run.result.coins)} coins · +{format(run.result.xp)} XP
-            {:else}
-              Everything you carried is lost.
-            {/if}
-          </p>
-          <button class="primary" onclick={() => act((s) => closeRaid(s))}>Back to the tower</button>
+          {#key fight.blows}<p class={['grade', fight.last, { still: motion.level !== 'full' }]}>{tapped && fight.last === 'miss' ? 'Too short! Hold it down' : GRADE[fight.last]}</p>{/key}
         {/if}
       </div>
     {/if}
   </main>
 
-  {#if painted && run.phase === 'over' && run.result?.outcome === 'died'}
+  {#if run.phase === 'over' && run.result?.outcome === 'died'}
     <RaidOver raid={run.raid} name={raid.name} step={run.at + 1} steps={run.steps.length} beaten={run.result.cleared}
       coins={run.coins.gt(0) ? format(run.coins) : ''} xp={run.xp.gt(0) ? format(run.xp) : ''} onclose={() => act((s) => closeRaid(s))} />
   {/if}
-  {#if painted && run.phase !== 'fight'}<RaidStop {run} {act} {travel} bind:told chosen={(title, text, scene, then) => (outcome = { title, text, scene, then })} held={slain} />{/if}
-  {#if sighting}<RaidSplash name={raid.name} number={run.raid} motto={warden ? 'Where the dead keep their bells' : 'Where no one is left behind'} onclose={() => (seen = run.raid)} />{/if}
+  {#if ruling}<RaidRules onclose={() => { localStorage.setItem(RULED, '1'); ruled = true; }} />{/if}
+  {#if guiding}<RaidGuide onclose={() => { localStorage.setItem(GUIDED, '1'); guided = true; }} />{/if}
+  {#if run.phase !== 'fight' && !ruling}<RaidStop {run} {act} {travel} bind:told chosen={(title, text, scene, then) => (outcome = { title, text, scene, then })} held={slain} />{/if}
+  {#if sighting}<RaidSplash name={raid.name} number={run.raid} motto={MOTTOS[run.raid]!} onclose={() => (seen = run.raid)} />{/if}
   <!-- A monster is told of twice, before and after it rises; the gatekeeper speaks once risen, before its name is shown. -->
   {#if outcome}
     <!-- What has been trusted and turns out a foe needs no other warning: it rises once this is read. -->
     <Narrator title={outcome.title} steps={[{ text: outcome.text, scene: outcome.scene }]} onclose={() => { const next = outcome!.then; if (run.phase === 'fight') heard = here; outcome = null; if (next) travel('steps', next); }} />
   {:else if lurking}
     {#key run.at}
-      <Narrator title="Something stirs" steps={[{ text: (warden ? LURKING : DEEP_LURKING)[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (heard = here)} />
+      <Narrator title="Something stirs" steps={[{ text: TALES_OF[run.raid]!.lurking[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (heard = here)} />
     {/key}
   {:else if waiting && fight!.intro <= (boss ? RAID.herald : 0) && !(boss && laughing)}
     {#key run.at}
-      <Narrator title={name} steps={boss ? (warden ? KEEPER : DEEP_KEEPER) : [{ text: (warden ? MONSTERS : DEEP_MONSTERS)[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (faced = here)} />
+      <Narrator title={name} steps={boss ? TALES_OF[run.raid]!.keeper : [{ text: TALES_OF[run.raid]!.monsters[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (faced = here)} />
     {/key}
   {/if}
   {#if slain && run.phase === 'gate'}
-    <div class={['arrival', 'after', { spores: !warden }, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
-      <div class="herald" style:--herald="{CHEER}s"><b class="title">Gatekeeper Slain</b><b>{raid.gatekeeper}</b></div>
+    <div class={['arrival', 'after', { spores: run.raid === 1, purple: raid.portal }, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
+      <div class="herald" style:--herald="{CHEER}s"><b class="title">{raid.portal ? 'Portalkeeper' : 'Gatekeeper'} Slain</b><b>{raid.gatekeeper}</b></div>
     </div>
   {/if}
-  {#if painted && boss && run.phase === 'fight' && !waiting && fight && fight.intro > 0 && fight.intro <= RAID.herald}
-    <div class={['arrival', { spores: !warden }, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
-      <div class="herald" style:--herald="{RAID.herald}s"><b class="title over">Gatekeeper</b><b class="name">{raid.gatekeeper}</b><small>of the {raid.name.replace(/^The /, '')}</small></div>
+  {#if boss && run.phase === 'fight' && !waiting && fight && fight.intro > 0 && fight.intro <= RAID.herald}
+    <div class={['arrival', { spores: run.raid === 1, purple: raid.portal, great: raid.portal }, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
+      <div class="herald" style:--herald="{RAID.herald}s">
+        <!-- A Portalkeeper is no gatekeeper: their banner hangs in chains under their crest, and sparks rise from it. -->
+        {#if raid.portal}
+          {#each ['nw', 'ne', 'sw', 'se'] as corner (corner)}<i class={['tether', corner]} style:background-image="url({bindChain})"></i>{/each}
+          <img class="crest-of" src={bindCrest} alt="" />
+          <i class="links top" style:background-image="url({bindChain})"></i><i class="links bottom" style:background-image="url({bindChain})"></i>
+          {#if motion.level === 'full'}
+            {#each { length: 14 }, n}<i class="cinder" style="left:{(n * 37 + 5) % 100}%;--late:{((n * 13) % 29) / 10}s;--long:{1.8 + ((n * 7) % 11) / 8}s;--drift:{((n * 17) % 13) - 6}rem"></i>{/each}
+          {/if}
+        {/if}
+        <b class="title over">{raid.portal ? 'Portalkeeper' : 'Gatekeeper'}</b><b class="name">{raid.gatekeeper}</b><small>of the {raid.name.replace(/^The /, '')}</small>
+      </div>
     </div>
   {/if}
   {#if smitten}
@@ -744,6 +742,7 @@
         {const auto = $derived(!!view.shop.owned.arts && !view.raid.manual.includes(id))}
         <div class="art-of">
         {#if chained(run, id)}{@render chain(id, ARTS[id].name, i + 1)}{/if}
+        {#if snapped.includes(id)}{@render burst()}{/if}
         <button class={['sigil', { ready: raidArtReady(run, id), cooling: left > 0 }]} aria-label={ARTS[id].name} disabled={!raidArtReady(run, id)} onclick={() => act((s) => useRaidArt(s, id))}>
           <span class="orb" style:--cooling="{cooling * 100}%"><SkillIcon {id} />{#if left > 0}<b>{Math.ceil(left)}</b>{/if}</span>
           <span class="tag"><b>{i + 1}</b> {ARTS[id].name}</span>
@@ -762,6 +761,7 @@
         {const id = $derived(run.potions[i])}
         <div class="slot-of" role="presentation" onpointerenter={() => id && play('slosh')}>
         {#if id && chained(run, slotChain(i))}{@render chain(slotChain(i), POTIONS[id].name, i + 4)}{/if}
+        {#if snapped.includes(slotChain(i))}{@render burst()}{/if}
         <button class={['bottle', { drinking: id && (run.effects[id] ?? 0) > 0 }]} aria-label={id ? POTIONS[id].name : 'Empty slot'} disabled={!id || run.phase !== 'fight' || !fight || !raidFighting(fight) || (run.effects[id] ?? 0) > 0} onclick={() => act((s) => drinkPotion(s, i))}>
           {#if id}<img src={flaskOf(id)} alt="" />{:else}<i class="ring-mark" aria-hidden="true"></i>{/if}
           <span class="tag"><b>{i + 4}</b> {id ? POTIONS[id].name.replace(' Potion', '') : ''}</span>
@@ -776,19 +776,45 @@
 
 <!-- Chains over a sword art or a flask: held down, they give way. -->
 {#snippet chain(id: ChainId, name: string, key: number)}
-  <button class="shackled" aria-label="Break the chain on {name}" title="Hold the button or key {key} to break the chain" disabled={!fight || !raidFighting(fight)}
+  <button class={['shackled', motion.level, { pulled: fight?.breaking?.id === id }]} aria-label="Break the chain on {name}" title="Hold the button or key {key} to break the chain" disabled={!fight || !raidFighting(fight)}
     style:--broken="{fight?.breaking?.id === id ? (100 * fight.breaking.time) / RAID.chainSeconds : 0}%"
     onpointerdown={() => wrench(id)} onpointerup={() => wrench(null)} onpointerleave={() => fight?.breaking?.id === id && wrench(null)}>
-    <i></i><i></i><Icon name="lock" size="1.3rem" /><small>Hold {key}</small>
+    <i style:background-image="url({bindChain})"></i><i style:background-image="url({bindChain})"></i><img src={bindLock} alt="" /><small>Hold {key}</small>
   </button>
+{/snippet}
+
+<!-- The links of a burst chain, thrown to all sides. -->
+{#snippet burst()}
+  <span class={['snapped', motion.level]} aria-hidden="true">
+    {#each { length: 8 }, n}<i style="--turn:{n * 45 + 20}deg;background-image:url({bindChain})"></i>{/each}
+  </span>
 {/snippet}
 
 <style>
   .art-of, .slot-of { position: relative; }
-  .shackled { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; min-height: 0; border: 2px solid #7a6a8a; border-radius: 0.5rem; background: linear-gradient(to top, #ff8a2899 var(--broken), #0a0612cc var(--broken)); color: #ffd8a0; overflow: hidden; touch-action: none; }
-  .shackled i { position: absolute; left: -20%; right: -20%; top: 45%; height: 0.55rem; rotate: 35deg; background: repeating-linear-gradient(90deg, #9a92a8 0 0.45rem, #2a2434 0.45rem 0.7rem); box-shadow: 0 2px 3px #000; }
-  .shackled i + i { rotate: -35deg; }
-  .shackled :global(svg), .shackled small { position: relative; filter: drop-shadow(0 0 3px #000); }
+  .shackled { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; padding: 0; min-height: 0; border: 2px solid #7a6a8a; border-radius: 0.5rem; background: linear-gradient(to top, #ff8a2899 var(--broken), #0a0612b3 var(--broken)); color: #ffd8a0; overflow: hidden; touch-action: none; }
+  .shackled i { position: absolute; left: -20%; right: -20%; top: calc(50% - 0.55rem); height: 1.1rem; rotate: 33deg; background-size: auto 100%; image-rendering: pixelated; filter: drop-shadow(0 3px 2px #000); }
+  .shackled i + i { rotate: -33deg; }
+  .shackled img { position: relative; width: 2.1rem; image-rendering: pixelated; filter: drop-shadow(0 0 4px #000); }
+  .shackled small { position: relative; filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 3px #000); }
+  /* Under the pull the links glow and the lock strains. */
+  .shackled.pulled { border-color: #ff9420; }
+  .shackled.pulled i { filter: drop-shadow(0 0 4px #ff9420) sepia(0.5) saturate(2.2); }
+  .shackled.full i { animation: clamp-on 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+  .shackled.full img { animation: lock-on 0.55s ease-out both; }
+  .shackled.full.pulled i, .shackled.full.pulled img { animation: rattle 0.09s linear infinite alternate; }
+  .shackled.reduced i, .shackled.reduced img { animation: fade-on 0.3s ease-out both; }
+  @keyframes clamp-on { from { scale: 1.8 1; opacity: 0; } }
+  @keyframes lock-on { 0%, 50% { scale: 0; } 75% { scale: 1.3; } }
+  @keyframes rattle { from { translate: -2px 1px; } to { translate: 2px -1px; } }
+  @keyframes fade-on { from { opacity: 0; } }
+  .snapped { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+  .snapped i { position: absolute; left: calc(50% - 0.8rem); top: calc(50% - 0.5rem); width: 1.6rem; height: 1rem; background-size: auto 100%; image-rendering: pixelated; }
+  .snapped.full i { animation: links-fly 0.65s ease-out both; }
+  .snapped.reduced { border-radius: 0.5rem; background: #ffb060; animation: flash-off 0.5s ease-out both; }
+  .snapped.reduced i, .snapped.minimal i { display: none; }
+  @keyframes links-fly { from { transform: rotate(var(--turn)) translateX(0.5rem); filter: brightness(2.5) drop-shadow(0 0 5px #ff9420); } to { transform: rotate(var(--turn)) translateX(5rem) rotate(200deg); opacity: 0; } }
+  @keyframes flash-off { from { opacity: 0.8; } to { opacity: 0; } }
   .place-2.portal { background: radial-gradient(ellipse at 50% 60%, #5a1ea0 0, #1c0838 45%, #020006 100%); }
   .crest.greater.portal { background: radial-gradient(50% 50% at 50% 50%, #3a0a68f2 0, #2a0850d9 35%, #1a053870 68%, #10002800 100%); }
   .crest.portal h3.greater { color: #c56bff; text-shadow: -3px -3px 0 #12001f, 0 -3px 0 #12001f, 3px -3px 0 #12001f, -3px 0 0 #12001f, 3px 0 0 #12001f, -3px 3px 0 #12001f, 0 3px 0 #12001f, 3px 3px 0 #12001f, 0 0 26px #a020ff; }
@@ -822,6 +848,21 @@
   h3 { font-size: 1.6rem; }
   /* A bright orange with a black edge all round, so that it stands clear of the red behind it. */
   h3.greater { color: #ffa326; font-size: 2.7rem; letter-spacing: 0.04em; text-shadow: -3px -3px 0 #160200, 0 -3px 0 #160200, 3px -3px 0 #160200, -3px 0 0 #160200, 3px 0 0 #160200, -3px 3px 0 #160200, 0 3px 0 #160200, 3px 3px 0 #160200, 0 7px 0 #000a; }
+  /* A Portalkeeper's name is held in iron. Only turning and opacity move, which costs next to nothing. */
+  h3.keeper { position: relative; text-transform: uppercase; }
+  .crest.portal h3.greater.keeper { font-size: 3.2rem; letter-spacing: 0.14em; margin-right: -0.14em; }
+  .keeper::before { content: ''; position: absolute; z-index: -1; inset: -1.2rem -5rem; background: radial-gradient(closest-side, #b040ff99, #0000); }
+  .wing { position: absolute; z-index: 2; top: 50%; right: calc(100% + 1.2rem); width: 12rem; height: 4.5rem; margin-top: -2.4rem; pointer-events: none; }
+  .wing.right { right: auto; left: calc(100% + 1.2rem); scale: -1 1; }
+  .wing img { position: absolute; left: 0; top: 0; width: 100%; image-rendering: pixelated; }
+  .wing img.dangle { left: 4.4rem; top: 2.9rem; width: 1.5rem; transform-origin: 50% 0; }
+  .wing .eye { position: absolute; left: 8.75rem; top: 1.25rem; width: 2.5rem; height: 2.5rem; background: radial-gradient(closest-side, #f0d8ff, #b040ff99 35%, #0000); opacity: 0.6; }
+  .keeper.full::before, .keeper.full .eye { animation: smoulder 2.4s ease-in-out infinite alternate; }
+  .keeper.full .dangle { animation: dangle 1.7s ease-in-out infinite alternate; }
+  .keeper.full .right .dangle { animation-delay: -0.9s; }
+  .keeper.reduced .eye { animation: smoulder 3.5s ease-in-out infinite alternate; }
+  @keyframes smoulder { from { opacity: 0.35; } to { opacity: 1; } }
+  @keyframes dangle { from { rotate: -14deg; } to { rotate: 14deg; } }
   .crest { display: contents; }
   .crest.greater { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; width: min(96rem, 100%); padding: 0.4rem 0 1.6rem; margin: -3.4rem 0 -1.4rem; background: radial-gradient(50% 50% at 50% 50%, #e0180cf2 0, #b00c0ad9 35%, #80000870 68%, #5a000000 100%); }
   /* As wide as leaves the map free on the right, and the same on the left to stay in the middle. */
@@ -936,6 +977,54 @@
   .spores .herald b { color: #f4ffc4; text-shadow: 0 0 18px #c8f02a, 0 3px 4px #000; }
   .spores .herald b.title { color: #f4ffc4; text-shadow: 0 0 22px #c8f02a, 0 4px 0 #101602, 0 0 4px #000; }
   /* After the fight it stands higher, so that the opening gate is seen below it. */
+  .purple .herald { background: linear-gradient(90deg, #0000, #12041ff2 20% 80%, #0000); border-color: #a850ff; }
+  .purple .herald::before { background: linear-gradient(0deg, #a850ff99, #4a128a2e 45%, #0000); }
+  .purple .herald::after { background: linear-gradient(180deg, #a850ff99, #4a128a2e 45%, #0000); }
+  .purple .herald small { color: #d8b8ff; }
+  .purple .herald b { color: #ecd8ff; text-shadow: 0 0 18px #a850ff, 0 3px 4px #000; }
+  .purple .herald b.title { color: #c56bff; text-shadow: 0 0 22px #a020ff, 0 4px 0 #12001f, 0 0 4px #000; }
+  /* The Portalkeeper's own banner. Much of it moves at once over a moving picture, so it is made of what costs little:
+     no filters, masks or blurred shadows, and only places and opacity change. Glows are gradients that stand still. */
+  .great::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 50%, #0000 20%, #05000cd9 85%); will-change: transform; }
+  .great .herald { padding: 4.2rem 4rem 2rem; border-block: 0; background: radial-gradient(50% 75% at 50% 58%, #5a12a0 0, #0000 100%), linear-gradient(90deg, #0000, #0d0218 12% 88%, #0000); }
+  .great .herald::before, .great .herald::after { height: 9rem; mask-image: none; }
+  .great .herald::before { background: radial-gradient(50% 100% at 50% 100%, #a850ff99, #0000); }
+  .great .herald::after { background: radial-gradient(50% 100% at 50% 0, #a850ff99, #0000); }
+  .great .herald b.title.over { font-size: 3.4rem; letter-spacing: 0.6em; margin-right: -0.6em; text-shadow: 0 4px 0 #12001f; }
+  .great .herald b.name { font-size: 8rem; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.1em; color: #fff; -webkit-text-stroke: 10px #16022a; paint-order: stroke fill; text-shadow: 0 7px 0 #7a20d0; }
+  .great .herald small { display: flex; align-items: center; justify-content: center; gap: 1.2rem; font-size: 1.3rem; }
+  .great .herald small::before, .great .herald small::after { content: ''; width: 14rem; height: 3px; background: linear-gradient(90deg, #0000, #c56bff); }
+  .great .herald small::after { scale: -1 1; }
+  .crest-of { position: absolute; z-index: 1; bottom: calc(100% - 4.6rem); left: 50%; width: 36rem; margin-left: -18rem; image-rendering: pixelated; pointer-events: none; }
+  .links { position: absolute; left: 10%; right: 10%; height: 2.2rem; background-size: auto 100%; image-rendering: pixelated; }
+  .links.top { top: -1.1rem; }
+  .links.bottom { bottom: -1.1rem; }
+  /* Four chains haul the banner taut into the corners of the screen. */
+  .tether { position: absolute; z-index: -1; width: 46vw; height: 2.6rem; background-size: auto 100%; image-rendering: pixelated; }
+  .tether.nw, .tether.sw { left: -6vw; transform-origin: right center; }
+  .tether.ne, .tether.se { right: -6vw; transform-origin: left center; }
+  .tether.nw, .tether.ne { top: 0; }
+  .tether.sw, .tether.se { bottom: 0; }
+  .tether.nw, .tether.se { rotate: 24deg; }
+  .tether.ne, .tether.sw { rotate: -24deg; }
+  .tether.nw, .tether.sw { translate: -8vw 0; }
+  .tether.ne, .tether.se { translate: 8vw 0; }
+  .cinder { position: absolute; will-change: transform, opacity; bottom: -1rem; width: 1.2rem; height: 1.2rem; background: radial-gradient(#f0d8ff 18%, #a020ff99 40%, #0000 70%); opacity: 0; animation: cinder var(--long) var(--late) linear infinite; }
+  @keyframes cinder { 15% { opacity: 1; } to { opacity: 0; transform: translate(var(--drift), -22rem); } }
+  /* It all comes crashing together, and shakes once more as the Jailer screams. */
+  .great.lively .herald { will-change: translate, opacity; animation: fade-in-out var(--herald) both, banner-quake 0.5s 1.4s linear, banner-quake 0.5s 2.2s linear 4; }
+  .great.lively .links, .great.lively .tether, .great.lively .crest-of, .great.lively .name { will-change: transform, translate, opacity; }
+  .great.lively .links.top { animation: haul-left 0.5s 0.25s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .great.lively .links.bottom { animation: haul-right 0.5s 0.25s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .great.lively .tether { animation: taut 0.45s 0.15s ease-out both; }
+  .great.lively .crest-of { animation: crest-drop 0.6s 0.5s cubic-bezier(0.5, 0, 0.7, 1.5) both; }
+  .great.lively .name { animation: name-slam 0.45s 1s cubic-bezier(0.3, 0, 0.5, 1.4) both; }
+  @keyframes haul-left { from { opacity: 0; translate: -60vw 0; } }
+  @keyframes haul-right { from { opacity: 0; translate: 60vw 0; } }
+  @keyframes taut { from { opacity: 0; scale: 0 1; } }
+  @keyframes crest-drop { from { opacity: 0; translate: 0 -18rem; } }
+  @keyframes name-slam { from { opacity: 0; transform: scale(1.8); } }
+  @keyframes banner-quake { 0%, 100% { translate: 0 0; } 20% { translate: -9px 5px; } 40% { translate: 8px -6px; } 60% { translate: -5px -3px; } 80% { translate: 4px 3px; } }
   .arrival.after { place-items: start center; padding-top: 16vh; }
   .lively .herald { animation: herald var(--herald) ease-out both; }
   .gentle .herald { animation: fade-in-out var(--herald) both; }
@@ -1003,7 +1092,14 @@
   @keyframes smitten { from { opacity: 1; } to { opacity: 0; } }
   @keyframes quake { 0%, 100% { translate: 0 0; } 15% { translate: -18px 10px; } 30% { translate: 16px -12px; } 45% { translate: -12px -8px; } 60% { translate: 10px 7px; } 80% { translate: -5px 3px; } }
   @keyframes close { from { transform: scale(4.2); opacity: 0.8; } 20%, to { opacity: 1; } to { transform: scale(1); } }
-  .held { position: absolute; inset: 0.4rem; border-radius: 50%; background: var(--gold); opacity: 0.7; }
+  /* A blow that is held through looks like no other: larger, violet, and it says what to do. */
+  .targets .target.hold { scale: 1.45; border-color: #d8b0ff; background: radial-gradient(circle, #5a1ea0, #14042a 72%); }
+  .held { position: absolute; inset: 0.3rem; border-radius: 50%; background: var(--gold); opacity: 0.85; animation: fill linear both; }
+  @keyframes fill { from { transform: scale(0.1); } }
+  .word { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; font-size: 1.5rem; font-weight: 900; line-height: 1; text-transform: uppercase; color: #fff; -webkit-text-stroke: 5px #12001f; paint-order: stroke fill; }
+  .word.go { background: #12001fee; border-radius: 50%; color: #ffd23a; opacity: 0; animation: flash-gold linear; }
+  .full .target.hold:not(.holding) .word { animation: press 0.4s ease-in-out infinite alternate; }
+  @keyframes press { to { scale: 0.8; } }
   .grade { position: absolute; top: 45%; left: 0; right: 0; text-align: center; font-size: 2.2rem; font-weight: 900; text-shadow: 0 3px 8px #000; animation: fade 1.2s both; pointer-events: none; }
   .grade.perfect { color: var(--gold); }
   .grade.miss { color: #ff5a6a; }

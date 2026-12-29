@@ -1,4 +1,4 @@
-<!-- The raids to come: nothing to play yet, only the promise of something terrible behind a chained gate. -->
+<!-- The way into the raids, before a gate that stays chained until the player is far enough up. -->
 <script lang="ts">
   import { canRaid, enterRaid, raidStarts, raidsOpen } from '../game/raid';
   import { RAIDS } from '../game/raidContent';

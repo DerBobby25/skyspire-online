@@ -8,17 +8,22 @@
     coins: string; xp: string; onclose: () => void;
   } = $props();
 
-  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering}/{gameover,deepgameover,ash,spores}.png', { eager: true, query: '?url', import: 'default' }))
+  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering,abyss}/{gameover,deepgameover,abyssgameover,ash,spores,motes}.png', { eager: true, query: '?url', import: 'default' }))
     .map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
-  let deep = $derived(raid === 1);
+  const LANDS = [
+    { picture: 'gameover', fall: 'ash', word: 'The dead keep what they take.' },
+    { picture: 'deepgameover', fall: 'spores', word: 'No one is left behind.' },
+    { picture: 'abyssgameover', fall: 'motes', word: 'Now you need never climb again.' },
+  ];
+  let land = $derived(LANDS[raid]!);
 </script>
 
-<div class={['over', { deep }, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']} role="dialog" aria-label="Game over">
-  <img src={files[deep ? 'deepgameover' : 'gameover']} alt="" />
-  {#if motion.level === 'full'}<span class="fall" style:background-image="url({files[deep ? 'spores' : 'ash']})"></span>{/if}
+<div class={['over', { deep: raid === 1, abyss: raid === 2 }, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']} role="dialog" aria-label="Game over">
+  <img src={files[land.picture]} alt="" />
+  {#if motion.level === 'full'}<span class="fall" style:background-image="url({files[land.fall]})"></span>{/if}
   <div class="head">
     <b>Game Over</b>
-    <em>{deep ? 'No one is left behind.' : 'The dead keep what they take.'}</em>
+    <em>{land.word}</em>
   </div>
   <div class="tally">
     <p>You fell at step {step} of {steps} in {name}.{beaten ? ` Gatekeepers beaten: ${beaten}.` : ''}</p>
@@ -30,6 +35,7 @@
 <style>
   .over { --tint: #ff5030; --pale: #ffd8cc; position: fixed; inset: 0; z-index: 41; overflow: hidden; background: #000; }
   .over.deep { --tint: #c8f02a; --pale: #f4ffc4; }
+  .over.abyss { --tint: #a850ff; --pale: #ecd8ff; }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; image-rendering: pixelated; }
   .fall { position: absolute; inset: 0; background-size: 1920px 1080px; image-rendering: pixelated; pointer-events: none; }
   .head, .tally { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center; text-shadow: 0 2px 8px #000, 0 0 4px #000; }

@@ -211,4 +211,152 @@ function penitent(c, f) {
   motes(c, [[CX - 88, 66], [CX + 86, 50], [CX - 62, 24], [CX + 54, 18]], f, '#ff7a14', '#ffe08a');
 }
 
-build('abyss', [['ghoul', ghoul, 200, 168], ['warder', warder, 200, 168], ['stalker', stalker, 200, 168], ['penitent', penitent, 200, 168]]);
+/** A key of the Jailer's: its bow at (x, y), pointing towards `angle`. */
+function key(c, x, y, len, angle, colors = BRASS) {
+  const dx = Math.cos(angle), dy = Math.sin(angle), at = (l, w = 0) => [x + dx * len * l - dy * w, y + dy * len * l + dx * w];
+  c.ellipse(...at(0), len * 0.18, len * 0.18, colors, { tex: 0.4 });
+  c.ellipse(...at(0), len * 0.08, len * 0.08, IRON, { edge: false });
+  c.tube([at(0.16), at(0.4), at(0.7), at(1)], len * 0.06, len * 0.06, colors);
+  for (const l of [0.78, 0.94]) c.tube([at(l), at(l, len * 0.1), at(l, len * 0.14), at(l, len * 0.2)], len * 0.045, len * 0.045, colors);
+}
+const glow = (c, x, y, r, color, strength) => { for (let i = 1; i <= 6; i++) c.glow(x, y, (r * i) / 6, color, strength); };
+/** A straight run of chain that hangs through by `sag`. */
+const run = (c, x0, y0, x1, y1, size, sag = 0, hot = 0) => chain(c, [[x0, y0], [(x0 + x1) / 2, (y0 + y1) / 2 + sag * 2], [x1, y1]], size, IRON, hot);
+
+/**
+ * The Jailer, as wide as the whole field, in his four shapes: hooded with his chains drawn taut; a lantern lost and the
+ * mask split; the chains torn from their anchors and swung as whips; and last with his breast burst open, the portal
+ * burning in it and the powers of the two keepers before him circling.
+ */
+function jailer(c, f, phase) {
+  const CX = 240, s = wave(f, 1), b = Math.round(wave(f) * (2 + phase * 0.6)), turn = (f / 4) * Math.PI * 2;
+  const loose = phase >= 2, burst = phase === 3;
+  c.glow(CX, 120 + b, 170, '#a850ff', 0.1 + phase * 0.03);
+  // The chains: to the four ends of the world, until he tears them off.
+  for (const d of [-1, 1]) {
+    const hx = CX + d * 154, hy = 140 + b;
+    for (const [i, ey, sag] of [[0, 8, 14], [1, 118, 10]]) {
+      const edge = CX + d * 244;
+      if (!loose) run(c, hx, hy, edge, ey, 7, sag + wave(f, i * 2 + d) * 2.5, phase ? 11 + i + d : 0);
+      else {
+        // Each lashes about on its own.
+        const lash = wave(f, i * 2 + d * 1.5);
+        chain(c, [[hx, hy], [CX + d * (206 + wave(f, i + d) * 14), hy + (i ? 70 : -96) + lash * 16], [CX + d * (226 - i * 26) + lash * 10, (i ? 236 : 22) + wave(f, i + 2) * 12]], 7, IRON, 20 + i * 3 + d);
+      }
+    }
+  }
+  // The cloak.
+  const hem = [[392, 262], [334, 240], [316, 268], [278, 236], [240, 266], [202, 236], [164, 268], [146, 240], [88, 262]].map(([x, y], i) => [x + wave(f, i) * (3 + phase), y + (i % 2 ? wave(f, i + 1) * 2 : 0)]);
+  c.poly([[132, 96 + b], [348, 96 + b], [372, 150], [356, 200], ...hem, [124, 200], [108, 150]], ROBE, { round: 18, tex: 0.9, grain: 7, seed: 2 });
+  for (let i = 0; i < 12; i++) c.line(150 + i * 16, 150 + noise(i, 4) * 20, 140 + i * 18 + noise(i, 5) * 8 + wave(f, i) * 2, 236 + noise(i, 6) * 18, '#08060e', 200);
+  for (const d of [-1, 1]) {
+    const hx = CX + d * 154, y = b;
+    c.tube([[CX + d * 92, 112 + y], [CX + d * 142, 100 + y], [CX + d * 172, 122 + y], [hx, 140 + y]], 23, 15, SKIN, { tex: 0.7, grain: 4 });
+    for (const [px, py] of [[CX + d * 130, 108], [CX + d * 156, 122]]) c.tube([[px - 6, py - 14 + y], [px - 2, py - 6 + y], [px + 2, py + 8 + y], [px + 6, py + 16 + y]], 4.5, 4.5, IRON);
+    c.ellipse(hx, 142 + y, 19, 17, SKIN, { tex: 0.6 });
+    for (let i = 0; i < 4; i++) c.tube([[hx - 14, 132 + i * 7 + y], [hx - 4, 130 + i * 7 + y], [hx + 6, 131 + i * 7 + y], [hx + 14, 134 + i * 7 + y]], 3.6, 3, SKIN, { bias: 0.1 });
+    c.tube([[hx - d * 20, 130 + y], [hx - d * 16, 138 + y], [hx - d * 16, 148 + y], [hx - d * 20, 156 + y]], 5, 5, IRON);
+    // A lantern with a soul in it under each shoulder; the right one is lost after the first shape.
+    const lx = CX + d * 122 + wave(f, d) * 4;
+    if (d < 0 || phase === 0) {
+      run(c, CX + d * 122, 116 + y, lx, 168 + y, 3.4);
+      glow(c, lx, 180 + y, 26, '#a850ff', 0.1 + s * 0.02);
+      c.ellipse(lx, 180 + y, 8, 11, VOID, { flat: 0.8, edge: false });
+      for (const k of [-8, -3, 3, 8]) c.tube([[lx + k * 0.7, 168 + y], [lx + k * 1.1, 175 + y], [lx + k * 1.1, 185 + y], [lx + k * 0.7, 192 + y]], 0.8, 0.8, IRON);
+      for (const py of [167, 192]) c.poly([[lx - 9, py + y], [lx + 9, py + y], [lx + 7, py + 4 + y], [lx - 7, py + 4 + y]], IRON, { round: 1.5, bias: 0.2 });
+    } else run(c, CX + d * 122, 116 + y, CX + d * 122 + wave(f, 2) * 9, 146 + y, 3.4);
+    // Shoulders of three plates lapping, a face of iron set into each.
+    const at = (u, v) => [CX + d * u, v + y];
+    for (let i = 0; i < 4; i++) spike(c, ...at(70 + i * 20, 76 + i * 5), 270 + d * (8 + i * 12), 30 - i * 3 + phase * 3, 7, IRON, { bias: 0.1 });
+    for (const [lift, out, bias] of [[24, 16, -0.08], [12, 8, 0.04], [0, 0, 0.16]]) {
+      c.poly([at(52, 88 + lift), at(74, 68 + lift), at(108 + out, 66 + lift), at(138 + out, 84 + lift), at(150 + out, 108 + lift), at(128 + out, 102 + lift), at(104, 106 + lift), at(76, 100 + lift), at(54, 108 + lift)], IRON, { round: 9, tex: 0.6, grain: 4, seed: d + 3 + lift, bias });
+      c.line(...at(75, 70 + lift), ...at(108 + out, 68 + lift), '#9a9ab4');
+      c.line(...at(108 + out, 68 + lift), ...at(137 + out, 85 + lift), '#9a9ab4');
+      for (const u of [66, 92, 118]) c.ellipse(...at(u, 97 + lift), 2, 2, BRASS, { bias: 0.3 });
+    }
+    c.ellipse(...at(96, 84), 9, 10, IRON, { tex: 0.5, bias: 0.25 });
+    for (const e of [-3.5, 3.5]) c.glow(CX + d * 96 + e, 82 + y, 3.5 + s, burst ? '#a850ff' : '#ff7a14', 0.9);
+    c.line(CX + d * 96 - 4, 89 + y, CX + d * 96 + 4, 89 + y, '#050508');
+  }
+  // The breast: a cage of ribs in iron, and behind it a lock for a heart.
+  const Y = 138 + b;
+  c.ellipse(CX, Y + 2, 50, 56, ROBE, { tex: 0.6, bias: -0.1 });
+  if (burst) {
+    glow(c, CX, Y, 100 + s * 8, '#a850ff', 0.1);
+    c.ellipse(CX, Y, 36 + s * 2, 42 + s * 2, VOID, { edge: false, flat: 0.85, tex: 1.2, grain: 7 });
+    for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 20; i++) {
+      const t = i / 20, a = arm * 1.5708 + t * 3 + turn / 4, d = t * 34;
+      c.glow(CX + Math.cos(a) * d, Y + Math.sin(a) * d * 1.15, 3 + t * 3, '#ffffff', 0.16 * (1 - t * 0.6));
+    }
+    c.ellipse(CX, Y, 11 + s * 2, 13 + s * 2, ramp('#e8c8ff', '#f4e8ff', '#ffffff'), { edge: false });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * 6.2832 + turn / 16, far = 60 + noise(i, 8) * 40 + wave(f, i) * 8;
+      c.line(CX + Math.cos(a) * 30, Y + Math.sin(a) * 36, CX + Math.cos(a) * far, Y + Math.sin(a) * far, '#e8c8ff', 150);
+    }
+    for (const d of [-1, 1]) for (let i = 0; i < 4; i++) c.tube([[CX + d * 46, Y - 30 + i * 20], [CX + d * 58, Y - 34 + i * 21], [CX + d * 70, Y - 30 + i * 24], [CX + d * (74 + wave(f, i)), Y - 40 + i * 27]], 4.6, 1.4, IRON, { bias: 0.15 });
+  } else {
+    // From the third shape on the ribs stand open down the middle.
+    const gap = loose ? 12 : 3;
+    if (loose) { glow(c, CX, Y, 46, '#a850ff', 0.12 + s * 0.03); c.ellipse(CX, Y, 13, 44, VOID, { edge: false, flat: 0.8, tex: 1 }); }
+    for (let i = 0; i < 5; i++) for (const d of [-1, 1]) c.tube([[CX + d * 46, Y - 34 + i * 18], [CX + d * 34, Y - 20 + i * 18], [CX + d * (16 + gap), Y - 18 + i * 18], [CX + d * gap, Y - 24 + i * 18]], 4.6, 3, IRON, { bias: 0.12 });
+    if (!loose) c.tube([[CX, Y - 38], [CX, Y - 8], [CX, Y + 22], [CX, Y + 58]], 4.4, 4.4, IRON);
+    glow(c, CX, Y, 34, '#ff7a14', 0.09 + phase * 0.03 + s * 0.02);
+    c.tube([[CX - 9, Y - 2], [CX - 9, Y - 20], [CX + 9, Y - 20], [CX + 9, Y - 2]], 3, 3, BRASS);
+    c.poly([[CX - 14, Y - 4], [CX + 14, Y - 4], [CX + 16, Y + 16], [CX, Y + 22], [CX - 16, Y + 16]], BRASS, { round: 6, tex: 0.5 });
+    c.ellipse(CX, Y + 5, 3.4, 3.4, HOT, { edge: false });
+    c.poly([[CX - 1.4, Y + 6], [CX + 1.4, Y + 6], [CX + 3, Y + 15], [CX - 3, Y + 15]], HOT, { edge: false, round: 1 });
+    if (phase) for (const [x0, y0, x1, y1] of [[-13, -2, -4, 6], [-4, 6, -9, 14], [6, 18, 3, 10], [3, 10, 12, 4]]) { c.line(CX + x0, Y + y0, CX + x1, Y + y1, '#fff4c0'); c.line(CX + x0 + 1, Y + y0, CX + x1 + 1, Y + y1, '#ff9420'); }
+  }
+  // The belt, and a great ring of keys at each hip.
+  run(c, 180, 190 + b, 300, 190 + b, 6, 14);
+  for (const d of [-1, 1]) {
+    const sway = wave(f, d * 1.3), x = CX + d * 44 + sway * 5, y = 214 + b;
+    run(c, CX + d * 44, 196 + b, x, y - 10, 4);
+    const ring = Array.from({ length: 25 }, (_, a) => [x + Math.cos((a / 24) * 6.2832) * 11, y + Math.sin((a / 24) * 6.2832) * 11]);
+    for (let a = 0; a < 24; a++) c.tube([ring[a], ring[a], ring[a + 1], ring[a + 1]], 1.8, 1.8, BRASS);
+    for (let i = -1; i <= 1; i++) key(c, x + i * 11, y + 14 - Math.abs(i) * 4, 32 - Math.abs(i) * 5, 1.5708 - i * 0.34 - sway * 0.12);
+  }
+  // The hood, and in it a face of iron.
+  const h = b * 1.3;
+  c.poly([[240, 18 + h], [268, 34 + h], [282, 68 + h], [278, 104 + h], [258, 96 + h], [240, 106 + h], [222, 96 + h], [202, 104 + h], [198, 68 + h], [212, 34 + h]], ROBE, { round: 14, tex: 0.6, grain: 5, seed: 6, bias: 0.15 });
+  c.ellipse(CX, 66 + h, 25, 32, BLACK, { edge: false });
+  c.poly([[223, 54 + h], [240, 46 + h], [257, 54 + h], [255, 80 + h], [240, 94 + h], [225, 80 + h]], IRON, { round: 7, tex: 0.6 });
+  c.line(CX, 48 + h, CX, 92 + h, '#050508');
+  for (const d of [-1, 1]) {
+    glow(c, CX + d * 9, 63 + h, (burst ? 20 : 11 + phase) + s * 2, burst ? '#a850ff' : '#ff7a14', 0.18);
+    c.poly([[CX + d * 3, 63 + h], [CX + d * 14, 58 + h - phase], [CX + d * 13, 65 + h], [CX + d * 5, 67 + h]], burst ? VOID : HOT, { edge: false, round: 1, bias: 0.4 });
+  }
+  for (let i = -2; i <= 2; i++) c.line(CX + i * 4.6, 76 + h, CX + i * 4, 86 + h, '#050508');
+  if (phase) for (const [x0, y0, x1, y1] of [[252, 50, 246, 62], [246, 62, 252, 72], [246, 62, 240, 66]]) { c.line(x0, y0 + h, x1, y1 + h, burst ? '#e8c8ff' : '#ffc040'); }
+  // The crown is keys that stand upright; at the last they glow.
+  for (let i = -3; i <= 3; i++) key(c, CX + i * 10, 32 + Math.abs(i) * 3 + h - (burst ? 4 + wave(f, i) * 3 : 0), 30 - Math.abs(i) * 3, -1.5708 + i * 0.17, burst ? HOT : BRASS);
+  if (burst) {
+    // Lengths of burst chain, adrift about him.
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * 6.2832 + 0.2 + wave(f, i) * 0.04, far = 160 + noise(i, 70) * 60 + wave(f, i + 1) * 8, long = 16 + noise(i, 71) * 18;
+      const x = CX + Math.cos(a) * far, y = 130 + Math.sin(a) * far * 0.55;
+      run(c, x, y, x + Math.cos(a + 0.5) * long, y + Math.sin(a + 0.5) * long, 3.6 + noise(i, 72) * 2, 3, i + 3);
+    }
+    // The bell of the first keeper and the spores of the second, called back.
+    for (const [d, color, core] of [[-1, '#4ae892', '#e8fff0'], [1, '#c8f02a', '#fcffd0']]) {
+      const x = CX + d * 112, y = 40 + wave(f, d * 2) * 7;
+      glow(c, x, y, 34, color, 0.14);
+      if (d < 0) {
+        c.poly([[x - 7, y - 10], [x + 7, y - 10], [x + 10, y + 6], [x + 15, y + 11], [x - 15, y + 11], [x - 10, y + 6]], BRASS, { round: 6, tex: 0.5 });
+        c.ellipse(x, y + 14, 3, 3, BRASS);
+      } else for (let i = 0; i < 9; i++) {
+        const a = turn / 3 + i * 0.7, r = i ? 6 + (i % 3) * 5 : 0;
+        c.ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r, i ? 3 : 8, i ? 3 : 8, ramp('#2a4408', '#4e760c', '#86b01c', '#d8f050'), { flat: 0.5 });
+      }
+      c.glow(x, y, 9, core, 0.5);
+    }
+  }
+  for (let i = 0; i < 14 + phase * 12; i++) {
+    const x = 20 + noise(i, 90) * 440 + wave(f, i) * 3, y = 240 - ((noise(i, 91) * 220 + f * 14) % 220), hot = i % 3 === 0;
+    c.glow(x, y, 3, hot ? '#ff7a14' : '#a850ff', 0.55);
+    c.dot(x, y, hot ? '#ffe08a' : '#e8c8ff');
+  }
+}
+
+build('abyss', [['ghoul', ghoul, 200, 168], ['warder', warder, 200, 168], ['stalker', stalker, 200, 168], ['penitent', penitent, 200, 168]], 4 / 3);
+build('abyss', ['', '2', '3', '4'].map((n, phase) => [`jailer${n}`, (c, f) => jailer(c, f, phase), 480, 270]), 4 / 3);

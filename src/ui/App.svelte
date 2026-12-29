@@ -367,11 +367,14 @@
 
   function watchRaid() {
     const phase = gatekeeper(game);
-    if (phase > facingGatekeeper) play(game.raid.run!.raid === 0 ? (['bellwarden', 'phase1', 'phase2'] as const)[phase]! : (['shepherd', 'shepherd1', 'shepherd2'] as const)[phase]!);
-    else if (phase === -1 && facingGatekeeper >= 0 && game.raid.run?.phase === 'gate') play('gate');
+    // Each keeper is heard arriving and changing shape; the third has one phase more.
+    const cries = [['bellwarden', 'phase1', 'phase2'], ['shepherd', 'shepherd1', 'shepherd2'], ['jailer', 'jailer2', 'jailer3', 'jailer4']] as const;
+    const cry = phase > facingGatekeeper ? cries[game.raid.run!.raid]?.[phase] : undefined;
+    if (cry) play(cry);
+    if (phase === -1 && facingGatekeeper >= 0 && game.raid.run?.phase === 'gate') play(game.raid.run.raid === 2 ? 'portalopen' : 'gate');
     facingGatekeeper = phase;
     const result = game.raid.run?.result;
-    if (result && !raidOver) play(result.outcome === 'left' ? 'boss' : game.raid.run!.raid === 1 ? 'deepover' : 'gameover');
+    if (result && !raidOver) play(result.outcome === 'left' ? 'boss' : (['gameover', 'deepover', 'abyssover'] as const)[game.raid.run!.raid]!);
     raidOver = !!result;
   }
 
@@ -499,8 +502,9 @@
     // On the sprites' clock, so that the numbers change in the same frames.
     const stopLoop = every(100, () => {
       const now = performance.now();
-      // Nothing happens while the player reads or fills in a dialog.
-      if (leaving || document.querySelector('dialog[open]')) {
+      // Nothing happens while the player reads or fills in a dialog. Nor does a raid's fight go on behind the loading
+      // screen: its screen, which holds it for what is told before it, is not there yet.
+      if (leaving || (warming && game.raid.run?.phase === 'fight') || document.querySelector('dialog[open]')) {
         last = now;
         return;
       }

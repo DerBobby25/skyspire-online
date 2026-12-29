@@ -6,11 +6,12 @@
 
   let { name, number, motto, onclose }: { name: string; number: number; motto: string; onclose: () => void } = $props();
 
-  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering}/{splash,deepsplash,ash,ashnear,spores}.png', { eager: true, query: '?url', import: 'default' }))
+  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering,abyss}/{splash,deepsplash,abysssplash,ash,ashnear,spores,motes}.png', { eager: true, query: '?url', import: 'default' }))
     .map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
   const art = (file: string) => files[file]!;
-  /** Ash falls on the first land; in the deep, spores hang about. */
-  let deep = $derived(number === 1);
+  /** Ash falls on the first land; in the deep spores hang about, in the abyss sparks. */
+  const LANDS = [['splash', 'ash'], ['deepsplash', 'spores'], ['abysssplash', 'motes']] as const;
+  let land = $derived(LANDS[number]!);
   /** How long it stands if nobody moves on, in seconds; its theme is as long. */
   const STAYS = 11;
   const ROMAN = ['I', 'II', 'III'];
@@ -36,11 +37,11 @@
   });
 </script>
 
-<button class={['splash', motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '', { leaving }]} style:--stays="{STAYS}s" onclick={leave} {@attach (node) => node.focus()}>
-  <img src={art(deep ? 'deepsplash' : 'splash')} alt="" />
+<button class={['splash', { abyss: number === 2 }, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '', { leaving }]} style:--stays="{STAYS}s" onclick={leave} {@attach (node) => node.focus()}>
+  <img src={art(land[0])} alt="" />
   {#if motion.level === 'full'}
-    <span class="ash" style:background-image="url({art(deep ? 'spores' : 'ash')})"></span>
-    {#if !deep}<span class="ash near" style:background-image="url({art('ashnear')})"></span>{/if}
+    <span class="ash" style:background-image="url({art(land[1])})"></span>
+    {#if number === 0}<span class="ash near" style:background-image="url({art('ashnear')})"></span>{/if}
   {/if}
   <span class="words">
     <small>Raid {ROMAN[number]}</small>
@@ -58,6 +59,8 @@
   .words { position: absolute; left: 0; right: 0; bottom: 9vh; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
   small { color: #a8f0c8; font-size: 1.4rem; letter-spacing: 0.6em; margin-right: -0.6em; text-transform: uppercase; text-shadow: 0 2px 8px #000; }
   b { font-size: clamp(3rem, 7vw, 7.5rem); font-weight: 400; line-height: 1; letter-spacing: 0.14em; margin-right: -0.14em; text-transform: uppercase; color: #e4fff0; text-shadow: 0 0 28px #3cff94, -4px 0 0 #03140a, 4px 0 0 #03140a, 0 -4px 0 #03140a, 0 8px 0 #03140a; }
+  .abyss small { color: #d8b8ff; }
+  .abyss b { color: #ecd8ff; text-shadow: 0 0 28px #a020ff, -4px 0 0 #12001f, 4px 0 0 #12001f, 0 -4px 0 #12001f, 0 8px 0 #12001f; }
   em { color: #ffe29a; font-size: 1.3rem; font-style: normal; letter-spacing: 0.2em; text-shadow: 0 2px 8px #000, 0 0 4px #000; }
   .hint { position: absolute; right: 2rem; bottom: 1.5rem; color: #9ab8a8; letter-spacing: 0.15em; text-shadow: 0 2px 4px #000; }
   /* The eye is drawn slowly toward the gate while the name comes out of the dark. */

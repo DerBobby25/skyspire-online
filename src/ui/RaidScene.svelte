@@ -7,8 +7,8 @@
 
   let { scene }: { scene: Scene } = $props();
 
-  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering}/*.png', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
-  const art = (name: string) => files[name === 'road' && scene.deep ? 'deeproad' : name]!;
+  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering,abyss}/*.png', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
+  const art = (name: string) => files[name === 'road' && scene.deep ? 'deeproad' : name === 'road' && scene.abyss ? 'abyssroad' : name]!;
   /** What flies about: how many pieces. */
   const MANY = { glint: 26, potion: 14, boon: 22, heal: 18, curse: 14, hurt: 12, fight: 8, nothing: 0 };
   const chance = (i: number) => {
@@ -20,7 +20,7 @@
 </script>
 
 <span class={['scene', scene.fate, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']} aria-hidden="true">
-  <img class="back" src={art(scene.deep ? 'tale-deepafter' : 'tale-after')} alt="" />
+  <img class="back" src={art(scene.deep ? 'tale-deepafter' : scene.abyss ? 'tale-abyssafter' : 'tale-after')} alt="" />
   <span class="glow"></span>
   <!-- What swings hangs from something that does not: the branch is a second copy, cut off below the knot. -->
   {#if scene.act === 'swing'}<img class="thing hung" src={art(scene.thing)} alt="" />{/if}

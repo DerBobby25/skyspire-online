@@ -1,10 +1,13 @@
-// Sketches of the third raid, the Chained Abyss: its three stretches and the Jailer in his first and last shape. Run with
-// `node scripts/pixel/abyssScenes.mjs <folder>`; the pictures are written there, enlarged. Nothing of it is in the game yet.
-import { writeFileSync } from 'node:fs';
+// The places of the third raid, the Chained Abyss: its three stretches, the camp, the arena before the portal and what
+// else is seen there. Run with `node scripts/pixel/abyssScenes.mjs`; the pictures land in src/assets/raids/abyss. With
+// a folder as argument they are also written there, enlarged.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Fine, noise, png, ramp, spike } from './lib.mjs';
 
 const [out] = process.argv.slice(2);
-if (!out) throw new Error('Give a folder for the pictures');
+const assets = new URL('../../src/assets/raids/abyss/', import.meta.url);
+mkdirSync(assets, { recursive: true });
 const W = 480, H = 270, FLOOR = 214, S = 4 / 3;
 
 const ROCK = ramp('#04040c', '#0c0c1c', '#161830', '#232848', '#343c66');
@@ -15,7 +18,6 @@ const VOID = ramp('#12022a', '#32086a', '#6a18c0', '#a850ff', '#e8c8ff');
 const ROBE = ramp('#06040c', '#100a1e', '#1c1234', '#2c1e4e', '#42306e');
 const SKIN = ramp('#14161c', '#262a36', '#3c4252', '#585f72', '#7c8498');
 const BONE = ramp('#14120f', '#4a4236', '#6e6450', '#948a6e', '#c4ba98');
-const BRASS = ramp('#1a1002', '#4a3408', '#785a14', '#a88424', '#dcb848');
 
 const rgb = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
@@ -84,9 +86,12 @@ function embers(c, count, seed) {
 }
 /** The ground that is fought on: a broad slab, broken at both ends. */
 function slab(c, seed) {
-  island(c, 240, FLOOR + 2, 430, 70, ROCK, seed);
+  island(c, 240, FLOOR + 30, 452, 40, ROCK, seed);
+  c.poly([[36, FLOOR], [444, FLOOR], [470, FLOOR + 31], [10, FLOOR + 31]], ROCK, { round: 3, tex: 1, grain: 5, seed: seed + 2, bias: 0.12 });
+  for (let i = 1; i < 8; i++) c.line(36 + i * 51, FLOOR + 1, 10 + i * 57.5, FLOOR + 30, '#0c0c1c', 170);
+  c.line(36, FLOOR, 444, FLOOR, '#6a6ab0');
   for (let i = 0; i < 24; i++) {
-    let x = 40 + noise(i, seed, 2) * 400, y = FLOOR + 4 + noise(i, seed, 3) * 14;
+    let x = 40 + noise(i, seed, 2) * 400, y = FLOOR + 4 + noise(i, seed, 3) * 18;
     for (let j = 0; j < 4; j++) {
       const nx = x + (noise(i, j, seed) - 0.5) * 14, ny = y + noise(i, j, seed + 1) * 6;
       c.line(x, y, nx, ny, j < 2 ? '#a850ff' : '#6a18c0', 170);
@@ -154,11 +159,6 @@ function hangingCells() {
     for (const d of [-1, 0, 1]) c.tube([[x + d * 6, FLOOR - 14], [x + d * 9, FLOOR], [x + d * 11, FLOOR + 4], [x + d * 12, FLOOR + 6]], 1.4, 1.4, IRON);
     for (let i = -2; i <= 2; i++) spike(c, x + i * 5, FLOOR - 24, 270 + i * 8, 10 + noise(i, x) * 14, 4, HOT, { edge: false });
   }
-  // An anvil, and the hammer left on it.
-  c.poly([[322, 208], [366, 208], [362, 216], [350, 218], [354, 230], [334, 230], [338, 218], [330, 215]], IRON, { round: 4, tex: 0.4, bias: 0.1 });
-  c.line(324, 208, 364, 208, '#9a9ab4');
-  c.tube([[340, 204], [348, 200], [356, 196], [364, 192]], 1.4, 1.4, BONE);
-  c.poly([[360, 186], [372, 192], [368, 200], [356, 194]], IRON, { round: 3, bias: 0.25 });
   embers(c, 110, 91);
   return c;
 }
@@ -204,122 +204,221 @@ function threshold() {
   return c;
 }
 
-/** A key of the Jailer's ring. */
-function key(c, x, y, len, angle, colors = BRASS) {
-  const dx = Math.cos(angle), dy = Math.sin(angle), at = (l, w = 0) => [x + dx * len * l - dy * w, y + dy * len * l + dx * w];
-  c.ellipse(...at(0), len * 0.18, len * 0.18, colors, { tex: 0.4 });
-  c.ellipse(...at(0), len * 0.08, len * 0.08, IRON, { edge: false });
-  c.tube([at(0.16), at(0.4), at(0.7), at(1)], len * 0.06, len * 0.06, colors);
-  for (const l of [0.78, 0.94]) c.tube([at(l), at(l, len * 0.1), at(l, len * 0.14), at(l, len * 0.2)], len * 0.045, len * 0.045, colors);
-}
-
-/**
- * The Jailer, as wide as the whole field. In the first shape he stands hooded with his chains gathered in both fists; in
- * the last his chest has burst, the portal burns in it and the chains fly loose, glowing.
- */
-function jailer(last) {
+/** Before the portal, where the Jailer is fought: the ring stands behind them, and nothing across it. */
+function arena() {
   const c = new Fine(W, H, S);
   deep(c, 100);
-  portal(c, 240, 98, 108, last ? 1 : 0.15);
-  const hot = last ? 9 : 0;
-  // Chains out to the four ends of the world.
-  for (const [x, y, sag] of [[-12, 6, 30], [-12, 112, 26], [492, 6, 30], [492, 112, 26]]) {
-    const hand = x < 240 ? [86, 140] : [394, 140];
-    if (last) chain(c, hand[0], hand[1], x, y + (y < 50 ? 34 : -10), 7, -sag, IRON, hot);
-    else chain(c, hand[0], hand[1], x, y, 7, sag * 0.4);
+  portal(c, 240, 108, 112, 0.1);
+  slab(c, 24);
+  for (const x of [30, 450]) {
+    c.poly([[x - 22, FLOOR + 4], [x - 13, 60], [x, 44], [x + 13, 60], [x + 22, FLOOR + 4]], ROCK, { round: 9, tex: 1, grain: 4, seed: x, bias: 0.1 });
+    for (let i = 0; i < 4; i++) { c.glow(x, 82 + i * 30, 6, '#a850ff', 0.7); c.line(x - 2, 80 + i * 30, x + 2, 84 + i * 30, '#e8c8ff'); }
+    chain(c, x, 70, x + (x < 240 ? 70 : -70), -8, 5, 0, IRON, x);
   }
-  // Pauldrons like the gates of a keep, and the cloak that falls from them.
-  c.poly([[132, 96], [348, 96], [372, 150], [356, 200], [392, 262], [334, 240], [316, 268], [278, 236], [240, 266], [202, 236], [164, 268], [146, 240], [88, 262], [124, 200], [108, 150]], ROBE, { round: 18, tex: 0.9, grain: 7, seed: 2 });
-  for (let i = 0; i < 12; i++) c.line(150 + i * 16, 150 + noise(i, 4) * 20, 140 + i * 18 + noise(i, 5) * 8, 236 + noise(i, 6) * 18, '#06040c', 200);
-  // Arms: thick as pillars, reaching wide.
-  for (const d of [-1, 1]) {
-    const sx = 240 + d * 92, hx = 240 + d * 154;
-    c.tube([[sx, 112], [240 + d * 142, 100], [240 + d * 172, 122], [hx, 140]], 23, 15, SKIN, { tex: 0.7, grain: 4 });
-    for (const [px, py] of [[240 + d * 130, 108], [240 + d * 156, 122]]) c.tube([[px - 6, py - 14], [px - 2, py - 6], [px + 2, py + 8], [px + 6, py + 16]], 4.5, 4.5, IRON);
-    // The fist closed about the chains.
-    c.ellipse(hx, 142, 19, 17, SKIN, { tex: 0.6 });
-    for (let f = 0; f < 4; f++) c.tube([[hx - 14, 132 + f * 7], [hx - 4, 130 + f * 7], [hx + 6, 131 + f * 7], [hx + 14, 134 + f * 7]], 3.6, 3, SKIN, { bias: 0.1 });
-    c.tube([[hx - d * 20, 130], [hx - d * 16, 138], [hx - d * 16, 148], [hx - d * 20, 156]], 5, 5, IRON);
-    // Shoulder of plate with its row of spikes.
-    for (let i = 0; i < 4; i++) spike(c, 240 + d * (70 + i * 20), 76 + i * 5, 270 + d * (8 + i * 12), 30 - i * 3, 7, IRON, { bias: 0.1 });
-    const at = (u, v) => [240 + d * u, v];
-    for (const [lift, out, bias] of [[24, 16, -0.08], [12, 8, 0.04], [0, 0, 0.16]]) {
-      c.poly([at(52, 88 + lift), at(74, 68 + lift), at(108 + out, 66 + lift), at(138 + out, 84 + lift), at(150 + out, 108 + lift), at(128 + out, 102 + lift), at(104, 106 + lift), at(76, 100 + lift), at(54, 108 + lift)], IRON, { round: 9, tex: 0.6, grain: 4, seed: d + 3 + lift, bias });
-      c.line(...at(75, 70 + lift), ...at(108 + out, 68 + lift), '#9a9ab4');
-      c.line(...at(108 + out, 68 + lift), ...at(137 + out, 85 + lift), '#9a9ab4');
-      for (const u of [66, 92, 118]) c.ellipse(...at(u, 97 + lift), 2, 2, BRASS, { bias: 0.3 });
-    }
-    // A face of iron is set into each.
-    c.ellipse(...at(96, 84), 9, 10, ROCK, { tex: 0.5, bias: 0.25 });
-    for (const e of [-3.5, 3.5]) c.glow(240 + d * 96 + e, 82, 3.5, '#ff7a14', 0.9);
-    c.line(240 + d * 96 - 4, 89, 240 + d * 96 + 4, 89, '#050508');
-    // A lantern with a soul in it hangs from each.
-    const lx = 240 + d * 122;
-    chain(c, lx, 116, lx, 168, 3.4);
-    glow(c, lx, 180, 26, '#a850ff', 0.09);
-    c.ellipse(lx, 180, 8, 11, VOID, { flat: 0.8, edge: false });
-    for (const k of [-8, -3, 3, 8]) c.tube([[lx + k * 0.7, 168], [lx + k * 1.1, 175], [lx + k * 1.1, 185], [lx + k * 0.7, 192]], 0.8, 0.8, IRON);
-    for (const py of [167, 192]) c.poly([[lx - 9, py], [lx + 9, py], [lx + 7, py + 4], [lx - 7, py + 4]], IRON, { round: 1.5, bias: 0.2 });
+  return c;
+}
+/** Another world seen through a round opening: sky, far mountains, hills and a way leading in. */
+function view(c, cx, cy, r) {
+  const sky = ['#3a6ab8', '#5a94d8', '#8ac4f0', '#c4e8ff', '#fff4d0'].map(rgb);
+  for (let py = Math.floor((cy - r) * S); py < (cy + r) * S; py++) for (let px = Math.floor((cx - r) * S); px < (cx + r) * S; px++) {
+    const x = px / S, y = py / S, far = Math.hypot(x - cx, y - cy);
+    if (far > r - noise(px, py) * 3) continue;
+    const at = Math.max(0, Math.min(0.999, (y - (cy - r)) / (r * 1.1))) * (sky.length - 1), i = Math.floor(at);
+    let color = sky[at - i > BAYER[(py & 3) * 4 + (px & 3)] ? Math.min(sky.length - 1, i + 1) : i];
+    const peak = cy + 6 - Math.max(0, 30 - Math.abs(x - cx + 24) * 1.1) - Math.max(0, 22 - Math.abs(x - cx - 30)) + noise(Math.floor(x / 3), 1) * 3;
+    const hill = cy + 18 + Math.sin((x - cx) / 17) * 6, near = cy + 34 + Math.sin((x - cx) / 23 + 2) * 7;
+    if (y > peak) color = rgb(y < peak + 6 ? '#eaf4ff' : '#6a78b8');
+    if (y > hill) color = rgb(noise(px, py) > 0.7 ? '#4ea034' : '#3c8a28');
+    if (y > near) color = rgb(noise(px, py) > 0.7 ? '#2e7020' : '#245a18');
+    // The way in, narrowing towards the hills.
+    if (y > hill + 2 && Math.abs(x - cx - Math.sin((y - cy) / 9) * 8) < (y - hill) * 0.22) color = rgb('#d8b878');
+    c.set(px, py, color);
   }
-  // The breast: a cage of ribs in iron.
-  c.ellipse(240, 140, 50, 56, ROBE, { tex: 0.6, bias: -0.1 });
-  if (last) {
-    glow(c, 240, 138, 96, '#a850ff', 0.07, 12);
-    c.ellipse(240, 138, 36, 42, VOID, { edge: false, flat: 0.85, tex: 1.2, grain: 7 });
-    c.ellipse(240, 138, 15, 18, ramp('#e8c8ff', '#f4e8ff', '#ffffff'), { edge: false });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * 6.2832;
-      c.line(240 + Math.cos(a) * 30, 138 + Math.sin(a) * 36, 240 + Math.cos(a) * (60 + noise(i, 8) * 40), 138 + Math.sin(a) * (62 + noise(i, 9) * 40), '#e8c8ff', 150);
-    }
-    // The ribs torn outward.
-    for (const d of [-1, 1]) for (let i = 0; i < 4; i++) c.tube([[240 + d * 46, 108 + i * 20], [240 + d * 58, 104 + i * 21], [240 + d * 70, 108 + i * 24], [240 + d * 74, 98 + i * 27]], 4.6, 1.4, IRON, { bias: 0.15 });
-  } else {
-    for (let i = 0; i < 5; i++) for (const d of [-1, 1]) c.tube([[240 + d * 46, 104 + i * 18], [240 + d * 34, 118 + i * 18], [240 + d * 16, 120 + i * 18], [240 + d * 3, 114 + i * 18]], 4.6, 3, IRON, { bias: 0.12 });
-    c.tube([[240, 100], [240, 130], [240, 160], [240, 196]], 4.4, 4.4, IRON);
-    // The heart behind them is a lock.
-    glow(c, 240, 138, 34, '#ff7a14', 0.09);
-    c.tube([[231, 136], [231, 118], [249, 118], [249, 136]], 3, 3, BRASS);
-    c.poly([[226, 134], [254, 134], [256, 154], [240, 160], [224, 154]], BRASS, { round: 6, tex: 0.5 });
-    c.ellipse(240, 143, 3.4, 3.4, HOT, { edge: false }); c.poly([[238.6, 144], [241.4, 144], [243, 153], [237, 153]], HOT, { edge: false, round: 1 });
+  c.ellipse(cx + 22, cy - 30, 8, 8, ramp('#ffd860', '#fff0a0', '#ffffe0'), { edge: false, flat: 0.9 });
+}
+/** Behind the fallen Jailer: the portal stands open, and another world lies in it. */
+function beyond() {
+  const c = new Fine(W, H, S);
+  deep(c, 100);
+  portal(c, 240, 108, 112, 1);
+  view(c, 240, 108, 66);
+  glow(c, 240, 108, 90, '#ffffff', 0.025);
+  slab(c, 24);
+  embers(c, 90, 94);
+  return c;
+}
+/** The camp on a rock of its own: a tent of sailcloth, a fire bowl and room for the anvil. */
+function camp() {
+  const c = new Fine(W, H, S);
+  deep(c, 110);
+  for (const x of [70, 410]) chain(c, x, FLOOR + 6, x + (x < 240 ? -60 : 60), -10, 8, 0, IRON, x);
+  slab(c, 25);
+  const CLOTH = ramp('#14101c', '#261e34', '#3a2e4c', '#524268', '#6e5a88');
+  c.poly([[52, FLOOR + 6], [108, 138], [164, FLOOR + 6]], CLOTH, { round: 6, tex: 1.1, grain: 3 });
+  c.poly([[92, FLOOR + 6], [108, 166], [124, FLOOR + 6]], ramp('#040308', '#08060e', '#0e0a18'), { round: 2 });
+  c.line(108, 138, 108, 126, '#948a6e'); c.poly([[108, 126], [128, 131], [108, 137]], ramp('#30081a', '#4c1028', '#6a1c38'), { round: 2 });
+  // Those who sat here before left their things.
+  c.ellipse(168, FLOOR + 8, 9, 10, ramp('#1a0e08', '#3a2012', '#5c3620', '#80502c'), { tex: 0.6 });
+  for (const [x, y] of [[262, FLOOR + 22], [138, FLOOR + 24]]) c.tube([[x, y], [x + 8, y - 2], [x + 16, y - 1], [x + 24, y - 5]], 1.8, 1.8, BONE, { tex: 0.5 });
+  glow(c, 200, FLOOR + 6, 80, '#ff7a14', 0.035);
+  c.poly([[176, FLOOR + 12], [224, FLOOR + 12], [216, FLOOR + 24], [184, FLOOR + 24]], IRON, { round: 4, tex: 0.5 });
+  embers(c, 70, 95);
+  return c;
+}
+/** What is seen of the whole abyss before the first step into it. */
+function splash() {
+  const c = new Fine(W, H, S);
+  deep(c, 96);
+  portal(c, 240, 92, 52, 0.35);
+  for (let i = 0; i < 15; i++) {
+    const t = i / 14, x = 60 + t * 172 + Math.sin(i * 1.7) * 10, y = 250 - t * 118;
+    island(c, x, y, 62 - t * 46, 16 - t * 9, t < 0.45 ? ROCK : FAR, i + 60, t < 0.3);
   }
-  // The ring of keys at his belt.
-  chain(c, 180, 190, 300, 190, 6, 14);
-  for (const d of [-1, 1]) {
-    const x = 240 + d * 44, y = 214;
-    chain(c, x, 196, x, y - 10, 4);
-    for (let a = 0; a < 24; a++) c.tube([[x + Math.cos(a / 24 * 6.2832) * 11, y + Math.sin(a / 24 * 6.2832) * 11], [x + Math.cos((a + 0.35) / 24 * 6.2832) * 11, y + Math.sin((a + 0.35) / 24 * 6.2832) * 11], [x + Math.cos((a + 0.7) / 24 * 6.2832) * 11, y + Math.sin((a + 0.7) / 24 * 6.2832) * 11], [x + Math.cos((a + 1) / 24 * 6.2832) * 11, y + Math.sin((a + 1) / 24 * 6.2832) * 11]], 1.8, 1.8, BRASS);
-    for (let i = -1; i <= 1; i++) key(c, x + i * 11, y + 14 - Math.abs(i) * 4, 32 - Math.abs(i) * 5, 1.5708 - i * 0.34);
+  cell(c, 372, 84, 1.3, 7); cell(c, 428, 156, 1, 8); cell(c, 318, 46, 0.6, 9); cell(c, 92, 70, 0.8, 10);
+  for (const [x0, y0, x1, y1] of [[-10, 40, 192, 96], [490, -10, 290, 94], [-10, 150, 196, 112], [490, 210, 284, 114]]) chain(c, x0, y0, x1, y1, 4, 14, IRON, x0 + y0 + 50);
+  embers(c, 200, 96);
+  return c;
+}
+/** One cell more has been filled. */
+function gameover() {
+  const c = new Fine(W, H, S);
+  fade(c, 0, H, ['#010104', '#08061a', '#160c38', '#080418', '#010104']);
+  for (let i = 0; i < 9; i++) { const x = 20 + noise(i, 80) * 440; chain(c, x, -10, x, 30 + noise(i, 81) * 190, 3, 0, FAR); }
+  cell(c, 240, 150, 2.4, 11);
+  for (const x of [96, 388]) cell(c, x, 74, 0.9, x);
+  embers(c, 60, 97);
+  return c;
+}
+/** Sparks and motes that drift over every place, on nothing. */
+function drift() {
+  const c = new Fine(W, H, S);
+  embers(c, 70, 98);
+  return c;
+}
+/** A length of chain straight down, for what is lowered into a fight. */
+function hanging() {
+  const c = new Fine(14, 270, S);
+  chain(c, 7, -4, 7, 274, 5);
+  return c;
+}
+/** The anvil at the camp, with its hammer. */
+function anvil() {
+  const c = new Fine(56, 44, S);
+  c.poly([[5, 14], [50, 14], [45, 23], [34, 25], [39, 40], [14, 40], [19, 25], [12, 22]], IRON, { round: 4, tex: 0.4, bias: 0.15 });
+  c.line(7, 14, 48, 14, '#b4b4cc');
+  c.tube([[18, 11], [27, 8], [35, 5], [43, 3]], 1.6, 1.6, BONE);
+  c.poly([[38, 0], [52, 6], [48, 13], [34, 7]], IRON, { round: 3, bias: 0.3 });
+  return c;
+}
+/** The way on: a few steps adrift. */
+function road() {
+  const c = new Fine(64, 48, S);
+  for (const [x, y, wide, seed] of [[18, 34, 30, 1], [36, 22, 24, 2], [50, 10, 16, 3]]) island(c, x, y, wide, 8, ROCK, seed, true);
+  return c;
+}
+/** A warder who sat down for good, the map still in their lap. */
+function mapfind() {
+  const c = new Fine(96, 72, S);
+  c.poly([[20, 66], [30, 30], [44, 22], [58, 30], [70, 66]], ramp('#08060e', '#161028', '#261c42', '#3a2c60'), { round: 8, tex: 1, grain: 3 });
+  c.ellipse(44, 22, 11, 12, BONE, { tex: 0.4 });
+  for (const d of [-1, 1]) c.ellipse(44 + d * 4.4, 23, 2.6, 2.8, ramp('#020106', '#04030a', '#06040e'), { edge: false });
+  c.tube([[34, 40], [32, 52], [40, 56], [48, 52]], 2.4, 2, BONE);
+  c.poly([[46, 46], [70, 40], [74, 50], [50, 57]], ramp('#3a2a14', '#6a5030', '#9a7c4c', '#c8a870'), { round: 3, tex: 0.6 });
+  chain(c, 6, 62, 90, 68, 4);
+  return c;
+}
+
+// ---- what the Jailer's four blows are made of ----
+const BRASS = ramp('#3a2404', '#7a5008', '#c08a18', '#f0c040', '#fff0a8');
+/** One jaw of a shackle large enough for a giant, open to the right; flipped, it is the other. */
+function cuff() {
+  const c = new Fine(130, 250, S);
+  const curve = Array.from({ length: 9 }, (_, i) => { const a = Math.PI / 2 + (i / 8) * Math.PI; return [122 + Math.cos(a) * 92, 125 + Math.sin(a) * 110]; });
+  c.tube(curve, 17, 17, IRON, { tex: 0.7, grain: 3 });
+  c.tube(curve.map(([x, y]) => [x + 5, y]), 5, 5, IRON, { tex: 0.3 });
+  for (let i = 0; i < 9; i++) {
+    const [x, y] = curve[i];
+    c.ellipse(x, y, 6, 6, BRASS);
+    if (i && i < 8) spike(c, x + (x - 122) * 0.12, y + (y - 125) * 0.1, (Math.atan2(125 - y, x - 122) * 180) / Math.PI, 26, 8, IRON);
   }
-  // The hood, and in it nothing but a face of iron.
-  c.poly([[240, 18], [268, 34], [282, 68], [278, 104], [258, 96], [240, 106], [222, 96], [202, 104], [198, 68], [212, 34]], ROBE, { round: 14, tex: 0.6, grain: 5, seed: 6, bias: 0.15 });
-  c.ellipse(240, 66, 25, 32, ramp('#020106', '#04030a', '#06040e'), { edge: false });
-  c.poly([[223, 54], [240, 46], [257, 54], [255, 80], [240, 94], [225, 80]], IRON, { round: 7, tex: 0.6 });
-  c.line(240, 48, 240, 92, '#050508');
-  for (const d of [-1, 1]) {
-    const tone = last ? '#e8c8ff' : '#ffb040';
-    glow(c, 240 + d * 9, 63, last ? 18 : 11, last ? '#a850ff' : '#ff7a14', 0.16);
-    c.poly([[240 + d * 3, 63], [240 + d * 14, 58], [240 + d * 13, 65], [240 + d * 5, 67]], last ? VOID : HOT, { edge: false, round: 1, bias: 0.4 });
-    c.dot(240 + d * 9, 63, tone);
-  }
-  for (let i = -2; i <= 2; i++) c.line(240 + i * 4.6, 76, 240 + i * 4, 86, '#050508');
-  // The crown is keys that stand upright.
-  for (let i = -3; i <= 3; i++) key(c, 240 + i * 10, 32 + Math.abs(i) * 3, 30 - Math.abs(i) * 3, -1.5708 + i * 0.17, last ? HOT : BRASS);
-  if (last) for (let i = 0; i < 14; i++) {
-    // Lengths of burst chain, flung away from the breast.
-    const a = (i / 14) * 6.2832 + 0.2, far = 150 + noise(i, 70) * 80, long = 18 + noise(i, 71) * 22;
-    const x = 240 + Math.cos(a) * far, y = 130 + Math.sin(a) * far * 0.55;
-    chain(c, x, y, x + Math.cos(a + 0.5) * long, y + Math.sin(a + 0.5) * long, 3.6 + noise(i, 72) * 2, 3, IRON, i + 3);
-  }
-  embers(c, last ? 220 : 90, 93);
+  for (const y of [15, 235]) { c.poly([[104, y - 16], [128, y - 10], [128, y + 10], [104, y + 16]], IRON, { round: 6 }); c.ellipse(118, y, 6, 6, BRASS); }
+  c.glow(36, 125, 34, '#a850ff', 0.45);
+  return c;
+}
+/** A chain as thick as a man, straight down. */
+function bigchain() {
+  const c = new Fine(46, 300, S);
+  chain(c, 23, -10, 23, 310, 17, 0, IRON, 7);
+  return c;
+}
+/** What hangs at the end of one: a ball of iron, all thorns. */
+function weight() {
+  const c = new Fine(80, 86, S);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * 360; spike(c, 40 + Math.cos((a * Math.PI) / 180) * 24, 46 - Math.sin((a * Math.PI) / 180) * 24, a, 18, 10, IRON); }
+  c.ellipse(40, 46, 26, 26, IRON, { tex: 1, grain: 3 });
+  c.ellipse(40, 16, 8, 9, BRASS);
+  for (const d of [-1, 1]) { c.glow(40 + d * 9, 42, 8, '#ff7a14', 0.9); c.ellipse(40 + d * 9, 42, 4, 3, HOT, { edge: false }); }
+  return c;
+}
+/** The cage that is the sentence. */
+function bigcage() {
+  const c = new Fine(300, 260, S);
+  c.poly([[20, 56], [90, 22], [150, 8], [210, 22], [280, 56]], IRON, { round: 10, tex: 0.8 });
+  c.ellipse(150, 8, 14, 10, BRASS);
+  for (let x = 34; x <= 266; x += 29) { c.tube([[x, 58], [x, 120], [x, 190], [x, 244]], 5, 5, IRON, { tex: 0.5 }); spike(c, x, 246, 270, 14, 9, IRON); }
+  for (const y of [58, 232]) c.poly([[18, y - 8], [282, y - 8], [282, y + 8], [18, y + 8]], IRON, { round: 4, tex: 0.6 });
+  for (let x = 34; x <= 266; x += 29) for (const y of [58, 232]) c.ellipse(x, y, 4, 4, BRASS);
+  return c;
+}
+/** The lock that shuts it, its keyhole burning. */
+function biglock() {
+  const c = new Fine(110, 130, S);
+  c.tube([[30, 62], [30, 18], [80, 18], [80, 62]], 10, 10, IRON, { tex: 0.4, bias: 0.2 });
+  c.poly([[12, 54], [98, 54], [102, 112], [84, 126], [26, 126], [8, 112]], BRASS, { round: 14, tex: 0.8, grain: 3 });
+  for (const [x, y] of [[20, 64], [90, 64], [22, 112], [88, 112]]) c.ellipse(x, y, 4, 4, BRASS, { bias: 0.3 });
+  c.glow(55, 84, 26, '#c56bff', 1);
+  c.ellipse(55, 80, 10, 10, VOID, { edge: false, flat: 0.8 });
+  c.poly([[50, 82], [60, 82], [65, 108], [45, 108]], VOID, { flat: 0.8, edge: false });
+  return c;
+}
+/** The world torn open: a jagged wound full of the void. */
+function rift() {
+  const c = new Fine(480, 190, S);
+  const edge = (sign, grow) => Array.from({ length: 21 }, (_, i) => {
+    const t = i / 20, wide = Math.sin(t * Math.PI);
+    return [t * 480, 95 + Math.sin(t * 9) * 12 + sign * (wide * (38 + noise(i, sign + 40) * 36) + (i % 2) * wide * 16 + grow)];
+  });
+  const shape = (grow) => [...edge(-1, grow), ...edge(1, grow).reverse()];
+  c.poly(shape(10), VOID, { round: 10, tex: 2, grain: 6, bias: 0.35 });
+  c.poly(shape(0), ramp('#000000', '#04010c', '#0c0222', '#1c0648', '#3a0c80'), { round: 30, tex: 1.6, grain: 9, edge: false });
+  for (let i = 0; i < 90; i++) c.glow(40 + noise(i, 60) * 400, 70 + noise(i, 61) * 52, 1.5 + noise(i, 62) * 3, '#d8b0ff', 0.9);
+  for (const [x, y] of [[196, 92], [284, 92]]) { glow(c, x, y, 34, '#c56bff', 0.4, 5); c.poly([[x - 20, y - 2], [x, y - 9], [x + 20, y + (x < 240 ? 6 : -6)], [x, y + 5]], VOID, { flat: 0.95, bias: 0.6, edge: false }); }
+  return c;
+}
+/** A hand of the void on its way out of it, reaching to the left. */
+function claw() {
+  const c = new Fine(150, 90, S);
+  c.tube([[152, 46], [110, 30], [80, 58], [56, 46]], 13, 9, VOID, { tex: 1, grain: 3 });
+  for (const [i, [x, y]] of [[8, 14], [2, 40], [6, 66], [34, 82]].entries()) c.tube([[58, 46], [42, 30 + i * 14], [26, y - 4], [x, y]], 7, 0.8, VOID, { tex: 0.6 });
+  c.ellipse(56, 46, 15, 14, VOID, { bias: 0.2 });
+  c.glow(56, 46, 22, '#c56bff', 0.7);
+  return c;
+}
+/** A broken piece of a link, to be thrown about. */
+function shard() {
+  const c = new Fine(22, 16, S);
+  c.tube([[3, 12], [5, 3], [15, 2], [19, 8]], 3, 1.6, IRON, { bias: 0.35 });
   return c;
 }
 
 const zoom = 2;
-for (const [name, c] of [['1-broken-stair', brokenStair()], ['2-hanging-cells', hangingCells()], ['3-threshold', threshold()], ['4-jailer', jailer(false)], ['5-jailer-phase4', jailer(true)]]) {
+for (const [name, c] of Object.entries({ stair: brokenStair(), cells: hangingCells(), threshold: threshold(), arena: arena(), opened: beyond(), abysscamp: camp(), abysssplash: splash(), abyssgameover: gameover(), motes: drift(), hanging: hanging(), anvil: anvil(), abyssroad: road(), mapfind: mapfind(), 'blow-cuff': cuff(), 'blow-chain': bigchain(), 'blow-weight': weight(), 'blow-cage': bigcage(), 'blow-lock': biglock(), 'blow-rift': rift(), 'blow-claw': claw(), 'blow-shard': shard() })) {
+  writeFileSync(fileURLToPath(new URL(`${name}.png`, assets)), png(c.w, c.h, c.px));
+  if (!out) continue;
   const big = new Uint8Array(c.w * zoom * c.h * zoom * 4);
   for (let y = 0; y < c.h * zoom; y++) for (let x = 0; x < c.w * zoom; x++) {
     const s = (Math.floor(y / zoom) * c.w + Math.floor(x / zoom)) * 4;
     big.set(c.px.subarray(s, s + 4), (y * c.w * zoom + x) * 4);
   }
-  writeFileSync(`${out}/abyss-${name}.png`, png(c.w * zoom, c.h * zoom, big));
+  writeFileSync(`${out}/place-${name}.png`, png(c.w * zoom, c.h * zoom, big));
 }

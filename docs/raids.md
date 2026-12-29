@@ -129,6 +129,8 @@ Jeder Gegner erscheint erst (Monster 2,5 s, Gatekeeper 4 s) und fällt sichtbar 
 niemand zu und weder Skills noch Tränke wirken (`RAID.spawn`, `RAID.dying`). Truhen fallen vom Himmel. „Walk on“ und
 das Rasten laufen hinter einer Schwarzblende.
 
+Der Jailer hat eigene Pausen (4,4 / 6 / 8 s, so lang wie seine Laute) und schreit unter seinem Banner (`jailerroar`).
+
 Der Gatekeeper hat je Phase eine eigene Gestalt (grün, orange, rot) und verwandelt sich in der Phasenpause (7,2 s und 8,4 s,
 so lange wie man ihn dabei hört; die Kampfmusik schweigt solange). Beim Erscheinen hört man, wie er sich zusammensetzt; erst wenn er ganz steht,
 lacht er, und danach beginnt der Dialog. Während er lacht (beim Banner und bei jedem
@@ -185,7 +187,24 @@ nächste Welt, deshalb kann man nach jedem dritten Raid neu einsteigen. The Jail
 - **Ketten:** Ein verfehlter Angriff (nicht bei „good“) legt eine Sword Art oder einen Trankplatz in Ketten. Gesprengt
   wird durch Gedrückthalten (2,5 s; Taste oder Maus), der Held schlägt so lange nicht zu. Die Kette bleibt an ihrem Trank.
 - **Rusted Key:** beim Händler und in Truhen, sprengt alle Ketten. **Amboss** im Lager: alle Ketten weg, keine Heilung.
-- **Halten und loslassen:** Die vier Angriffe des Jailers haben eigene Zeitpunkte (1,8 / 2,4 / 3,6 / 1,5 s).
+- **Folgen:** Die Angriffe des Jailers reihen Tippen, Halten (mind. 0,5 s, beim Ring loslassen) und Doppelschläge:
+  Shackle Tipp–Halten, Falling Chains Tipp–Tipp–Doppel, Final Sentence Tipp–Tipp–Halten–Doppel, Portal Rend
+  Doppel–Halten–Doppel.
 - **Vier Phasen:** In der vierten kommen der Glockenschlag (Toll) und die Sporen zurück, dazu Portal Rend.
+- **Unerbittlich:** Seine Angriffe kommen viel öfter (Abstand × 0,6), und während einer ausholt, schlägt er mit 60 %
+  seines Tempos normal weiter. Alle anderen Gegner halten dabei still.
 - **Design Portalkeeper** (noch offen: die Malerei): deutlich epischer, breiter, die Karte ist im Kampf weg, Name in
   starkem Lila, Hintergrund dunkles Lila.
+
+Stand: Orte, Monster, Jailer (vier Gestalten), Karte, Titelbild und Game Over (`scripts/pixel/abyss.mjs`,
+`abyssScenes.mjs`), zwölf eigene Events mit Erzählbildern und der Locksmith (`abyssStops.mjs`), der Mantelhändler
+(`ossuaryScenes.mjs`). Gehört wird alles: Monster, Jailer, Ketten, Orte, Wegmusik, Auftritt, Sieg und Game Over.
+Events (nur vorhandene Wirkungen, Belohnung auch der Rusted Key): Last Prisoner, Locksmith's Bench, Hanging Lantern,
+Tally Wall, Open Cage, Warder's Table, Forge of Irons, Counting Scales, Fallen Climber, Chain into the Dark, Crack in
+the World, Singing Keys.
+Angriffsbilder: Jeder der vier Angriffe hat eine Fassung für den Treffer und eine für die perfekte Abwehr. Shackle: zwei
+Fesseln schnappen zu und werden verschlossen / bersten am Schild. Falling Chains: fünf Morgensterne schlagen ein / ein
+Hieb kappt alle Ketten. Final Sentence: ein Käfig fällt und wird abgeschlossen / er wird gespalten. Portal Rend: die
+Welt reißt auf und Hände greifen heraus / der Riss wird zugeschlagen. Ohne volle Bewegung steht nur ein Bild da.
+
+Theme: ein Requiem in vier Phasen.

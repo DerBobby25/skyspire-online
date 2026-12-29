@@ -7,6 +7,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.5.0',
+    title: 'It\'s Raiding Men, Hallelujah!',
+    sections: [
+      { heading: 'Raids', items: ['Raids are finally out. No spoilers here, just check them out'] },
+      {
+        heading: 'Also new',
+        items: [
+          'Raid effects, combat and music have volume controls of their own, and the settings have a close button at the top.',
+          'The Chronicle now keeps track of your raid victories.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.1',
     title: 'The Lords of the Spire Update',
     sections: [

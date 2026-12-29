@@ -6,13 +6,13 @@
   import { BOON_POWER, POTIONS, RAIDS, WARES, type PotionId } from '../game/raidContent';
   import { buffDef } from '../game/dungeonBuffs';
   import { curseDef } from '../game/dungeonEvents';
-  import { RAID, buyPotion, buyWare, raidCleanse, raidShed, raidWash, canTake, closeRaid, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, raidOn, raidRest, takeOption, takePotion, type RaidRun } from '../game/raid';
+  import { RAID, buyPotion, buyWare, raidCleanse, raidShed, raidWash, raidForge, canTake, closeRaid, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, raidOn, raidRest, takeOption, takePotion, type RaidRun } from '../game/raid';
   import { format } from '../game/format';
   import type { GameState } from '../game/state';
   import { motion } from './motion.svelte';
   import Narrator from './Narrator.svelte';
   import obol from '../assets/raids/obol.png';
-  import { APOTHECARY, SHADY, SHADY_DEEP, STOPS, TALES, TRADER, WAY } from './raidTales';
+  import { APOTHECARY, LOCKSMITH, SHADY, SHADY_ABYSS, SHADY_DEEP, STOPS, TALES, TRADER, WAY } from './raidTales';
   import { sceneOf, type Scene } from './raidScenes';
   import { play } from './sound';
 
@@ -30,10 +30,11 @@
   } = $props();
 
   // The pictures of both lands, by name: what the deep has no picture of its own for, it takes from the first.
-  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering}/*.png', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
-  const art = (name: string) => files[name === 'road' && RAIDS[run.raid]!.festering ? 'deeproad' : name]!;
+  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering,abyss}/*.png', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
+  const art = (name: string) => files[name === 'road' && run.raid ? (RAIDS[run.raid]!.festering ? 'deeproad' : 'abyssroad') : name]!;
   /** What stands for each choice of the events. */
   const THINGS: Record<string, string> = {
+    'Strike off his irons': 'prisoner', 'Take his bread': 'sack', 'Take a finished key': 'flask-key', 'Open the strongbox': 'bench', 'Let the light out': 'soullamp', 'Warm your hands': 'lantern', 'Count the days': 'tally', 'Scratch out a line': 'blade', 'Lie down a while': 'emptycage', 'Search the straw': 'pack', 'Drink the wine': 'cup', 'Pocket the coins': 'purse', 'Temper your blade': 'blade', 'Rake the embers': 'hearth', 'Lay your hand in the pan': 'scales', 'Take a weight': 'weights', 'Take their hand': 'climber', 'Take the satchel': 'pack', 'Haul it up': 'chainpull', 'Climb down a way': 'road', 'Reach through': 'crack', 'Listen at it': 'echo', 'Take the silver key': 'flask-key', 'Ring them': 'keyring',
     'Open the pack': 'pack', 'Take the purse': 'purse', 'Draw the blade': 'blade', 'Kneel at the stone': 'stone', 'Move on': 'road',
     'Take the left way': 'left', 'Help her': 'crone', 'Break the lock': 'cage', 'Dig it up': 'grave', 'Pay your respects': 'stone', 'Taste it': 'cauldron',
     'Fill a flask': 'flask-regen', 'Tend their wounds': 'knight', 'Take their flask': 'flask-heal', 'Roll the dice': 'dice', 'Ring it': 'bonebell', 'Strip the silver': 'purse',
@@ -46,9 +47,11 @@
     'Look into it': 'mirror', 'Break the glass': 'blade', 'Take the right way': 'right', 'Open it': 'reliquary', Drink: 'cup', 'Search the bottom': 'pool',
   };
 
+  const TRADERS = ['A trader in the dark', 'The Apothecary', 'The Locksmith'];
+
   /** An event is told before its choices can be seen, and the trader before the wares. Named by where it happens. */
   let here = $derived(`${run.raid}:${run.at}`);
-  let tale = $derived(told === here ? undefined : run.phase === 'event' && run.event ? TALES[run.event.title] : run.phase === 'shop' ? (RAIDS[run.raid]!.festering ? APOTHECARY : TRADER) : run.phase === 'shady' ? (RAIDS[run.raid]!.festering ? SHADY_DEEP : SHADY) : undefined);
+  let tale = $derived(told === here ? undefined : run.phase === 'event' && run.event ? TALES[run.event.title] : run.phase === 'shop' ? [TRADER, APOTHECARY, LOCKSMITH][run.raid] : run.phase === 'shady' ? [SHADY, SHADY_DEEP, SHADY_ABYSS][run.raid] : undefined);
   /** Where the wares hang in the open coat, in the measures of the place, as they are painted. */
   const HOOKS = [144, 190, 290, 336];
   // The coat is thrown open as the wares come to view.
@@ -63,6 +66,7 @@
   let raid = $derived(RAIDS[run.raid]!);
   /** What is said on the way: another line with every step, of the forest first and then of the gate. */
   let way = $derived.by(() => {
+    if (raid.chains) return WAY.abyss[Math.min(2, Math.floor((3 * (run.at + 1)) / run.steps.length))]![(run.at + 1) % 4]!;
     if (!raid.festering) return (run.at + 1 < run.steps.length / 2 ? WAY.forest : WAY.gate)[(run.at + 1) % 4]!;
     return WAY.deep[Math.min(2, Math.floor((3 * (run.at + 1)) / run.steps.length))]![(run.at + 1) % 4]!;
   });
@@ -118,7 +122,7 @@
   function choose(i: number) {
     const { title, options } = run.event!;
     const { label, effects, after } = options[i]!;
-    const scene = after ? { ...sceneOf(title, label, effects), deep: !!raid.festering } : undefined;
+    const scene = after ? { ...sceneOf(title, label, effects), deep: !!raid.festering, abyss: !!raid.chains } : undefined;
     // Moving on is walking on: no stop in between where that would have to be said again.
     if (label === 'Move on') {
       const go = (s: GameState) => { takeOption(s, i); raidOn(s); };
@@ -151,7 +155,7 @@
 {/snippet}
 
 {#if tale}
-  <Narrator title={run.phase === 'shop' ? (raid.festering ? 'The Apothecary' : 'A trader in the dark') : run.phase === 'shady' ? 'A figure in a long coat' : run.event!.title} steps={tale} onclose={() => (told = here)} />
+  <Narrator title={run.phase === 'shop' ? TRADERS[run.raid] : run.phase === 'shady' ? 'A figure in a long coat' : run.event!.title} steps={tale} onclose={() => (told = here)} />
 {:else}
 <div class={['set', run.phase, { lively: motion.level === 'full', gentle: motion.level === 'reduced', held }]}>
   {#if run.phase !== 'over'}
@@ -167,12 +171,12 @@
         <h3>{run.event.title}</h3>
         <p>{run.event.story}</p>
       {:else if run.phase === 'shop'}
-        <h3>{raid.festering ? 'The Apothecary' : 'A trader in the dark'}</h3>
-        <p>{raid.festering ? STOPS.deepshop : STOPS.shop}</p>
+        <h3>{TRADERS[run.raid]}</h3>
+        <p>{[STOPS.shop, STOPS.deepshop, STOPS.abyssshop][run.raid]}</p>
         {#if full}<p>Your flasks are full. Throw one away below (✕) to make room.</p>{/if}
       {:else if run.phase === 'shady'}
         <h3>The shady trader</h3>
-        <p>{raid.festering ? STOPS.deepshady : STOPS.shady}</p>
+        <p>{[STOPS.shady, STOPS.deepshady, STOPS.abyssshady][run.raid]}</p>
       {:else if run.phase === 'campfire'}
         <h3>Camp</h3>
         {#if run.free}
@@ -181,12 +185,13 @@
           <p>{STOPS.deepcamp}</p>
           {#if run.spores}<p>{STOPS.spring}</p>{/if}
         {:else}
-          <p>{smoking ? 'What shall the smoke take?' : STOPS.campfire}</p>
+          <p>{smoking ? 'What shall the smoke take?' : raid.chains ? STOPS.abysscamp : STOPS.campfire}</p>
+          {#if raid.chains && run.chains.length && !smoking}<p>{STOPS.anvil}</p>{/if}
           {#if curses.length && !smoking}<p>{STOPS.sage}</p>{/if}
         {/if}
       {:else if run.phase === 'gate'}
-        <h3>The gate opens</h3>
-        <p>{raid.festering ? STOPS.deepgate : STOPS.gate}</p>
+        <h3>{raid.portal ? 'The portal opens' : 'The gate opens'}</h3>
+        <p>{raid.portal ? STOPS.abyssgate : raid.festering ? STOPS.deepgate : STOPS.gate}</p>
       {/if}
       {#if run.notice}<p class="notice">{run.notice}</p>{/if}
     </div>
@@ -276,8 +281,14 @@
         <span class="label">Wash at the spring<small>Clears all spores, no healing</small></span>
       </button>
     {/if}
+    {#if raid.chains && run.chains.length}
+      <button class="thing anvil" style={at(292, 234, 56)} onclick={() => { play('forge'); travel('rest', (s) => raidForge(s)); }}>
+        <img src={art('anvil')} alt="" />
+        <span class="label">Break the chains<small>Clears all chains, no healing</small></span>
+      </button>
+    {/if}
     {#if curses.length && !raid.festering}
-      <button class="thing sage" style={at(272, 232, 40)} onclick={() => (curses.length === 1 ? cleanse(curses[0]!) : (smoking = !smoking))}>
+      <button class="thing sage" style={at(raid.chains ? 368 : 272, 232, 40)} onclick={() => (curses.length === 1 ? cleanse(curses[0]!) : (smoking = !smoking))}>
         <img src={art('sage')} alt="" />
         <span class="label">Burn grave sage<small>{curses.length === 1 ? `Lifts ${curseDef(curses[0]!)!.name}` : 'Lifts one curse'}, no healing</small></span>
       </button>
@@ -296,11 +307,16 @@
           <span class="label">Go deeper: {RAIDS[run.raid + 1]!.name}<small>Die there and all loot is lost</small></span>
         </button>
       {/if}
-      {@render thing('sack', 'Leave with your loot', at(84, 236), () => act((s) => leaveWithLoot(s)))}
+      <!-- Behind the last keeper there is only the way home. -->
+      {#if raid.portal}
+        {@render thing('keyring', 'Unlock portal and return home', at(240, 236), () => act((s) => leaveWithLoot(s)))}
+      {:else}
+        {@render thing('sack', 'Leave with your loot', at(84, 236), () => act((s) => leaveWithLoot(s)))}
+      {/if}
     </div>
   {:else if run.phase === 'over' && run.result?.outcome === 'left'}
     <div class="end">
-      <h3>You made it out</h3>
+      <h3>{raid.portal ? 'Home at last' : 'You made it out'}</h3>
         <p>Gatekeepers beaten: {run.result.cleared}</p>
         <img src={art('sack')} alt="" />
         <p class="spoils"><b>+{format(run.result.coins)}</b> coins <b>+{format(run.result.xp)}</b> XP</p>

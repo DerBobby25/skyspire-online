@@ -22,6 +22,8 @@ function atBlow(raid = 0): GameState {
   run.raid = raid;
   run.at = run.steps.length - 2;
   run.phase = 'march';
+  // A portal's keeper strikes on while winding up: the test hero has to live through that.
+  if (raid === 2) run.hp = run.hero.maxHp = run.hero.maxHp.times(1e30);
   raidOn(s);
   run.fight!.intro = 0;
   run.fight!.nextBlow = 0;
@@ -30,7 +32,7 @@ function atBlow(raid = 0): GameState {
 }
 
 const landed = (s: GameState) => {
-  for (let i = 0; i < 40 && s.raid.run!.fight!.blow; i++) raidTick(s, 0.1);
+  for (let i = 0; i < 60 && s.raid.run!.fight!.blow; i++) raidTick(s, 0.1);
   return s.raid.run!.fight!.last;
 };
 
@@ -237,10 +239,25 @@ describe('raids', () => {
     const twice = atBlow(1);
     for (const beat of blowBeats(1, 0)) pressBlow(twice, beat);
     expect(landed(twice)).toBe('perfect');
-    const held = atBlow(2);
-    pressBlow(held, 0.3);
-    releaseBlow(held, RAID.windUp);
-    expect(landed(held)).toBe('perfect');
+    // The Jailer strings taps, holds and doubles together.
+    for (const [kind, holds] of RAIDS[2]!.holds!.entries()) {
+      const jailed = atBlow(2);
+      jailed.raid.run!.fight!.blow!.kind = kind;
+      for (const [i, beat] of blowBeats(2, kind).entries()) {
+        if (!holds.includes(i)) pressBlow(jailed, beat);
+        else {
+          pressBlow(jailed, beat - 0.8);
+          releaseBlow(jailed, beat);
+        }
+      }
+      expect(landed(jailed)).toBe('perfect');
+    }
+    // A held beat that is only tapped is lost.
+    const tapped = atBlow(2);
+    pressBlow(tapped, blowBeats(2, 0)[0]!);
+    pressBlow(tapped, 2.55);
+    releaseBlow(tapped, 2.6);
+    expect(tapped.raid.run!.fight!.blow!.grade).toBe('miss');
   });
 
   it('do not let damage skip a phase', () => {
@@ -340,6 +357,10 @@ describe('raids', () => {
   it('meet events of its own in the deep, enough for a whole way', () => {
     const titles: string[] = [];
     for (let n = 0; n < 14; n++) titles.push(rollRaidEvent(titles, true).title);
+    const chained: string[] = [];
+    for (let n = 0; n < 12; n++) chained.push(rollRaidEvent(chained, false, true).title);
+    expect(new Set(chained).size).toBe(12);
+    for (let n = 0; n < 20; n++) expect([...titles, ...chained.filter((t) => titles.includes(t))]).not.toContain(rollRaidEvent([], false, true).title);
     expect(new Set(titles).size).toBe(14);
     for (let n = 0; n < 17; n++) expect(titles).not.toContain(rollRaidEvent().title);
   });
@@ -411,6 +432,23 @@ describe('raids', () => {
     }
     expect(raidToll(run)).toBeGreaterThan(1);
     expect(raidPhases(0)).toBe(3);
+  });
+
+  it('let only the keeper of a portal strike on while a blow winds up, and bring their blows sooner', () => {
+    for (const raid of [0, 2]) {
+      const s = atBlow(raid);
+      const run = s.raid.run!;
+      const fight = run.fight!;
+      fight.blow!.elapsed = 0;
+      fight.enemyTimer = 0;
+      for (let i = 0; i < 12; i++) raidTick(s, 0.1);
+      expect(fight.blow).not.toBeNull();
+      expect(fight.enemyTimer > 0 || run.hp.lt(raidStats(run).maxHp) || run.enemyMissMeter > 0).toBe(raid === 2);
+      fight.blow = null;
+      fight.nextBlow = 0;
+      raidTick(s, 0.1);
+      expect(fight.nextBlow).toBeCloseTo(RAID.blowEvery[0] * (raid === 2 ? RAID.portal.often : 1));
+    }
   });
 
   it('keep the tower waiting until their end is left behind', () => {
