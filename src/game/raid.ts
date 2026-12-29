@@ -10,7 +10,7 @@ import { curseDef } from './dungeonEvents';
 import { farmReward, inDungeon, skillDamage, snapshot, type Hero } from './dungeon';
 import { ARTS, addLog, gainXp, windFits, windShare } from './engine';
 import { noteRaid } from './history';
-import { BOONS, BOON_POWER, POTIONS, POTION_IDS, MONSTER_BEATS, RAIDS, WARES, WARES_SHOWN, WARE_IDS, describeRaid, rollRaidEvent, type Answer, type PotionId, type RaidEffect, type RaidEvent } from './raidContent';
+import { BOONS, BOON_POWER, COMMON_POTIONS, POTIONS, POTION_IDS, MONSTER_BEATS, RAIDS, WARES, WARES_SHOWN, WARE_IDS, describeRaid, rollRaidEvent, type Answer, type PotionId, type RaidEffect, type RaidEvent } from './raidContent';
 import type { ArtId } from './skills';
 import { BURN_TICK, BURN_TICKS } from './souls';
 import type { ArtState, GameState, HitEvent } from './state';
@@ -39,7 +39,7 @@ export const RAID = {
   bossMinSeconds: 4 * 60,
   /** Toll of the Living: what the Bellwarden's harm is multiplied by with the hero at no, at half and at all health. */
   toll: { empty: 0.7, half: 1, full: 1.5 },
-  /** Each of the Bellwarden's ordinary hits takes at least this share of max HP, however well the hero blocks. */
+  /** Each ordinary hit of a gatekeeper takes at least this share of max HP, however well the hero blocks. */
   bossBite: 0.02,
   /** Seconds after which an enemy hits twice as hard as at the start. */
   growthSeconds: 60,
@@ -55,6 +55,13 @@ export const RAID = {
   windCooldown: 60,
   /** A monster's special attack: how soon the first comes, how often after, and how many ordinary hits it is worth. */
   special: { first: 4, every: 12, hits: 3 },
+  /**
+   * The festering deep. Every step breathes in a spore, each making all harm a little worse; a gatekeeper sheds more
+   * the longer the fight lasts, and with every blow that lands. A monster's special hits less there, as it poisons too.
+   */
+  spores: { max: 30, harm: 0.03, bossEvery: 11, blow: 2, antidote: 10, hits: 2 },
+  /** Poison takes a share of max HP each second. A dose lasts `seconds`; doses add up in time, not in strength. */
+  poison: { perSecond: 0.02, seconds: 8, max: 3 },
   /** How long the ring of a rhythm's beat takes to close. */
   approach: 1.1,
   /** How far off an answer may be, in seconds. */
@@ -144,6 +151,11 @@ export interface RaidRun {
   glint: number;
   boons: string[];
   curses: string[];
+  /** Spores breathed in and not yet washed off, and the seconds of poison still to run. */
+  spores: number;
+  poison: number;
+  /** Going deeper, one curse may be left behind for nothing. */
+  free: boolean;
   /** A potion found and not yet taken. */
   found: PotionId | null;
   shop: { id: PotionId; sold: boolean }[];
@@ -214,7 +226,7 @@ export function enterRaid(s: GameState, raid = 0): void {
   const hero = snapshot(s);
   s.raid.run = {
     raid, hero, steps: raidPath(), at: -1, phase: 'march', hp: hero.maxHp, potions: [], effects: {}, glint: 0, boons: [], curses: [],
-    found: null, shop: [], wares: [], event: null, seen: [], notice: '', coins: new Decimal(0), xp: new Decimal(0), beaten: [], fight: null,
+    spores: 0, poison: 0, free: false, found: null, shop: [], wares: [], event: null, seen: [], notice: '', coins: new Decimal(0), xp: new Decimal(0), beaten: [], fight: null,
     critMeter: 0, heroMissMeter: 0, enemyMissMeter: 0, result: null,
   };
   addLog(s, `Entered the raid on ${RAIDS[raid]!.name}.`);
@@ -233,13 +245,20 @@ export function raidStats(run: RaidRun) {
     attackInterval: hero.attackInterval / (1 + 0.15 * boons('quick')) / 0.88 ** c('slow') / ((run.fight?.haste ?? 0) > 0 ? 2 : 1),
     critChance: Math.min(1, hero.critChance + 0.12 * boons('instinct')),
     critMultiplier: Math.max(1, hero.critMultiplier + 0.4 * boons('savage') - 0.4 * c('blunt')),
-    damageTaken: hero.damageTaken * 0.88 ** boons('skin') * 1.12 ** c('exposed') * (on('guard') ? 0.5 : 1),
+    damageTaken: hero.damageTaken * 0.88 ** boons('skin') * 1.12 ** c('exposed') * (on('guard') ? 0.5 : 1) * (1 + RAID.spores.harm * run.spores),
     dodge: on('dodge') ? 0.4 : 0,
   };
 }
 
 /** The section of the way the hero is in, from 0: the fires behind them. */
 export const raidSection = (run: RaidRun): number => run.steps.slice(0, Math.max(0, run.at)).filter((step) => step === 'campfire').length;
+
+/** The potions that turn up in the raid the hero is in. */
+const potionsOf = (run: RaidRun): PotionId[] => (RAIDS[run.raid]!.festering ? POTION_IDS : COMMON_POTIONS);
+
+const breathe = (run: RaidRun, amount: number): void => void (run.spores = Math.max(0, Math.min(RAID.spores.max, run.spores + amount)));
+/** `share` of a dose of poison. */
+const poison = (run: RaidRun, share = 1): void => void (run.poison = Math.min(RAID.poison.seconds * RAID.poison.max, run.poison + RAID.poison.seconds * share));
 
 /** The step the hero is at. */
 export const raidStep = (run: RaidRun): RaidStep | undefined => run.steps[run.at];
@@ -252,7 +271,7 @@ function newFight(run: RaidRun, boss: boolean): RaidFight {
   const fitted = perSecond.times(boss ? RAID.seconds.boss : RAID.seconds.monster);
   const mixed = Decimal.pow(10, (1 - RAID.heroShare) * fixed.log10() + RAID.heroShare * fitted.log10())
     .times(boss ? 1 : 1 + RAID.perSection.hp * raidSection(run));
-  const hp = boss ? Decimal.max(mixed, perSecond.times(RAID.bossMinSeconds)) : mixed;
+  const hp = boss ? Decimal.max(mixed, perSecond.times(RAID.bossMinSeconds)).times(RAIDS[run.raid]!.gatekeeperHealth ?? 1) : mixed;
   return {
     enemyHp: hp, enemyMaxHp: hp, heroTimer: 0, enemyTimer: 0, elapsed: 0, landed: 0, haste: 0,
     arts: { cleave: { cooldown: 0 }, wind: { cooldown: 0 }, rush: { cooldown: 0 } },
@@ -267,15 +286,19 @@ export function raidOn(s: GameState): void {
   run.at += 1;
   run.notice = '';
   const step = raidStep(run)!;
+  if (RAIDS[run.raid]!.festering && step !== 'campfire' && step !== 'boss') breathe(run, 1);
   if (step === 'campfire') run.phase = 'campfire';
   else if (step === 'shop') {
-    run.shop = shuffled([...POTION_IDS]).slice(0, 3).map((id) => ({ id, sold: false }));
+    // Down in the deep the antidote is always among the flasks.
+    const offer = shuffled([...COMMON_POTIONS]).slice(0, 3);
+    if (RAIDS[run.raid]!.festering) offer[2] = 'antidote';
+    run.shop = offer.map((id) => ({ id, sold: false }));
     run.phase = 'shop';
   } else if (step === 'shady') {
     run.wares = shuffled([...WARE_IDS]).slice(0, WARES_SHOWN).map((id) => ({ id, sold: false }));
     run.phase = 'shady';
   } else if (step === 'event') {
-    run.event = rollRaidEvent(run.seen);
+    run.event = rollRaidEvent(run.seen, RAIDS[run.raid]!.festering);
     run.seen = [...run.seen, run.event.title];
     run.phase = 'event';
   } else {
@@ -339,7 +362,8 @@ function winFight(s: GameState, run: RaidRun): void {
   run.glint += RAID.glint;
   run.notice = `+${RAID.glint} Obols`;
   if (Math.random() < RAID.chest) {
-    run.found = POTION_IDS[Math.floor(Math.random() * POTION_IDS.length)]!;
+    const found = potionsOf(run);
+    run.found = found[Math.floor(Math.random() * found.length)]!;
     run.phase = 'loot';
   } else run.phase = 'march';
 }
@@ -431,7 +455,10 @@ export function drinkPotion(s: GameState, slot: number): void {
   if ((run.effects[id] ?? 0) > 0) return;
   run.potions = run.potions.filter((_, i) => i !== slot);
   if (id === 'heal') heal(s, run, raidStats(run).maxHp.times(0.4), true);
-  else run.effects = { ...run.effects, [id]: POTIONS[id].seconds };
+  else if (id === 'antidote') {
+    run.poison = 0;
+    breathe(run, -RAID.spores.antidote);
+  } else run.effects = { ...run.effects, [id]: POTIONS[id].seconds };
 }
 
 /** Throws a carried potion away, at any time: to make room. */
@@ -505,6 +532,9 @@ export function takeOption(s: GameState, index: number): void {
   run.phase = 'march';
   for (const effect of option.effects) {
     if (effect.type === 'glint') run.glint += effect.amount;
+    if (effect.type === 'spores') breathe(run, effect.amount);
+    // It waits in the blood: it only runs while there is a fight.
+    if (effect.type === 'poison') poison(run);
     if (effect.type === 'potion') {
       run.found = effect.id;
       run.phase = 'loot';
@@ -532,15 +562,40 @@ export function raidRest(s: GameState): void {
   const run = s.raid.run;
   if (!run || run.phase !== 'campfire') return;
   run.hp = raidStats(run).maxHp;
+  run.poison = 0;
+  run.free = false;
   run.phase = 'march';
+}
+
+/** Instead of resting, in the deep: the spring takes all spores and poison off, and the night brings no healing. */
+export function raidWash(s: GameState): void {
+  const run = s.raid.run;
+  if (!run || run.phase !== 'campfire' || !RAIDS[run.raid]!.festering) return;
+  run.spores = 0;
+  run.poison = 0;
+  run.free = false;
+  run.notice = 'The spring takes the spores with it.';
+  run.phase = 'march';
+}
+
+/** The one curse left behind for nothing on the way deeper; the fire still waits after it. */
+export function raidShed(s: GameState, id: string): void {
+  const run = s.raid.run;
+  const at = run?.curses.indexOf(id) ?? -1;
+  if (!run || run.phase !== 'campfire' || !run.free || at < 0) return;
+  run.curses = run.curses.filter((_, i) => i !== at);
+  run.free = false;
+  run.notice = `You leave ${curseDef(id)?.name ?? 'it'} behind at the gate.`;
 }
 
 /** Instead of resting: the smoke of grave sage takes one curse off the hero, and the night brings no healing. */
 export function raidCleanse(s: GameState, id: string): void {
   const run = s.raid.run;
   const at = run?.curses.indexOf(id) ?? -1;
-  if (!run || run.phase !== 'campfire' || at < 0) return;
+  // No sage grows in the deep: there the camp has its spring instead.
+  if (!run || run.phase !== 'campfire' || at < 0 || RAIDS[run.raid]!.festering) return;
   run.curses = run.curses.filter((_, i) => i !== at);
+  run.free = false;
   run.notice = `The smoke takes ${curseDef(id)?.name ?? 'it'} with it.`;
   run.phase = 'march';
 }
@@ -552,9 +607,12 @@ export function goDeeper(s: GameState): void {
   run.raid += 1;
   run.steps = raidPath();
   run.at = -1;
-  run.hp = raidStats(run).maxHp;
+  // What the deep puts on the hero stays in it, and the next land begins at a fire.
+  run.spores = 0;
+  run.poison = 0;
+  run.free = run.curses.length > 0;
   run.notice = '';
-  run.phase = 'march';
+  run.phase = 'campfire';
 }
 
 export function leaveWithLoot(s: GameState): void {
@@ -616,11 +674,17 @@ function land(s: GameState, run: RaidRun): void {
   fight.blow = null;
   fight.last = grade;
   if (grade === 'perfect') return addHit(s, 'hero', new Decimal(0), false, 'miss');
+  const festering = !!RAIDS[run.raid]!.festering;
+  // The blow is worked out before what it leaves behind.
   const stats = raidStats(run);
+  if (festering) {
+    poison(run, grade === 'good' ? 0.5 : 1);
+    if (grade === 'miss' && raidStep(run) === 'boss') breathe(run, RAID.spores.blow);
+  }
   if (raidStep(run) !== 'boss') {
     // A special attack weighs as much as a few of the monster's ordinary hits.
-    const hit = afterBlock(raidEnemyAttack(run), stats.block).times(stats.damageTaken);
-    return hurt(s, run, hit.times(RAID.special.hits * (grade === 'good' ? RAID.goodShare : 1)));
+    const hit = Decimal.max(afterBlock(raidEnemyAttack(run), stats.block), stats.maxHp.times(RAIDS[run.raid]!.monsterBite ?? 0)).times(stats.damageTaken);
+    return hurt(s, run, hit.times((festering ? RAID.spores.hits : RAID.special.hits) * (grade === 'good' ? RAID.goodShare : 1)));
   }
   const share = RAID.blows[blow.kind]! * (grade === 'good' ? RAID.goodShare : 1) * stats.damageTaken * (stats.bossWard ?? 1) * raidToll(run);
   hurt(s, run, stats.maxHp.times(share));
@@ -695,7 +759,19 @@ export function raidTick(s: GameState, dt: number): void {
   const { maxHp, regen, artHeal } = raidStats(run);
   const drunk = (run.effects.regen ?? 0) > 0 ? maxHp.times(0.05 * dt) : new Decimal(0);
   if (!run.hp.eq(maxHp)) run.hp = Decimal.min(maxHp, run.hp.plus(healPerSecond(maxHp, regen).times(dt * (boss ? BALANCE.bossHealShare : 1))).plus(drunk));
+  const shed = Math.floor(fight.elapsed / RAID.spores.bossEvery);
   fight.elapsed += dt;
+  if (boss && RAIDS[run.raid]!.festering && Math.floor(fight.elapsed / RAID.spores.bossEvery) > shed) breathe(run, 1);
+  if (run.poison > 0) {
+    // It bites once a second.
+    const before = Math.ceil(run.poison - 1e-6);
+    run.poison = Math.max(0, run.poison - dt);
+    const bites = before - Math.ceil(run.poison - 1e-6);
+    if (bites > 0) {
+      hurt(s, run, maxHp.times(RAID.poison.perSecond * bites));
+      if (run.fight !== fight) return;
+    }
+  }
   fight.haste = Math.max(0, fight.haste - dt);
   for (const id of Object.keys(run.effects) as PotionId[]) run.effects[id] = Math.max(0, run.effects[id]! - dt);
 
@@ -754,8 +830,8 @@ export function raidTick(s: GameState, dt: number): void {
     return;
   }
   const blocked = afterBlock(raidEnemyAttack(run), stats.block);
-  // Potions and wards still soften the Bellwarden's least bite; block does not.
-  const bitten = boss && run.raid === 0 ? Decimal.max(blocked, stats.maxHp.times(RAID.bossBite)) : blocked;
+  // Potions and wards still soften the least bite; block does not.
+  const bitten = Decimal.max(blocked, stats.maxHp.times(boss ? RAID.bossBite : (RAIDS[run.raid]!.monsterBite ?? 0)));
   hurt(s, run, bitten.times(stats.damageTaken * (boss ? (stats.bossWard ?? 1) * raidToll(run) : 1)));
   if (run.fight === fight && fight.dying <= 0 && stats.counter) strike(s, run, stats.attack.times(stats.counter));
 }

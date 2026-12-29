@@ -6,8 +6,11 @@
 
   let { name, number, motto, onclose }: { name: string; number: number; motto: string; onclose: () => void } = $props();
 
-  const files = import.meta.glob<string>('../assets/raids/ossuary/{splash,ash,ashnear}.png', { eager: true, query: '?url', import: 'default' });
-  const art = (file: string) => files[`../assets/raids/ossuary/${file}.png`]!;
+  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering}/{splash,deepsplash,ash,ashnear,spores}.png', { eager: true, query: '?url', import: 'default' }))
+    .map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
+  const art = (file: string) => files[file]!;
+  /** Ash falls on the first land; in the deep, spores hang about. */
+  let deep = $derived(number === 1);
   /** How long it stands if nobody moves on, in seconds; its theme is as long. */
   const STAYS = 11;
   const ROMAN = ['I', 'II', 'III'];
@@ -24,7 +27,7 @@
 
   onMount(() => {
     since = performance.now();
-    playVista();
+    playVista(number);
     const timer = setTimeout(leave, STAYS * 1000);
     return () => {
       clearTimeout(timer);
@@ -34,10 +37,10 @@
 </script>
 
 <button class={['splash', motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '', { leaving }]} style:--stays="{STAYS}s" onclick={leave} {@attach (node) => node.focus()}>
-  <img src={art('splash')} alt="" />
+  <img src={art(deep ? 'deepsplash' : 'splash')} alt="" />
   {#if motion.level === 'full'}
-    <span class="ash" style:background-image="url({art('ash')})"></span>
-    <span class="ash near" style:background-image="url({art('ashnear')})"></span>
+    <span class="ash" style:background-image="url({art(deep ? 'spores' : 'ash')})"></span>
+    {#if !deep}<span class="ash near" style:background-image="url({art('ashnear')})"></span>{/if}
   {/if}
   <span class="words">
     <small>Raid {ROMAN[number]}</small>

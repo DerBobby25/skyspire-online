@@ -10,8 +10,9 @@
 
   let { title, steps, onclose }: { title: string; steps: TaleStep[]; onclose: () => void } = $props();
 
-  const files = import.meta.glob<string>('../assets/raids/ossuary/{tale-*,shop}.png', { eager: true, query: '?url', import: 'default' });
-  const art = (name: string) => files[`../assets/raids/ossuary/${name}.png`]!;
+  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering}/{tale-*,shop,deepshop}.png', { eager: true, query: '?url', import: 'default' }))
+    .map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
+  const art = (name: string) => files[name]!;
   /** Letters written in a second, in full motion. */
   const PACE = 55;
 

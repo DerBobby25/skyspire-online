@@ -21,6 +21,12 @@ export interface RaidDef {
   monsters: [string, string, string, string];
   /** The one special attack of each monster, in their order; how each is answered is MONSTER_BEATS. */
   specials: [string, string, string, string];
+  /** The air is thick with spores, and what strikes leaves poison behind. */
+  festering?: boolean;
+  /** How much more health this gatekeeper has than the common measure. */
+  gatekeeperHealth?: number;
+  /** Each hit of a monster here takes at least this share of max HP, however well the hero blocks. */
+  monsterBite?: number;
 }
 
 /**
@@ -33,11 +39,13 @@ export const RAIDS: RaidDef[] = [
   { name: 'Ashen Ossuary', floor: 104, gatekeeper: 'The Bellwarden', answer: 'timed', blows: ['Third Toll', 'Grave Quake', 'Death Knell'],
     // Three even strokes; two double knocks; one stroke, a long breath and then three at once.
     rhythms: [[1.4, 1.95, 2.5], [1.2, 1.45, 2.1, 2.35], [1.3, 2.3, 2.55, 2.8]], monsters: ['Bone Reaver', 'Cinder Wraith', 'Ossuary Hound', 'Pale Executioner'], specials: ['Cleaving Arc', 'Ember Kiss', 'Twin Fangs', "Headsman's Drop"] },
-  { name: 'The Festering Deep', floor: 126, gatekeeper: 'The Plague Shepherd', answer: 'double', blows: ['Swarm', 'Bile Flood', 'Black Harvest'], monsters: ['Spore Brute', 'Maw Crawler', 'Rot Priest', 'Hive Mother'], specials: ['Spore Slam', 'Double Bite', 'Twin Hex', 'Brood Burst'] },
+  { name: 'The Festering Deep', floor: 126, gatekeeper: 'The Plague Shepherd', answer: 'timed', festering: true, gatekeeperHealth: 1.3, monsterBite: 0.01, blows: ['Swarm', 'Bile Flood', 'Black Harvest'],
+    // Every stroke is a double one: two knocks; one; three.
+    rhythms: [[1.3, 1.56, 2.4, 2.66], [1.5, 1.76], [1.3, 1.56, 2.2, 2.46, 3.1, 3.36]], monsters: ['Spore Brute', 'Maw Crawler', 'Rot Priest', 'Hive Mother'], specials: ['Spore Slam', 'Double Bite', 'Twin Hex', 'Brood Burst'] },
   { name: 'The Chained Abyss', floor: 150, gatekeeper: 'The Jailer', answer: 'hold', blows: ['Shackle', 'Falling Chains', 'Final Sentence'], monsters: ['Chain Ghoul', 'Void Warder', 'Rift Stalker', 'Iron Penitent'], specials: ['Chain Lash', 'Void Pulse', 'Rift Pounce', 'Iron Sentence'] },
 ];
 
-export type PotionId = 'heal' | 'regen' | 'strength' | 'dodge' | 'guard';
+export type PotionId = 'heal' | 'regen' | 'strength' | 'dodge' | 'guard' | 'antidote';
 
 export const POTIONS: Record<PotionId, { name: string; text: string; seconds: number; price: number }> = {
   heal: { name: 'Healing Potion', text: 'Heals 40% of max HP at once', seconds: 0, price: 50 },
@@ -45,8 +53,11 @@ export const POTIONS: Record<PotionId, { name: string; text: string; seconds: nu
   strength: { name: 'Strength Potion', text: '+60% attack for 12s', seconds: 12, price: 55 },
   dodge: { name: 'Dodge Potion', text: '+40% chance to evade attacks for 12s', seconds: 12, price: 45 },
   guard: { name: 'Warding Potion', text: 'Take half damage for 10s, heavy blows too', seconds: 10, price: 60 },
+  antidote: { name: 'Bitter Antidote', text: 'Ends all poison and clears 10 spores', seconds: 0, price: 55 },
 };
 export const POTION_IDS = Object.keys(POTIONS) as PotionId[];
+/** What can be found or bought outside the festering deep, where there is nothing for the antidote to cure. */
+export const COMMON_POTIONS: PotionId[] = POTION_IDS.filter((id) => id !== 'antidote');
 export const potionDef = (id: string) => POTIONS[id as PotionId] as (typeof POTIONS)[PotionId] | undefined;
 
 /** The dungeon buffs a raid event can give, at half their strength. */
@@ -75,6 +86,9 @@ export type RaidEffect =
   | { type: 'potion'; id: PotionId }
   | { type: 'glint'; amount: number }
   | { type: 'hp'; share: number }
+  /** Spores breathed in, or washed off if negative. */
+  | { type: 'spores'; amount: number }
+  | { type: 'poison' }
   /** What was trusted turns on the hero. */
   | { type: 'fight' };
 
@@ -97,6 +111,8 @@ export function describeRaid(effect: RaidEffect): string {
   if (effect.type === 'curse') return `${curseDef(effect.id)!.name}: ${curseDef(effect.id)!.text}`;
   if (effect.type === 'potion') return `${POTIONS[effect.id].name}: ${POTIONS[effect.id].text}`;
   if (effect.type === 'fight') return 'Something attacks you';
+  if (effect.type === 'spores') return effect.amount > 0 ? `Breathe in ${effect.amount} spores` : `Shake off ${-effect.amount} spores`;
+  if (effect.type === 'poison') return 'Poisoned';
   if (effect.type === 'glint') return effect.amount > 0 ? `Gain ${effect.amount} Obols` : `Pay ${-effect.amount} Obols`;
   return effect.share > 0 ? `Heal ${Math.round(effect.share * 100)}% HP` : `Lose ${Math.round(-effect.share * 100)}% HP`;
 }
@@ -115,7 +131,7 @@ const chance = (label: string, odds: number, good: Fate, bad: Fate): RaidOption 
 const curse = (): RaidEffect => ({ type: 'curse', id: pick(CURSES).id });
 const hp = (share: number): RaidEffect => ({ type: 'hp', share });
 const boon = (...ids: string[]): RaidEffect => ({ type: 'boon', id: pick(ids) });
-const potion = (): RaidEffect => ({ type: 'potion', id: pick(POTION_IDS) });
+const potion = (): RaidEffect => ({ type: 'potion', id: pick(COMMON_POTIONS) });
 const glint = (amount: number): RaidEffect => ({ type: 'glint', amount });
 const fight: RaidEffect = { type: 'fight' };
 
@@ -321,9 +337,201 @@ const EVENTS: (() => RaidEvent)[] = [
   }),
 ];
 
+/** In the deep the antidote turns up among the flasks. */
+const brew = (): RaidEffect => ({ type: 'potion', id: pick(POTION_IDS) });
+const antidote: RaidEffect = { type: 'potion', id: 'antidote' };
+const spores = (amount: number): RaidEffect => ({ type: 'spores', amount });
+const poison: RaidEffect = { type: 'poison' };
+
+/** What is met on the way through the deep: what is left of the sick who were led down here. */
+const DEEP_EVENTS: (() => RaidEvent)[] = [
+  () => ({
+    title: 'Sleeping Patient',
+    story: 'A man on a cot, a blanket to his chin. He is still breathing, very slowly.',
+    options: [
+      chance('Wake him', 0.6,
+        [[boon('heart', 'skin', 'instinct')], 'His eyes open, clear for the first time in years. He tells you how to walk here unnoticed, and goes back to sleep.'],
+        [[fight], 'His eyes open. So do the ones under the blanket.']),
+      chance('Take his medicine', 0.65,
+        [[antidote], 'He never drank it. The label says: one mouthful, when the lambs cough.'],
+        [[poison], 'The cup was not medicine any more. You taste it on your fingers before you know it.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'The Cocoon',
+    story: 'A cocoon as tall as you hangs from the dark. Something in it turns over.',
+    options: [
+      chance('Cut it open', 0.55,
+        [[glint(80)], 'Only a coat is left inside, and its pockets are full of Obols.'],
+        [[fight], 'The silk parts. It was not finished yet, and it resents being told.']),
+      chance('Search below it', 0.65,
+        [[brew()], 'Among what dripped down and dried lies a flask, sealed with wax.'],
+        [[spores(6)], 'The crust breaks under your boot and coughs a yellow cloud into your face.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Little Shrine',
+    story: 'Bowls of small gifts before a wooden shepherd. Some are fresh.',
+    options: [
+      chance('Take the offering', 0.6,
+        [[glint(85)], 'Obols, buttons, a ring. Somebody hoped very hard. You keep the Obols.'],
+        [[curse()], 'The wooden face has turned to you. You are sure it was looking down before.']),
+      chance('Leave an offering', 0.75,
+        [[glint(-30), boon('heart', 'skin', 'quick')], 'You set your coins in an empty bowl. Somewhere far down, somebody hums, pleased.'],
+        [[glint(-30)], 'You set your coins in an empty bowl and wait. Nothing comes of kindness today.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Giant Puffball',
+    story: 'A white globe taller than your knee, swollen and soft. It creaks.',
+    options: [
+      chance('Burst it', 0.6,
+        [[glint(75), spores(2)], 'It pops like a drum. Among the dust lies everything it ever swallowed that would not rot.'],
+        [[spores(8)], 'It bursts, and the air is nothing but spores. You cough until your eyes run.']),
+      chance('Cut a slice', 0.65,
+        [[hp(0.35)], 'Firm, white and oddly good. Your wounds draw closed as you chew.'],
+        [[poison], 'Sweet at first. Then your tongue goes numb.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'The Last Nurse',
+    story: 'A nurse in a stained apron is still making her rounds with a lamp.',
+    options: [
+      chance('Let her tend you', 0.65,
+        [[hp(0.3), spores(-6)], 'Her hands are quick and dry. She brushes the dust from your hair and tells you not to fret.'],
+        [[poison], 'She hums while she binds the wound, and packs it with something that moves.']),
+      chance('Search her basket', 0.55,
+        [[antidote], 'While she fusses with her lamp, a bitter little flask finds its way into your hand.'],
+        [[curse()], '"Naughty," she says without turning round, and pinches you. It does not stop hurting.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Watching Wall',
+    story: 'The wall here is warm, and one great eye in it follows you.',
+    options: [
+      chance('Touch the eye', 0.5,
+        [[boon('instinct', 'savage', 'edge')], 'It closes under your palm. For a moment you see the whole cave at once, and where to strike it.'],
+        [[curse()], 'It does not close. It looks through your hand, and into you, and likes what it can keep.']),
+      chance('Cut it out', 0.6,
+        [[glint(90)], 'The eye rolls free, hard as glass. Somebody will pay for that. In fact it already has.'],
+        [[hp(-0.25)], 'The whole wall flinches and slams you against the far one.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Lost Lamb',
+    story: 'A small white thing with too many legs bleats at you and waits.',
+    options: [
+      chance('Follow the lamb', 0.55,
+        [[glint(80)], 'It trots to a hollow where somebody buried their savings, and lies down on them, proud.'],
+        [[fight], 'It leads you to its mother.']),
+      chance('Take its bell', 0.6,
+        [[boon('quick', 'instinct', 'heart')], 'The little bell is warm. Its note keeps your feet light.'],
+        [[spores(6)], 'It shakes itself in fright, and you stand in the cloud.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Medicine Cabinet',
+    story: 'A cupboard from the camp above, carried down with care.',
+    options: [
+      chance('Search the cabinet', 0.65,
+        [[brew()], 'Most bottles are dry. One, at the very back, is not.'],
+        [[spores(7)], 'The doors stick, then give. Whatever grew inside has waited a long time to get out.']),
+      chance('Read the journal', 0.6,
+        [[spores(-10)], '"Vinegar on the skin, smoke in the hair, and they breathe easier." You do as it says.'],
+        [[curse()], 'The last pages are all one sentence, over and over. You cannot stop saying it.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Bile Pool',
+    story: 'A yellow pool bubbles quietly. Something gleams at the bottom.',
+    options: [
+      chance('Fish it out', 0.6,
+        [[glint(95)], 'You are quick. The Obols come up clean, and so do most of your fingers.'],
+        [[hp(-0.25)], 'The pool takes skin for skin.']),
+      chance('Wash off the dust', 0.55,
+        [[spores(-10)], 'It stings like fire, and nothing that was growing on you survives it.'],
+        [[spores(-10), hp(-0.2)], 'Nothing that was growing on you survives it. Not all of you does either.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Bell on a Stalk',
+    story: 'A brass bell, polished bright, hangs from a tall pale stalk.',
+    options: [
+      chance('Ring it gently', 0.45,
+        [[hp(0.3), boon('heart', 'skin')], 'One soft note. The whole cave settles, as for bedtime, and you rest inside it.'],
+        [[fight], 'One soft note. Supper, say the things that hear it.']),
+      chance('Cut it down', 0.6,
+        [[glint(70)], 'Good brass. It clanks once in your pack and is quiet.'],
+        [[poison], 'The stalk bleeds a thin sap over your hand, and your hand goes cold.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Singing Hollow',
+    story: 'A round opening in the rock, and from it the end of a lullaby.',
+    options: [
+      chance('Listen to the song', 0.55,
+        [[hp(0.45)], 'You wake against the rock, rested, not knowing for how long.'],
+        [[curse(), spores(4)], 'You wake with moss on your cheek. Part of the song has stayed in your head.']),
+      chance('Drop a stone', 0.6,
+        [[glint(65)], 'The singing stops. Something spits the stone back, wrapped in coins, as if to buy your silence.'],
+        [[fight], 'The singing stops. Then comes the singer.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Rat Nest',
+    story: 'A nest of rags and hair, and in it things that shine.',
+    options: [
+      chance('Raid the nest', 0.6,
+        [[glint(60), brew()], 'The owners are out. You take a flask and a handful of Obols and leave the buttons.'],
+        [[poison], 'The owners are in. One of them hangs from your wrist until you beat it off.']),
+      chance('Burn the nest', 0.65,
+        [[spores(-7)], 'It burns with a clean, sharp smoke that scours your lungs.'],
+        [[fight], 'The smoke wakes something that had the rats for company.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'Herb Garden',
+    story: 'Somebody planted rows here, and somebody still weeds them.',
+    options: [
+      chance('Pick the blue caps', 0.65,
+        [[antidote], 'Bitter enough to make you weep. That is how you know.'],
+        [[poison], 'These were the other blue caps.']),
+      chance('Smoke the herbs', 0.6,
+        [[spores(-12)], 'You hang your head over the smoke until the yellow dust lets go of you.'],
+        [[curse()], 'The smoke is thick and dreamy. You come to on your knees, and something is missing.']),
+      walk,
+    ],
+  }),
+  () => ({
+    title: 'First Grave',
+    story: 'One grave only, with care taken over it. The first he could not save.',
+    options: [
+      chance('Open the coffin', 0.5,
+        [[glint(100)], 'No body, only what was dear to them, and a purse to pay the way.'],
+        [[fight], 'They were never dead. They have been waiting for someone to open the lid.']),
+      chance('Read the names', 0.7,
+        [[boon('skin', 'heart', 'edge')], 'You say them aloud, all of them. It has been a long time since anyone did.'],
+        [[], 'The names are worn past reading. You stand a while all the same.']),
+      walk,
+    ],
+  }),
+];
+
 /** An event not yet met in this run; its title is told apart from those in `seen`. */
-export function rollRaidEvent(seen: readonly string[] = []): RaidEvent {
-  const events = EVENTS.map((make) => make());
+export function rollRaidEvent(seen: readonly string[] = [], festering = false): RaidEvent {
+  const events = (festering ? DEEP_EVENTS : EVENTS).map((make) => make());
   const fresh = events.filter((event) => !seen.includes(event.title));
   return pick(fresh.length ? fresh : events);
 }

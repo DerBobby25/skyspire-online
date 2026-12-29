@@ -1,10 +1,13 @@
-// The places of the second raid, the Festering Deep. So far a sketch of each of its three stretches, to settle the
-// look: `node scripts/pixel/festeringScenes.mjs <folder>` writes them there, enlarged.
-import { writeFileSync } from 'node:fs';
+// The places of the second raid, the Festering Deep: its three stretches and the spores that drift over them. Run with
+// `node scripts/pixel/festeringScenes.mjs`; with a folder as argument they are also written there, enlarged.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Fine, noise, png, ramp, spike } from './lib.mjs';
 
 const [out] = process.argv.slice(2);
-if (!out) throw new Error('a folder for the sketch is needed');
+const assets = new URL('../../src/assets/raids/festering/', import.meta.url);
+mkdirSync(assets, { recursive: true });
+const keep = (name, c) => writeFileSync(fileURLToPath(new URL(`${name}.png`, assets)), png(c.w, c.h, c.px));
 
 const W = 480, H = 270, FLOOR = 214, S = 4 / 3;
 
@@ -462,9 +465,21 @@ function womb() {
   return c;
 }
 
+// Spores alone, to drift over the places; it repeats from one edge to the other.
+const drift = new Fine(W, H, S);
+for (let i = 0; i < 46; i++) {
+  const x = 6 + noise(i, 500) * (W - 12), y = 6 + noise(i, 501) * (H - 12);
+  drift.glow(x, y, noise(i, 502) > 0.85 ? 4.5 : 2.2, GLOW, 0.5);
+  drift.dot(x, y, '#f0ffa8');
+}
+keep('spores', drift);
+
 const zoom = 3;
 for (const [name, paint] of [['throat', throat], ['pastures', pastures], ['womb', womb]]) {
-  const c = paint(), big = new Uint8Array(c.w * zoom * c.h * zoom * 4);
+  const c = paint();
+  keep(name, c);
+  if (!out) continue;
+  const big = new Uint8Array(c.w * zoom * c.h * zoom * 4);
   for (let y = 0; y < c.h * zoom; y++) for (let x = 0; x < c.w * zoom; x++) {
     const s = (Math.floor(y / zoom) * c.w + Math.floor(x / zoom)) * 4, d = (y * c.w * zoom + x) * 4;
     big.set([c.px[s], c.px[s + 1], c.px[s + 2], 255], d);

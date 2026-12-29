@@ -169,7 +169,7 @@ export const cooldownLeft = (s: GameState, tier: number, now: number): number =>
 export function canEnter(s: GameState, tier: number, now: number): boolean {
   // Not while a boss is fought: it would wait, wounded, until the dungeon is over.
   // Nor in the middle of a raid.
-  return !inDungeon(s) && (s.raid.run === null || s.raid.run.phase === 'over') && !s.fight.isBoss && unlockedTiers(s.highestFloor).includes(tier) && cooldownLeft(s, tier, now) === 0;
+  return !inDungeon(s) && s.raid.run === null && !s.fight.isBoss && unlockedTiers(s.highestFloor).includes(tier) && cooldownLeft(s, tier, now) === 0;
 }
 
 export function snapshot(s: GameState): Hero {

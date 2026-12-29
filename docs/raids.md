@@ -26,7 +26,7 @@ Von Hand im Kampf benutzt.
   Bellwarden: jeder Angriff ein eigener Rhythmus (`rhythms`), je Schlag ein Kreis: Third Toll drei gleichmäßige
   Schläge, Grave Quake zwei Doppelschläge, Death Knell einer, Pause, drei schnelle. „Perfect“ nur, wenn alle perfekt
   sind (±0,09 s), „Good“, wenn alle wenigstens gut sind (±0,22 s); ein verpasster Schlag bricht ab, voller Schaden.
-  Plague Shepherd: zweimal; Jailer: halten und loslassen.
+  Plague Shepherd: Doppelklopfen (siehe unten); Jailer: halten und loslassen.
 - Keine Automatik-Einstellung (vorerst). Manchmal fällt beim Phasenwechsel ein Trank zum Aufheben (Idee).
 
 ## Bild
@@ -50,6 +50,36 @@ Sechs Abschnitte mit je vier Schritten und einem Feuer: ein oder zwei Kämpfe, d
 steht je ein Händler, und die beiden wechseln sich ab (wer zuerst kommt, ist Zufall): 17 Events, in einem Run kommt keins doppelt. Manche Wahl endet im Hinterhalt (`fight`), was
 sich erst nach der Wahl zeigt; jede Wahl wird nacherzählt, mit bewegter Szene
 und Ton (`RaidScene.svelte`, `raidScenes.ts`, `playFate`).
+
+## Raid 2: The Festering Deep
+- **Geschichte:** Als die Seuche kam, führte ein Hirte die Kranken in eine Höhle, um die Gesunden zu schützen, und
+  versprach, keinen zurückzulassen. Die Höhle lebte und nahm sie in sich auf. Er hütet, was aus ihnen wurde.
+- **Sporen** (`RAID.spores`): jeder Schritt +1, jeder Stack +3 % erlittener Schaden, höchstens 30. Der Shepherd
+  gibt alle 11 s einen dazu, ein verpasster Angriff zwei.
+- **Härte des Shepherd:** 30 % mehr Leben als das übliche Maß (`gatekeeperHealth`), und wie beim Bellwarden nimmt
+  jeder normale Treffer mindestens 2 % der max. HP, egal wie gut man blockt (`RAID.bossBite`).
+- **Monster:** jeder normale Treffer nimmt mindestens 1 % der max. HP (`monsterBite`), der Spezialangriff das
+  Doppelte, egal wie gut man blockt.
+- **Game Over:** Wer in einem Raid fällt oder aufgibt, sieht ein Bild über den ganzen Bildschirm, je Land eines, mit dem
+  erreichten Schritt und der verlorenen Beute (`RaidOver.svelte`) und hört ein kurzes Stück. Der Turm steht still, bis
+  man „Back to the tower“ drückt.
+- **Gift** (`RAID.poison`): verpasste Angriffe (Monster und Boss) und Events. 2 % max. HP je Sekunde für 8 s, „Good“
+  halbiert; bis 3 Dosen, die sich nur in der Dauer addieren. Läuft nur im Kampf.
+- **Monster-Spezialangriff:** zwei statt drei normale Schläge, weil er zusätzlich vergiftet.
+- **Bitter Antidote:** neuer Trank (55 Obols), beendet Gift und nimmt 10 Sporen. Nur hier, beim Händler immer dabei.
+- **Lagerfeuer:** ausruhen oder an der Quelle alle Sporen abwaschen. Kein Grave Sage, Flüche bleiben.
+- **Übergang:** Nach dem Bellwarden fällt ein Fluch gratis ab, dann beginnt Raid 2 an einem Feuer (keine
+  automatische Heilung mehr). Sporen und Gift bleiben in ihrem Raid.
+- **Shepherd:** Swarm, Bile Flood, Black Harvest, jeder Schlag ein Doppelklopfen (`rhythms`). Er singt ein
+  Wiegenlied und mahnt mit „Shhh“ statt zu lachen.
+- **Karte:** Am Eingang jedes Raids findet man sie (`MapFind.svelte`): in Raid 1 in der Hand eines Toten, in Raid 2
+  in der Tasche des Shepherd an der Quelle. Reine Szene ohne Spielwirkung.
+- **Events:** 14 eigene (`DEEP_EVENTS`), mit Sporen, Gift und Antidot direkt in den Ausgängen.
+- **Händler:** The Apothecary verkauft die Tränke (Antidot immer dabei); der Shady Trader ist mit hinabgestiegen.
+- **Eigene Sounds und Erzählungen** für Monster, Shepherd, Höhle, Händler und jede Event-Wahl, dazu ein Titelbild.
+- **Eigenes Lager** unter einem großen Pilzhut, mit Quelle.
+- **Eigene Musik**, alles aus dem Wiegenlied: Weg (Spieluhr und Tropfen), Lager, Monsterkampf, Erwachen, Banner,
+  drei Kampfphasen (er allein, zweite schiefe Stimme, ganzer Chor) und Siegeslied.
 
 ## Händler
 Beide nehmen Obols, die Münze aller Raids: 30 je gewonnenem Kampf, dazu Events.

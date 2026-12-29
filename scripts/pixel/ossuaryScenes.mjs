@@ -918,6 +918,7 @@ const BREWS = {
   strength: ['#7a3004', '#c45a08', '#ff8a28', '#ffc080'],
   dodge: ['#103868', '#2060a8', '#6ab8ff', '#c0e4ff'],
   guard: ['#382068', '#6840a8', '#c9a6ff', '#ecdcff'],
+  antidote: ['#105858', '#1c9090', '#5ae0e0', '#d0ffff'],
 };
 
 /** A flame of four frames side by side. */
@@ -1285,6 +1286,34 @@ function shadyClosed() {
   return c;
 }
 save('shady', shady()); save('tale-shady', shadyClosed()); save('tale-shady-open', shadyShown());
+
+// The same figure has followed down into the Festering Deep, and set up between rocks and mushrooms.
+function deepNook() {
+  const c = canvas();
+  fade(c, 0, H, ['#05040a', '#100c18', '#1c2018', '#14101a', '#060509']);
+  const ROCK = ramp('#07040c', '#100a18', '#1a1126', '#271a36', '#382648'), CAP = ramp('#1a0620', '#380e40', '#5c1c5e', '#86307a', '#b85494');
+  const STEM = ramp('#1c1420', '#3a2c38', '#5c4a50', '#86736a', '#b4a488');
+  for (let i = 0; i < 44; i++) c.ellipse(noise(i, 561) < 0.5 ? noise(i, 562) * 130 : 350 + noise(i, 562) * 130, noise(i, 563) * FLOOR, 26 + noise(i, 564) * 26, 20 + noise(i, 565) * 18, ROCK, { tex: 1.2, grain: 4, seed: i });
+  for (let i = 1; i <= 8; i++) c.glow(240, 150, 20 * i, '#b8e838', 0.022);
+  fade(c, FLOOR, H, ['#2a2030', '#18121e', '#08060c']);
+  pebbles(c, FLOOR + 2, H, 150, 566);
+  for (const [x, base, high, wide] of [[44, FLOOR + 14, 90, 70], [84, FLOOR + 24, 40, 32], [438, FLOOR + 10, 118, 84], [398, FLOOR + 28, 34, 30]]) {
+    c.tube([[x, base], [x - 4, base - high * 0.4], [x + 3, base - high * 0.7], [x, base - high]], wide * 0.11, wide * 0.08, STEM, { tex: 0.8 });
+    c.glow(x, base - high, wide * 0.7, '#b8e838', 0.25);
+    c.poly([...Array.from({ length: 13 }, (_, i) => [x + Math.cos(Math.PI + (i / 12) * Math.PI) * wide / 2, base - high + Math.sin(Math.PI + (i / 12) * Math.PI) * wide * 0.34]), [x, base - high + wide * 0.08]], CAP, { round: wide * 0.14, tex: 0.8, grain: 3, seed: x });
+  }
+  for (const x of [102, 378]) { c.glow(x, FLOOR, 34, '#ffb040', 0.3); candle(c, x, FLOOR + 22, 12); candle(c, x + (x < 240 ? 9 : -9), FLOOR + 22, 7); }
+  for (let i = 0; i < 40; i++) { const x = noise(i, 567) * W, y = noise(i, 568) * FLOOR; c.glow(x, y, 4, '#b8e838', 0.5); c.dot(x, y, '#f0ffa8'); }
+  return c;
+}
+const deepFigure = (open, wares) => {
+  const c = deepNook();
+  shadyFigure(c, 240, open);
+  if (wares) ['edge', 'skin', 'heart', 'quick'].forEach((name, i) => hang(c, ware(name), HOOKS[i], HOOK));
+  return c;
+};
+for (const [name, c] of [['deepshady', deepFigure(true)], ['tale-deepshady', deepFigure(false)], ['tale-deepshady-open', deepFigure(true, true)]])
+  writeFileSync(new URL(`../../src/assets/raids/festering/${name}.png`, import.meta.url), png(c.w, c.h, c.px));
 for (const name of Object.keys(WARE_ART)) save(`ware-${name}`, ware(name), 6);
 
 /** A bundle of grave sage, tied with a red cord, one end already smouldering. */

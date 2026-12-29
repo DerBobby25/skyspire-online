@@ -1,7 +1,8 @@
 import Decimal from 'break_infinity.js';
 import { describe, expect, it } from 'vitest';
 import {
-  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, buyWare, raidCleanse, raidBeats, raidAuto, toggleRaidAuto, useRaidArt, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, takeOption, raidEnemyAttack, releaseBlow, holdRaid, raidToll, raidStats } from './raid';
+  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, buyWare, raidCleanse, raidRest, raidShed, raidWash, raidBeats, raidAuto, toggleRaidAuto, useRaidArt, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, takeOption, raidEnemyAttack, releaseBlow, holdRaid, raidToll, raidStats, closeRaid } from './raid';
+import { STEP, advance } from './loop';
 import { afterBlock, enemyBlock } from './balance';
 import { RAIDS, rollRaidEvent } from './raidContent';
 import { deserialize, serialize } from './save';
@@ -232,9 +233,9 @@ describe('raids', () => {
     const late = atBlow();
     pressBlow(late, beats[0]!);
     expect(landed(late)).toBe('miss');
+    // The Shepherd's strokes come in pairs, each pressed.
     const twice = atBlow(1);
-    pressBlow(twice, RAID.windUp - 0.4);
-    pressBlow(twice, RAID.windUp);
+    for (const beat of blowBeats(1, 0)) pressBlow(twice, beat);
     expect(landed(twice)).toBe('perfect');
     const held = atBlow(2);
     pressBlow(held, 0.3);
@@ -270,6 +271,79 @@ describe('raids', () => {
     expect(run.glint).toBe(RAID.glint);
   });
 
+  it('breathe in spores in the deep alone, one a step, and take more harm from them', () => {
+    for (const raid of [0, 1]) {
+      const s = atRaid();
+      const run = s.raid.run!;
+      run.raid = raid;
+      run.steps[0] = 'event';
+      const before = raidStats(run).damageTaken;
+      raidOn(s);
+      expect(run.spores).toBe(raid);
+      expect(raidStats(run).damageTaken / before).toBeCloseTo(1 + raid * RAID.spores.harm);
+    }
+  });
+
+  it('let poison bite once a second until it has run out, and add doses in time only', () => {
+    const s = atRaid();
+    const run = s.raid.run!;
+    run.steps[0] = 'monster';
+    raidOn(s);
+    const fight = run.fight!;
+    run.hp = run.hero.maxHp = fight.enemyMaxHp.times(1e20);
+    Object.assign(fight, { intro: 0, nextBlow: 1e9 });
+    // Nothing else strikes meanwhile.
+    fight.enemyTimer = -1e9;
+    run.hero.attack = new Decimal(0);
+    run.poison = RAID.poison.seconds;
+    let lost = 0;
+    for (let i = 0; i < 100; i++) {
+      s.hits = [];
+      raidTick(s, 0.1);
+      for (const hit of s.hits) if (hit.target === 'hero' && hit.kind === 'damage') lost += hit.amount.div(raidStats(run).maxHp).toNumber();
+    }
+    expect(run.poison).toBe(0);
+    expect(lost).toBeCloseTo(RAID.poison.perSecond * RAID.poison.seconds);
+  });
+
+  it('cure in the deep by antidote and by the spring, not by sage', () => {
+    const s = atRaid();
+    const run = s.raid.run!;
+    Object.assign(run, { raid: 1, spores: 15, poison: 12, potions: ['antidote'], curses: ['slow'] });
+    run.steps[0] = 'monster';
+    raidOn(s);
+    run.spores = 15;
+    run.fight!.intro = 0;
+    drinkPotion(s, 0);
+    expect([run.poison, run.spores]).toEqual([0, 15 - RAID.spores.antidote]);
+    Object.assign(run, { phase: 'campfire', fight: null });
+    raidCleanse(s, 'slow');
+    expect(run.curses).toEqual(['slow']);
+    raidWash(s);
+    expect([run.spores, run.phase]).toEqual([0, 'march']);
+  });
+
+  it('lead deeper to a fire, past one curse left behind for nothing', () => {
+    const s = atRaid();
+    const run = s.raid.run!;
+    Object.assign(run, { phase: 'gate', curses: ['slow', 'dull'], hp: raidStats(run).maxHp.times(0.3) });
+    goDeeper(s);
+    expect([run.raid, run.phase, run.free]).toEqual([1, 'campfire', true]);
+    raidShed(s, 'slow');
+    raidShed(s, 'dull');
+    expect([run.curses, run.phase]).toEqual([['dull'], 'campfire']);
+    raidRest(s);
+    expect(run.hp.eq(raidStats(run).maxHp)).toBe(true);
+    expect(run.phase).toBe('march');
+  });
+
+  it('meet events of its own in the deep, enough for a whole way', () => {
+    const titles: string[] = [];
+    for (let n = 0; n < 14; n++) titles.push(rollRaidEvent(titles, true).title);
+    expect(new Set(titles).size).toBe(14);
+    for (let n = 0; n < 17; n++) expect(titles).not.toContain(rollRaidEvent().title);
+  });
+
   it('let a potion be thrown away to make room', () => {
     const s = atRaid();
     const run = s.raid.run!;
@@ -295,6 +369,18 @@ describe('raids', () => {
       expect(s.coins.toNumber()).toBe(leave ? 1000 : 0);
       expect(inRaid(s)).toBe(false);
     }
+  });
+
+  it('keep the tower waiting until their end is left behind', () => {
+    const s = atRaid();
+    abandonRaid(s);
+    s.wait = s.respawn = 0;
+    const before = s.coins.plus(s.xp).plus(s.fight.enemyHp);
+    for (let i = 0; i < 100; i++) advance(s, STEP, 0);
+    expect(s.coins.plus(s.xp).plus(s.fight.enemyHp).eq(before)).toBe(true);
+    closeRaid(s);
+    for (let i = 0; i < 100; i++) advance(s, STEP, 0);
+    expect(s.coins.plus(s.xp).plus(s.fight.enemyHp).eq(before)).toBe(false);
   });
 
   it('survive a reload in the middle of a fight', () => {

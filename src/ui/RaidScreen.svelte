@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import {
-    DOUBLE_GAP, RAID, abandonRaid, buyPotion, buyWare, raidCleanse, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
+    DOUBLE_GAP, RAID, abandonRaid, buyPotion, buyWare, raidCleanse, raidShed, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
     pressBlow, raidArtReady, raidFighting, raidOn, raidRest, raidStats, raidStep, raidToll, releaseBlow, takeOption, takePotion, useRaidArt,
   } from '../game/raid';
   import { dropPotion, holdRaid, raidAnswer, raidAuto, raidBeats, raidCooldown, toggleRaidAuto, raidMonster, raidSection } from '../game/raid';
@@ -22,18 +22,20 @@
   import Icon from './Icon.svelte';
   import MonsterStage from './MonsterStage.svelte';
   import Narrator from './Narrator.svelte';
-  import { KEEPER, LURKING, MONSTERS } from './raidTales';
+  import { DEEP_KEEPER, DEEP_LURKING, DEEP_MONSTERS, KEEPER, LURKING, MONSTERS } from './raidTales';
   import RaidBag from './RaidBag.svelte';
+  import MapFind from './MapFind.svelte';
   import RaidMap from './RaidMap.svelte';
   import RaidStatus from './RaidStatus.svelte';
   import obol from '../assets/raids/obol.png';
+  import RaidOver from './RaidOver.svelte';
   import type { Scene } from './raidScenes';
   import RaidSplash from './RaidSplash.svelte';
   import RaidStop from './RaidStop.svelte';
   import SkillIcon from './SkillIcon.svelte';
   import { ossuaryScene, type Look } from './gfx/raid/ossuary';
   import { stage } from './gfx/stage';
-  import { play, hushBlow, prepareBossTheme, ringBlow, warnBlow, setAmbience, setBattleTheme, setRaiding, setWildTheme, speak } from './sound';
+  import { SHEPHERD_SONG, play, hushBlow, prepareBossTheme, ringBlow, warnBlow, setAmbience, setBattleTheme, setRaiding, setWildTheme, speak } from './sound';
   import { onMount, untrack } from 'svelte';
   import { motion } from './motion.svelte';
 
@@ -67,20 +69,24 @@
   let told = $state('');
   let faced = $state('');
   let here = $derived(`${run.raid} ${run.at}`);
-  let waiting = $derived(run.raid === 0 && run.phase === 'fight' && !!fight && fight.dying <= 0 && fight.elapsed === 0 && faced !== here);
+  let waiting = $derived(run.raid <= 1 && run.phase === 'fight' && !!fight && fight.dying <= 0 && fight.elapsed === 0 && faced !== here);
   let lurking = $derived(waiting && !boss && (heard !== here || !!outcome));
   $effect.pre(() => holdRaid(lurking ? 'lurking' : !waiting ? '' : boss ? 'telling' : 'risen'));
   /** Stand-ins: figures borrowed from the tower. */
   let theme = $derived([5, 2, 7][run.raid] ?? 0);
   let swapping = $state(false);
 
-  /** Whether this raid has pictures of its own; the others still borrow from the tower. */
-  let painted = $derived(run.raid === 0);
+  /** Whether this raid has pictures of its own; the last still borrows from the tower. */
+  let painted = $derived(run.raid <= 1);
+  /** The Bellwarden has sounds and a way of striking that are theirs alone. */
+  let warden = $derived(run.raid === 0);
+  /** A monster's sound: each land's have their own voices. */
+  const creature = (kind: 'idle' | 'attack' | 'cry' | 'die') => `${warden ? '' : 'd'}${kind}${monster as 0 | 1 | 2 | 3}` as const;
   const flasks = import.meta.glob<string>('../assets/raids/ossuary/flask-*.png', { eager: true, query: '?url', import: 'default' });
   const flaskOf = (id: string) => flasks[`../assets/raids/ossuary/flask-${id}.png`];
 
   // Read on every frame by the picture, so it is a plain object.
-  const look: Look = { view: 'field', woods: 0, way: 0, monster: 0, phase: 0, since: 0, hit: 0, struck: 0, born: 0, birth: 1, died: 0, death: 1, turned: 0, toll: 0, laugh: null, talk: null, smite: null };
+  const look: Look = { land: 0, stretch: 0, view: 'field', woods: 0, way: 0, monster: 0, phase: 0, since: 0, hit: 0, struck: 0, born: 0, birth: 1, died: 0, death: 1, turned: 0, toll: 0, laugh: null, talk: null, smite: null };
   let enemyHp = Infinity, heroHp = Infinity, met = '';
   /** The theme plays once for each gatekeeper, as its name appears. */
   let heralded = false;
@@ -121,7 +127,7 @@
     return { shards, cracks, dust };
   })();
   /** Whether the gatekeeper's rising has been taken note of, and whether they still laugh after it. */
-  let rising = false;
+  let rising = -1;
   let laughing = $state(false);
   $effect.pre(() => {
     const now = performance.now();
@@ -143,7 +149,7 @@
     if (own < heroHp - 0.001) {
       look.struck = heroHp === Infinity ? 0 : now;
       // Heard with each of its blows.
-      if (painted && fight && heroHp !== Infinity) untrack(() => play(boss ? 'keeperattack' : (['attack0', 'attack1', 'attack2', 'attack3'] as const)[monster]!));
+      if (painted && fight && heroHp !== Infinity) untrack(() => play(boss ? (warden ? 'keeperattack' : 'shepherdattack') : creature('attack')));
     }
     // Both follow the game's time: it may stand still while the page's clock runs on, as behind the loading screen.
     if (fight && fight.intro > 0) {
@@ -152,18 +158,21 @@
       const from = now - (look.birth + (boss ? RAID.herald * 1000 : 0) - fight.intro * 1000);
       if (!look.born || Math.abs(from - look.born) > 250) look.born = from;
       // Once it stands whole, it laughs (as `bellwarden` is heard to), and only then is there anything to read.
-      if (painted && boss && fight.intro > RAID.herald && !rising) {
-        rising = true;
+      if (painted && boss && fight.intro > RAID.herald && rising !== run.raid) {
+        rising = run.raid;
         const at = now + (fight.intro - RAID.herald) * 1000 + 100;
-        look.laugh = { from: at, finale: at + 2250, until: at + 3350 };
+        // The Shepherd instead sings from there to the end of their lullaby, in time with `shepherd`.
+        const sung = now + (fight.intro - RAID.herald - RAID.spawn.boss + SHEPHERD_SONG.arrive) * 1000;
+        look.laugh = warden ? { from: at, finale: at + 2250, until: at + 3350 } : { from: sung, finale: sung, until: sung + SHEPHERD_SONG.length, notes: SHEPHERD_SONG.notes };
         laughing = true;
         setTimeout(() => (laughing = false), look.laugh.until - now);
       }
       if (painted && boss && fight.intro <= RAID.herald && !waiting && !heralded) {
         heralded = true;
-        untrack(() => play('theme'));
-        // As the banner's music has them laugh.
-        look.laugh = { from: now + 2800, finale: now + 5050, until: now + 6150 };
+        // Each gatekeeper has banner music of their own; the Bellwarden's carries their laughter.
+        untrack(() => play(warden ? 'theme' : 'deeptheme'));
+        // As the banner's music has them laugh, or in time with the four great notes of the Shepherd's.
+        look.laugh = warden ? { from: now + 2800, finale: now + 5050, until: now + 6150 } : { from: now + 2200, finale: now + 2200, until: now + 6800, notes: [0, 1100, 2200, 3150] };
       }
     }
     // A new phase begins with its pause: the change of shape runs along with it.
@@ -173,7 +182,8 @@
         look.turned = from;
         // In time with the sound of the change (`phase1`, `phase2`).
         const until = from + [6850, 8100][fight.phase - 1]!;
-        look.laugh = { from: from + 2300, finale: until - [1550, 2000][fight.phase - 1]!, until };
+        const sung = from + SHEPHERD_SONG.change * 1000;
+        look.laugh = warden ? { from: from + 2300, finale: until - [1550, 2000][fight.phase - 1]!, until } : { from: sung, finale: sung, until: sung + SHEPHERD_SONG.length, notes: SHEPHERD_SONG.notes };
       }
     }
     if (fight && fight.dying > 0) {
@@ -181,12 +191,14 @@
       const from = now - (look.death - fight.dying * 1000);
       const first = !look.died;
       if (first || Math.abs(from - look.died) > 250) look.died = from;
-      if (painted && first) untrack(() => play(boss ? 'keeperdie' : (['die0', 'die1', 'die2', 'die3'] as const)[monster]!));
+      if (painted && first) untrack(() => play(boss ? (warden ? 'keeperdie' : 'shepherddie') : creature('die')));
     }
     enemyHp = foe;
     heroHp = own;
     Object.assign(look, {
       view: kind,
+      land: run.raid === 1 ? 1 : 0,
+      stretch: Math.min(2, Math.floor(raidSection(run) / 2)),
       woods: forest ? raidSection(run) : null,
       // The gate draws closer over the second half of the way alone.
       way: clamp01((run.at + 1 - run.steps.length / 2) / (run.steps.length / 2)),
@@ -205,19 +217,19 @@
     setRaiding(true);
     let nextNoise = 0, nextTalk = 0;
     const place = setInterval(() => {
-      setAmbience(!painted || sighting || run.phase === 'over' ? null : run.phase === 'campfire' ? 'camp' : run.phase === 'shop' || run.phase === 'shady' ? 'shop' : run.phase === 'gate' || boss ? 'gate' : 'wild');
+      setAmbience(!painted || sighting || run.phase === 'over' ? null : run.phase === 'campfire' ? (warden ? 'camp' : 'deepcamp') : run.phase === 'shop' || run.phase === 'shady' ? 'shop' : !warden ? 'deep' : run.phase === 'gate' || boss ? 'gate' : 'wild');
       // Its theme goes on for as long as the fight does, faster with every phase.
       // The way has its own quiet music, gentlest by a fire; the gatekeeper brings their own.
       const fighting = run.phase === 'fight';
-      setWildTheme(!painted || sighting || run.phase === 'over' || slain ? null : fighting && boss ? (waiting ? 'omen' : null) : run.phase === 'campfire' ? 'camp' : fighting && fight && fight.intro <= 0 && fight.dying <= 0 ? 'fight' : 'calm');
+      setWildTheme(!painted || sighting || run.phase === 'over' || slain ? null : fighting && boss ? (waiting ? 'omen' : null) : run.phase === 'campfire' ? 'camp' : fighting && fight && fight.intro <= 0 && fight.dying <= 0 ? 'fight' : 'calm', run.raid === 1 ? 1 : 0);
       // Silent while the gatekeeper changes shape; the new phase's music then sets in from its first bar.
-      setBattleTheme(painted && boss && run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 && fight.pause <= 0 ? fight.phase : null);
+      setBattleTheme(painted && boss && run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 && fight.pause <= 0 ? fight.phase : null, run.raid === 1 ? 1 : 0);
       const now = performance.now();
       if (!painted) return;
       if (run.phase === 'fight' && fight && fight.intro <= 0 && fight.dying <= 0 && fight.pause <= 0) {
         if (!nextNoise) nextNoise = now + 1500;
         if (now >= nextNoise) {
-          play(boss ? 'keeperidle' : (['idle0', 'idle1', 'idle2', 'idle3'] as const)[monster]!);
+          play(boss ? (warden ? 'keeperidle' : 'shepherdidle') : creature('idle'));
           nextNoise = now + (boss ? 4000 : 2500) + Math.random() * 2500;
         }
       } else nextNoise = 0;
@@ -233,7 +245,7 @@
             at += length + 0.06;
           }
           look.talk = { from: now, syllables };
-          speak(syllables);
+          speak(syllables, run.raid === 1 && run.phase === 'shop');
           nextTalk = now + at * 1000 + 2500 + Math.random() * 3000;
         }
       }
@@ -248,8 +260,19 @@
     };
   });
   /** A painted area is first seen whole, before the first step into it. */
-  let seen = $state(false);
-  let sighting = $derived(painted && !seen && run.at === -1 && run.phase === 'march');
+  let seen = $state(-1);
+  // The deep begins at a fire.
+  let sighting = $derived(painted && seen !== run.raid && run.at === -1 && (run.phase === 'march' || run.phase === 'campfire'));
+  /** The land whose map has been found. It lies at the mouth of each, so only a run that stands there looks for it. */
+  let mapped = $state(-1);
+  /** Whether the map has only just been taken, and unrolls. */
+  let unrolling = $state(false);
+  let unmapped = $derived(painted && run.at === -1 && mapped !== run.raid && (run.phase === 'march' || run.phase === 'campfire'));
+  let finding = $derived(unmapped && !sighting);
+  function takeMap() {
+    mapped = run.raid;
+    unrolling = true;
+  }
   /** A victory is cheered once: its banner stands while the song plays, and only then is the choice given. */
   const CHEER = 9;
   let cheered = -1;
@@ -259,7 +282,7 @@
     cheered = run.raid;
     slain = true;
     setTimeout(() => (slain = false), CHEER * 1000);
-    if (painted) untrack(() => play('triumph'));
+    if (painted) untrack(() => play(warden ? 'triumph' : 'deeptriumph'));
   });
   let cried = '';
   $effect(() => {
@@ -268,8 +291,8 @@
     if (key === cried) return;
     cried = key;
     // First it is only heard; it cries as its pieces come together.
-    if (lurking) return untrack(() => play((['idle0', 'idle1', 'idle2', 'idle3'] as const)[monster]!));
-    const cry = (['cry0', 'cry1', 'cry2', 'cry3'] as const)[monster]!;
+    if (lurking) return untrack(() => play(creature('idle')));
+    const cry = untrack(() => creature('cry'));
     setTimeout(() => play(cry), 900);
   });
 
@@ -311,13 +334,18 @@
       const dodged = run.phase !== 'over' && fight?.last === 'perfect';
       if (landed && painted) untrack(() => {
         smitten = { id: coming!.id, kind, dodged };
+        // What comes down on the hero is painted for the Bellwarden's blows alone; the Shepherd only hushes.
         if (keeper) look.smite = { kind, at: performance.now(), dodged };
         if (dodged) {
           play('parry');
-          if (keeper) play('balk');
+          if (keeper && warden) play('balk');
           // The hero leaps out of the way.
           if (motion.level === 'full') figure?.animate([{ translate: '0 0' }, { translate: '7rem -3rem', offset: 0.35 }, { translate: '7rem 0', offset: 0.6 }, { translate: '0 0' }], { duration: 1100, easing: 'ease-out' });
         } else if (!keeper) play('thud');
+        else if (!warden) {
+          play((['surge0', 'surge1', 'surge2'] as const)[kind]!);
+          play('shush');
+        }
         else {
           play((['smite0', 'smite1', 'smite2'] as const)[kind]!);
           play((['gloat0', 'gloat1', 'gloat2'] as const)[phase]!);
@@ -608,6 +636,11 @@
         {:else if run.phase === 'campfire'}
           <h3>Camp</h3>
           <p>A moment of quiet. The fire is warm.</p>
+          {#if run.free}
+            {#each [...new Set(run.curses)] as id (id)}
+              <button onclick={() => act((s) => raidShed(s, id))}>Leave {curseDef(id)!.name} behind, for nothing</button>
+            {/each}
+          {/if}
           <button class="primary" onclick={() => act((s) => raidRest(s))}>Rest and heal</button>
           {#each [...new Set(run.curses)] as id (id)}
             <button onclick={() => travel('rest', (s) => raidCleanse(s, id))}>Burn grave sage: lift {curseDef(id)!.name}, no healing</button>
@@ -634,29 +667,33 @@
     {/if}
   </main>
 
+  {#if painted && run.phase === 'over' && run.result?.outcome === 'died'}
+    <RaidOver raid={run.raid} name={raid.name} step={run.at + 1} steps={run.steps.length} beaten={run.result.cleared}
+      coins={run.coins.gt(0) ? format(run.coins) : ''} xp={run.xp.gt(0) ? format(run.xp) : ''} onclose={() => act((s) => closeRaid(s))} />
+  {/if}
   {#if painted && run.phase !== 'fight'}<RaidStop {run} {act} {travel} bind:told chosen={(title, text, scene, then) => (outcome = { title, text, scene, then })} held={slain} />{/if}
-  {#if sighting}<RaidSplash name={raid.name} number={run.raid} motto="Where the dead keep their bells" onclose={() => (seen = true)} />{/if}
+  {#if sighting}<RaidSplash name={raid.name} number={run.raid} motto={warden ? 'Where the dead keep their bells' : 'Where no one is left behind'} onclose={() => (seen = run.raid)} />{/if}
   <!-- A monster is told of twice, before and after it rises; the gatekeeper speaks once risen, before its name is shown. -->
   {#if outcome}
     <!-- What has been trusted and turns out a foe needs no other warning: it rises once this is read. -->
     <Narrator title={outcome.title} steps={[{ text: outcome.text, scene: outcome.scene }]} onclose={() => { const next = outcome!.then; if (run.phase === 'fight') heard = here; outcome = null; if (next) travel('steps', next); }} />
   {:else if lurking}
     {#key run.at}
-      <Narrator title="Something stirs" steps={[{ text: LURKING[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (heard = here)} />
+      <Narrator title="Something stirs" steps={[{ text: (warden ? LURKING : DEEP_LURKING)[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (heard = here)} />
     {/key}
   {:else if waiting && fight!.intro <= (boss ? RAID.herald : 0) && !(boss && laughing)}
     {#key run.at}
-      <Narrator title={name} steps={boss ? KEEPER : [{ text: MONSTERS[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (faced = here)} />
+      <Narrator title={name} steps={boss ? (warden ? KEEPER : DEEP_KEEPER) : [{ text: (warden ? MONSTERS : DEEP_MONSTERS)[monster]![Math.floor(run.at / 4) % 2]! }]} onclose={() => (faced = here)} />
     {/key}
   {/if}
   {#if slain && run.phase === 'gate'}
-    <div class={['arrival', 'after', motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
+    <div class={['arrival', 'after', { spores: !warden }, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
       <div class="herald" style:--herald="{CHEER}s"><b class="title">Gatekeeper Slain</b><b>{raid.gatekeeper}</b></div>
     </div>
   {/if}
   {#if painted && boss && run.phase === 'fight' && !waiting && fight && fight.intro > 0 && fight.intro <= RAID.herald}
-    <div class={['arrival', motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
-      <div class="herald" style:--herald="{RAID.herald}s"><b class="title over">Gatekeeper</b><b class="name">{raid.gatekeeper}</b><small>of the {raid.name}</small></div>
+    <div class={['arrival', { spores: !warden }, motion.level === 'full' ? 'lively' : motion.level === 'reduced' ? 'gentle' : '']}>
+      <div class="herald" style:--herald="{RAID.herald}s"><b class="title over">Gatekeeper</b><b class="name">{raid.gatekeeper}</b><small>of the {raid.name.replace(/^The /, '')}</small></div>
     </div>
   {/if}
   {#if smitten}
@@ -664,7 +701,8 @@
   {/if}
   {#if veil}<div class={['veil', veil]} aria-hidden="true"></div>{/if}
 
-  <div class="way"><RaidMap {run} onflee={run.phase === 'over' ? undefined : giveUp} /></div>
+  {#if finding}<MapFind raid={run.raid} ontake={takeMap} />{/if}
+  {#if !unmapped}<div class={['way', { unroll: unrolling && motion.level !== 'minimal' }]} onanimationend={() => (unrolling = false)}><RaidMap {run} onflee={run.phase === 'over' ? undefined : giveUp} /></div>{/if}
 
   <footer>
     <div class="hero">
@@ -674,7 +712,8 @@
         {#if run.coins.gt(0) || run.xp.gt(0)}<div class="satchel"><RaidBag {run} /></div>{/if}
       </div>
       {const toll = $derived(fight && fight.intro <= 0 ? raidToll(run) : 1)}
-      <div class={['life', { tolled: toll > 1, pulse: motion.level === 'full' }]} style:--toll={Math.max(0, toll - 1) * 2}>
+      {const spored = $derived(run.spores / RAID.spores.max)}
+      <div class={['life', { tolled: toll > 1, spored: spored > 0, pulse: motion.level === 'full' }]} style:--toll={Math.max(0, toll - 1) * 2} style:--spore={spored}>
         <RaidStatus {run} tolling={boss && run.raid === 0 && run.phase === 'fight' && !!fight && fight.intro <= 0} />
         <Bar trail="green" value={run.hp.div(stats.maxHp).toNumber()} color="#2f9e63" label="{formatHp(run.hp)} / {formatHp(stats.maxHp)}" />
       </div>
@@ -725,6 +764,9 @@
   h2, h3, p { margin: 0; }
   /* The map stands at the right edge, between the loot carried and the flasks. */
   .way { position: absolute; top: 5.8rem; bottom: 7.4rem; right: 1.2rem; width: clamp(14rem, 18vw, 19rem); z-index: 2; }
+  /* A map just found unrolls from its upper edge. */
+  .way.unroll { animation: unroll 0.9s ease-out; }
+  @keyframes unroll { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
   .loot { display: flex; gap: 1rem; align-items: center; }
   .coin { width: 1.2rem; height: 1.2rem; vertical-align: -0.3rem; image-rendering: pixelated; }
   .title-row { display: flex; align-items: center; gap: 0.8rem; }
@@ -848,6 +890,13 @@
   /* As it arrives its name is the larger, and what it is stands small above. */
   .herald b.title.over { font-size: 3rem; }
   .herald b.name { font-size: 4.6rem; }
+  /* The Shepherd's banner is the colour of their spores, as round the hero's life. */
+  .spores .herald { background: linear-gradient(90deg, #0000, #111603f2 20% 80%, #0000); border-color: #c8f02a; }
+  .spores .herald::before { background: linear-gradient(0deg, #c8f02a99, #6a86102e 45%, #0000); }
+  .spores .herald::after { background: linear-gradient(180deg, #c8f02a99, #6a86102e 45%, #0000); }
+  .spores .herald small { color: #e2f598; }
+  .spores .herald b { color: #f4ffc4; text-shadow: 0 0 18px #c8f02a, 0 3px 4px #000; }
+  .spores .herald b.title { color: #f4ffc4; text-shadow: 0 0 22px #c8f02a, 0 4px 0 #101602, 0 0 4px #000; }
   /* After the fight it stands higher, so that the opening gate is seen below it. */
   .arrival.after { place-items: start center; padding-top: 16vh; }
   .lively .herald { animation: herald var(--herald) ease-out both; }
@@ -937,6 +986,9 @@
   .life.tolled > :global(.bar) { box-shadow: 0 0 calc(var(--toll) * 1.6rem) calc(var(--toll) * 0.3rem) #e0180c; }
   .life.tolled.pulse > :global(.bar) { animation: toll 0.9s ease-in-out infinite alternate; }
   @keyframes toll { to { filter: brightness(1.35) saturate(1.3); } }
+  /* Spores: a sickly glow round the hero's life, wider and brighter with every one; a single one already shows. */
+  .life.spored > :global(.bar) { box-shadow: 0 0 calc(0.4rem + var(--spore) * 2.2rem) calc(0.1rem + var(--spore) * 0.55rem) color-mix(in srgb, #c8f02a calc(45% + var(--spore) * 55%), transparent); }
+  .life.spored.pulse > :global(.bar) { animation: toll 1.3s ease-in-out infinite alternate; }
   .arts, .potions { display: flex; gap: 0.5rem; align-items: stretch; position: relative; }
   /* Sword arts are no things but skills: rings of light that fill again as each comes back. */
   .arts { gap: 0.4rem; margin-right: 1rem; align-items: flex-end; }

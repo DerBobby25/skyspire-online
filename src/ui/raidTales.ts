@@ -20,6 +20,62 @@ export const SHADY: TaleStep[] = [
 ];
 
 export const TALES: Record<string, TaleStep[]> = {
+  'Sleeping Patient': [
+    { art: 'tale-patient-1', text: "Someone snores, very slowly, where no one should be asleep. A cot stands alone among the stalks, its blanket neatly tucked." },
+    { art: 'tale-patient-2', text: "A thin man, grey with dust, a cup by his hand. Moss has begun on the blanket. His chest still rises. What will you do?" },
+  ],
+  'The Cocoon': [
+    { art: 'tale-cocoon-1', text: "Something creaks above the path, like a rope with a weight on it." },
+    { art: 'tale-cocoon-2', text: "A cocoon, as tall as you and spun with great care. A shape inside turns over, the way a sleeper does. What will you do?" },
+  ],
+  'Little Shrine': [
+    { art: 'tale-bowls-1', text: "Candles, down here. They have been lit within the hour." },
+    { art: 'tale-bowls-2', text: "A shepherd carved from dark wood, and before them bowls of small gifts: coins, buttons, a child's ribbon. What will you do?" },
+  ],
+  'Giant Puffball': [
+    { art: 'tale-puffball-1', text: "A pale round thing rises out of the gloom like a moon that has come to rest." },
+    { art: 'tale-puffball-2', text: "It is soft, swollen and creaking with whatever is packed inside. What will you do?" },
+  ],
+  'The Last Nurse': [
+    { art: 'tale-nurse-1', text: "A lamp swings between the stalks, and someone is humming as they walk." },
+    { art: 'tale-nurse-2', text: "\"Oh, you poor thing, look at the state of you,\" says the nurse. Her eyes stay closed. What will you do?" },
+  ],
+  'Watching Wall': [
+    { art: 'tale-eyewall-1', text: "The rock gives way to something warmer. You have the feeling of being looked at." },
+    { art: 'tale-eyewall-2', text: "An eye as wide as a shield, set in the wall. It does not blink. It only follows. What will you do?" },
+  ],
+  'Lost Lamb': [
+    { art: 'tale-lamb-1', text: "A thin bleat, and the tinkle of a little bell." },
+    { art: 'tale-lamb-2', text: "It is nearly a lamb. It has too many legs, and it is very pleased to see you. What will you do?" },
+  ],
+  'Medicine Cabinet': [
+    { art: 'tale-cabinet-1', text: "Something square stands among all the round things here: a cupboard, carried down from above." },
+    { art: 'tale-cabinet-2', text: "Its door hangs open a finger's width. Bottles, a journal, and a smell of vinegar. What will you do?" },
+  ],
+  'Bile Pool': [
+    { art: 'tale-bilepool-1', text: "You smell it before you see it, sharp enough to sting your eyes." },
+    { art: 'tale-bilepool-2', text: "A yellow pool, slowly boiling without any heat. At the bottom, something round and bright. What will you do?" },
+  ],
+  'Bell on a Stalk': [
+    { art: 'tale-stalkbell-1', text: "Something catches the light: brass, polished, in a place where everything else rots." },
+    { art: 'tale-stalkbell-2', text: "A bell, hung from a pale stalk at the height of your hand. Somebody keeps it very clean. What will you do?" },
+  ],
+  'Singing Hollow': [
+    { art: 'tale-hollow-1', text: "A lullaby. You know it, though you are sure you have never heard it." },
+    { art: 'tale-hollow-2', text: "It comes from a round hole in the rock, warm as a mouth. Two small lights look out. What will you do?" },
+  ],
+  'Rat Nest': [
+    { art: 'tale-ratnest-1', text: "Small claws on stone, and something clinking." },
+    { art: 'tale-ratnest-2', text: "A nest of rags and hair, glittering with what its owners have carried home. What will you do?" },
+  ],
+  'Herb Garden': [
+    { art: 'tale-herbs-1', text: "Straight rows. Nothing else in this place grows straight." },
+    { art: 'tale-herbs-2', text: "Somebody has planted blue caps here, and weeded them, and put up a little sign that has rotted blank. What will you do?" },
+  ],
+  'First Grave': [
+    { art: 'tale-coffin-1', text: "One grave, apart from everything, with flowers that have been dry for years." },
+    { art: 'tale-coffin-2', text: "A shepherd's crook stands at its head. There are names cut into the lid, the later ones in a shaking hand. What will you do?" },
+  ],
   'Fallen Raider': [
     { art: 'tale-raider-1', text: 'As you carry on, your boot catches on something half buried in the ash. You stumble, and find yourself staring into the empty eyes of a raider who came this way before you.' },
     { art: 'tale-raider-2', text: 'Their armour is split from shoulder to hip. Whatever did this did not stop to take anything. Their spear lies pointing the way they were running: back.' },
@@ -93,6 +149,16 @@ export const TALES: Record<string, TaleStep[]> = {
   ],
 };
 
+/** The deep has a trader of its own, and the one in the long coat has found the way down too. */
+export const APOTHECARY: TaleStep[] = [
+  { art: 'tale-apothecary', text: 'Two lamps burn green between the ribs of the cave. Between them someone is weighing something on a little pair of scales.' },
+  { art: 'deepshop', text: '"Do not breathe on the jars." A long beak lifts from the scales, and two round glasses find you. "You are not yet one of the patients. So you can still pay."' },
+];
+export const SHADY_DEEP: TaleStep[] = [
+  { art: 'tale-deepshady', text: 'Someone sneezes behind a mushroom as tall as a house. Out steps a familiar wide hat and a very long coat, brushing yellow dust off both shoulders.' },
+  { art: 'tale-deepshady-open', text: '"Psst. Still breathing? So am I, mostly." The coat flies open. "Followed you down. Business was getting slow upstairs, after you broke their bell."' },
+];
+
 /** What is heard of each before it shows itself. */
 export const LURKING: [string, string][] = [
   ['You stop. Somewhere close, dry bone grinds against dry bone, and a blade is drawn across stone.',
@@ -122,8 +188,40 @@ export const KEEPER: TaleStep[] = [
   { text: '"Another one," the Bellwarden says, and every skull in the arch turns to look at you. "Come, then. I have a bell that will carry your name."' },
 ];
 
+/** The same for the deep: what is heard of each, what is said as it rises, and the Shepherd's welcome. */
+export const DEEP_LURKING: [string, string][] = [
+  ['Something heavy shifts in the dark, and the air fills with dust. It breathes like an old man with bad lungs.',
+    'The stalks ahead bend aside, one after another. Whatever is pushing through them does not need a path.'],
+  ['A wet clicking runs along the wall, then along the roof, then stops right above you.',
+    'Little stones skitter past your boots. Behind them comes a sound like many teeth, trying each other out.'],
+  ['Somebody is praying. The words are nearly right, and they are in the wrong order.',
+    'A small bell rings twice. A voice asks kindly whether you are feeling unwell.'],
+  ['A thousand tiny noises at once, like rain indoors. Then one deep sigh.',
+    'The floor trembles. Somewhere close, something soft bursts, and then another, and many small things begin to cry.'],
+];
+export const DEEP_MONSTERS: [string, string][] = [
+  ['A hill of fungus stands up on two legs. There are still patches of a farmer\'s shirt on it. The Spore Brute lowers its cap at you.',
+    'You took it for a toadstool as tall as a door. Then it turns round, and the Spore Brute opens its arms.'],
+  ['It drops from the roof and lands on more legs than you can count. The Maw Crawler is mostly mouth, and the mouth is mostly hunger.',
+    'The ground splits and a ring of teeth comes up through it. A Maw Crawler has smelled you walking.'],
+  ['A figure in rotted vestments raises a hand in blessing. Where its fingers point, the moss blackens. The Rot Priest will pray for you.',
+    '"Be still, child," says the Rot Priest, and swings its censer. The smoke is green, and it follows you.'],
+  ['She is as wide as the passage, and everything about her is moving. The Hive Mother has a great many children to feed.',
+    'Something pale and swollen heaves itself out of the dark. The Hive Mother clucks, and her brood looks at you.'],
+];
+export const DEEP_KEEPER: TaleStep[] = [
+  { text: 'The humming stops. At the far end of the fold somebody very tall is sitting among the sleepers, a crook across his knees. He rings his little bell, once.' },
+  { text: '"There you are," says the Plague Shepherd, and holds out his hand. "Such a long way to stray. Come and lie down with the others. I do not lose any of them."' },
+];
+
 /** A line for the way between two stops, in the forest and nearer the gate. */
 export const WAY = {
+  /** The deep, one list for each of its stretches. */
+  deep: [
+    ['The passage narrows. Somebody has scratched days into the wall, and stopped at forty.', 'A blanket lies folded on a ledge, waiting for whoever left it.', 'Water drips. Somewhere below, something hums along.', 'The air grows warm, and every breath tastes of earth.'],
+    ['Caps as wide as roofs close over you. Something soft drifts down and stays on your skin.', 'A little bell hangs from a stalk. It has been polished lately.', 'The cocoons turn slowly as you pass, all the same way.', '"Such a long way you have strayed," says a voice, very kindly.'],
+    ['The floor gives under your boots and rises again, like breathing.', 'The eyes in the walls follow you, and they are not unkind.', 'Ribs arch overhead. You have been inside for some time now.', 'Ahead, somebody is singing the flock to sleep.'],
+  ],
   forest: [
     'The path winds on between dead trunks. Nothing here has grown for a very long time.',
     'Wisps drift ahead of you, then behind. You are not sure they are showing the way.',
@@ -141,8 +239,13 @@ export const WAY = {
 export const STOPS = {
   chest: 'As the last of it crumbles, something heavy strikes the ground. A chest, bound in iron, with a skull for a lock.',
   sage: 'Someone left a bundle of grave sage by the stones. The old raiders burned it to smoke out whatever had crept into them on the road, though one who breathes it coughs all night and finds no rest.',
+  spring: 'A spring runs clear out of the rock, the one clean thing down here. Washing takes the spores off you, but there is no rest in cold water.',
+  deepcamp: 'Someone dragged dry stalks together and made a fire that still smoulders. The spores keep their distance from the smoke.',
   campfire: 'A ring of stones and a little dry wood: someone made camp here before you. For once, nothing is watching. You let your sword arm rest.',
   shop: '"Look all you like. I have nothing but time."',
   shady: '"Quality goods. The last owners had no further use for them."',
+  deepshop: '"Every bottle tried on someone. Some of them are still grateful."',
+  deepshady: '"Fresh stock. Well. Freshly wiped."',
+  deepgate: 'The song breaks off in the middle of a line. All round the fold the sleepers sigh and lie still. Behind his seat the rock stands open, and cold air comes up.',
   gate: 'The bell cracks, and its voice dies in the stone. Slowly the gate swings open. Beyond it, the dark goes further down.',
 };

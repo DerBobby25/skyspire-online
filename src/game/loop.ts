@@ -9,10 +9,10 @@ export const STEP = 0.1;
 /** The most seconds a tab that was away catches up on. */
 export const MAX_CATCH_UP = 3600;
 
-/** The tower stands still during a dungeon run and a raid. */
+/** The tower stands still during a dungeon run and a raid, to the moment the raid's end is left behind. */
 export function advance(s: GameState, dt: number, now: number): void {
   s.history.play += dt;
   if (inDungeon(s)) dungeonTick(s, dt, now);
   else if (inRaid(s)) raidTick(s, dt);
-  else tick(s, dt);
+  else if (!s.raid.run) tick(s, dt);
 }

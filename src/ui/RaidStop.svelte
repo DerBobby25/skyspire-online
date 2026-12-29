@@ -6,13 +6,13 @@
   import { BOON_POWER, POTIONS, RAIDS, WARES, type PotionId } from '../game/raidContent';
   import { buffDef } from '../game/dungeonBuffs';
   import { curseDef } from '../game/dungeonEvents';
-  import { RAID, buyPotion, buyWare, raidCleanse, canTake, closeRaid, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, raidOn, raidRest, takeOption, takePotion, type RaidRun } from '../game/raid';
+  import { RAID, buyPotion, buyWare, raidCleanse, raidShed, raidWash, canTake, closeRaid, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, raidOn, raidRest, takeOption, takePotion, type RaidRun } from '../game/raid';
   import { format } from '../game/format';
   import type { GameState } from '../game/state';
   import { motion } from './motion.svelte';
   import Narrator from './Narrator.svelte';
   import obol from '../assets/raids/obol.png';
-  import { SHADY, STOPS, TALES, TRADER, WAY } from './raidTales';
+  import { APOTHECARY, SHADY, SHADY_DEEP, STOPS, TALES, TRADER, WAY } from './raidTales';
   import { sceneOf, type Scene } from './raidScenes';
   import { play } from './sound';
 
@@ -29,20 +29,26 @@
     held?: boolean;
   } = $props();
 
-  const files = import.meta.glob<string>('../assets/raids/ossuary/*.png', { eager: true, query: '?url', import: 'default' });
-  const art = (name: string) => files[`../assets/raids/ossuary/${name}.png`]!;
+  // The pictures of both lands, by name: what the deep has no picture of its own for, it takes from the first.
+  const files = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/raids/{ossuary,festering}/*.png', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
+  const art = (name: string) => files[name === 'road' && RAIDS[run.raid]!.festering ? 'deeproad' : name]!;
   /** What stands for each choice of the events. */
   const THINGS: Record<string, string> = {
     'Open the pack': 'pack', 'Take the purse': 'purse', 'Draw the blade': 'blade', 'Kneel at the stone': 'stone', 'Move on': 'road',
     'Take the left way': 'left', 'Help her': 'crone', 'Break the lock': 'cage', 'Dig it up': 'grave', 'Pay your respects': 'stone', 'Taste it': 'cauldron',
     'Fill a flask': 'flask-regen', 'Tend their wounds': 'knight', 'Take their flask': 'flask-heal', 'Roll the dice': 'dice', 'Ring it': 'bonebell', 'Strip the silver': 'purse',
     'Follow the light': 'lantern', 'Feed it': 'raven', 'Snatch the trinket': 'sack', 'Step inside': 'mushrooms', 'Pick a few': 'cup', 'Search the cart': 'cart',
+    'Wake him': 'patient', 'Take his medicine': 'flask-antidote', 'Cut it open': 'cocoon', 'Search below it': 'remains', 'Take the offering': 'bowls',
+    'Leave an offering': 'purse', 'Burst it': 'puffball', 'Cut a slice': 'mushrooms', 'Let her tend you': 'nurse', 'Search her basket': 'herbbasket', 'Touch the eye': 'eyewall',
+    'Cut it out': 'blade', 'Follow the lamb': 'lamb', 'Take its bell': 'bonebell', 'Search the cabinet': 'cabinet', 'Read the journal': 'journal', 'Fish it out': 'bilepool',
+    'Wash off the dust': 'cup', 'Ring it gently': 'stalkbell', 'Cut it down': 'blade', 'Listen to the song': 'hollow', 'Drop a stone': 'stone', 'Raid the nest': 'ratnest',
+    'Burn the nest': 'lantern', 'Pick the blue caps': 'herbs', 'Smoke the herbs': 'sage', 'Open the coffin': 'coffin', 'Read the names': 'stone',
     'Look into it': 'mirror', 'Break the glass': 'blade', 'Take the right way': 'right', 'Open it': 'reliquary', Drink: 'cup', 'Search the bottom': 'pool',
   };
 
   /** An event is told before its choices can be seen, and the trader before the wares. Named by where it happens. */
   let here = $derived(`${run.raid}:${run.at}`);
-  let tale = $derived(told === here ? undefined : run.phase === 'event' && run.event ? TALES[run.event.title] : run.phase === 'shop' ? TRADER : run.phase === 'shady' ? SHADY : undefined);
+  let tale = $derived(told === here ? undefined : run.phase === 'event' && run.event ? TALES[run.event.title] : run.phase === 'shop' ? (RAIDS[run.raid]!.festering ? APOTHECARY : TRADER) : run.phase === 'shady' ? (RAIDS[run.raid]!.festering ? SHADY_DEEP : SHADY) : undefined);
   /** Where the wares hang in the open coat, in the measures of the place, as they are painted. */
   const HOOKS = [144, 190, 290, 336];
   // The coat is thrown open as the wares come to view.
@@ -56,7 +62,18 @@
 
   let raid = $derived(RAIDS[run.raid]!);
   /** What is said on the way: another line with every step, of the forest first and then of the gate. */
-  let way = $derived((run.at + 1 < run.steps.length / 2 ? WAY.forest : WAY.gate)[(run.at + 1) % 4]!);
+  let way = $derived.by(() => {
+    if (!raid.festering) return (run.at + 1 < run.steps.length / 2 ? WAY.forest : WAY.gate)[(run.at + 1) % 4]!;
+    return WAY.deep[Math.min(2, Math.floor((3 * (run.at + 1)) / run.steps.length))]![(run.at + 1) % 4]!;
+  });
+  function wash() {
+    play('slosh');
+    travel('rest', (s) => raidWash(s));
+  }
+  function shed(id: string) {
+    play('cleanse');
+    act((s) => raidShed(s, id));
+  }
   let full = $derived(run.potions.length >= RAID.potionSlots);
 
   /** The curses that could be smoked out, each once; shown to choose from once the sage is taken up. */
@@ -101,7 +118,7 @@
   function choose(i: number) {
     const { title, options } = run.event!;
     const { label, effects, after } = options[i]!;
-    const scene = after ? sceneOf(title, label, effects) : undefined;
+    const scene = after ? { ...sceneOf(title, label, effects), deep: !!raid.festering } : undefined;
     // Moving on is walking on: no stop in between where that would have to be said again.
     if (label === 'Move on') {
       const go = (s: GameState) => { takeOption(s, i); raidOn(s); };
@@ -134,7 +151,7 @@
 {/snippet}
 
 {#if tale}
-  <Narrator title={run.phase === 'shop' ? 'A trader in the dark' : run.phase === 'shady' ? 'A figure in a long coat' : run.event!.title} steps={tale} onclose={() => (told = here)} />
+  <Narrator title={run.phase === 'shop' ? (raid.festering ? 'The Apothecary' : 'A trader in the dark') : run.phase === 'shady' ? 'A figure in a long coat' : run.event!.title} steps={tale} onclose={() => (told = here)} />
 {:else}
 <div class={['set', run.phase, { lively: motion.level === 'full', gentle: motion.level === 'reduced', held }]}>
   {#if run.phase !== 'over'}
@@ -150,19 +167,26 @@
         <h3>{run.event.title}</h3>
         <p>{run.event.story}</p>
       {:else if run.phase === 'shop'}
-        <h3>A trader in the dark</h3>
-        <p>{STOPS.shop}</p>
+        <h3>{raid.festering ? 'The Apothecary' : 'A trader in the dark'}</h3>
+        <p>{raid.festering ? STOPS.deepshop : STOPS.shop}</p>
         {#if full}<p>Your flasks are full. Throw one away below (✕) to make room.</p>{/if}
       {:else if run.phase === 'shady'}
         <h3>The shady trader</h3>
-        <p>{STOPS.shady}</p>
+        <p>{raid.festering ? STOPS.deepshady : STOPS.shady}</p>
       {:else if run.phase === 'campfire'}
         <h3>Camp</h3>
-        <p>{smoking ? 'What shall the smoke take?' : STOPS.campfire}</p>
-        {#if curses.length && !smoking}<p>{STOPS.sage}</p>{/if}
+        {#if run.free}
+          <p>Before you go deeper, one curse falls away from you. Which one do you leave behind?</p>
+        {:else if raid.festering}
+          <p>{STOPS.deepcamp}</p>
+          {#if run.spores}<p>{STOPS.spring}</p>{/if}
+        {:else}
+          <p>{smoking ? 'What shall the smoke take?' : STOPS.campfire}</p>
+          {#if curses.length && !smoking}<p>{STOPS.sage}</p>{/if}
+        {/if}
       {:else if run.phase === 'gate'}
         <h3>The gate opens</h3>
-        <p>{STOPS.gate}</p>
+        <p>{raid.festering ? STOPS.deepgate : STOPS.gate}</p>
       {/if}
       {#if run.notice}<p class="notice">{run.notice}</p>{/if}
     </div>
@@ -236,11 +260,23 @@
       </span>
     {/each}
     {@render thing('road', 'Move on', at(58, 240), () => moveOn(leaveRaidShop))}
+  {:else if run.phase === 'campfire' && run.free}
+    <div class="smoke">
+      {#each curses as id (id)}
+        <button onclick={() => shed(id)}><b>{curseDef(id)!.name}</b><small>{curseDef(id)!.text}</small></button>
+      {/each}
+    </div>
   {:else if run.phase === 'campfire'}
     <button class="thing fire" style={at(200, 240, 80)} onclick={() => travel('rest', (s) => raidRest(s))}>
       <span class="label">Rest by the fire</span>
     </button>
-    {#if curses.length}
+    {#if raid.festering && run.spores}
+      <button class="thing spring" style={at(286, 236, 56)} onclick={wash}>
+        <img src={art('spring')} alt="" />
+        <span class="label">Wash at the spring<small>Clears all spores, no healing</small></span>
+      </button>
+    {/if}
+    {#if curses.length && !raid.festering}
       <button class="thing sage" style={at(272, 232, 40)} onclick={() => (curses.length === 1 ? cleanse(curses[0]!) : (smoking = !smoking))}>
         <img src={art('sage')} alt="" />
         <span class="label">Burn grave sage<small>{curses.length === 1 ? `Lifts ${curseDef(curses[0]!)!.name}` : 'Lifts one curse'}, no healing</small></span>
@@ -262,16 +298,12 @@
       {/if}
       {@render thing('sack', 'Leave with your loot', at(84, 236), () => act((s) => leaveWithLoot(s)))}
     </div>
-  {:else if run.phase === 'over' && run.result}
+  {:else if run.phase === 'over' && run.result?.outcome === 'left'}
     <div class="end">
-      <h3 class={{ lost: run.result.outcome !== 'left' }}>{run.result.outcome === 'left' ? 'You made it out' : 'You have fallen'}</h3>
-      {#if run.result.outcome === 'left'}
+      <h3>You made it out</h3>
         <p>Gatekeepers beaten: {run.result.cleared}</p>
         <img src={art('sack')} alt="" />
         <p class="spoils"><b>+{format(run.result.coins)}</b> coins <b>+{format(run.result.xp)}</b> XP</p>
-      {:else}
-        <p>Everything you carried is lost.</p>
-      {/if}
       <button class="primary" onclick={() => act((s) => closeRaid(s))}>Back to the tower</button>
     </div>
   {/if}
@@ -284,7 +316,6 @@
   .heading { position: absolute; top: max(13%, 0px); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; text-align: center; }
   h3, p { margin: 0; }
   h3 { font-size: clamp(2rem, 3vw, 3.4rem); font-weight: 400; letter-spacing: 0.16em; margin-right: -0.16em; text-transform: uppercase; color: #cfe8c8; text-shadow: 0 4px 0 #050806, 0 0 18px #000; }
-  h3.lost { color: #ff7a7a; }
   .heading p { max-width: 52rem; padding: 0 1rem; font-size: 1.25rem; line-height: 1.5; text-shadow: 0 2px 0 #050806, 0 0 10px #000, 0 0 4px #000; }
   .shop .heading, .shady .heading { top: 7%; }
   /* What hangs in the coat swings from its hook. */

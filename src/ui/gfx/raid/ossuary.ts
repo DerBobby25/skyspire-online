@@ -1,12 +1,14 @@
-// The first raid as a picture over the whole screen: its places, what stands in them and what moves. The pictures are
-// painted by scripts/pixel/ossuary.mjs and ossuaryScenes.mjs.
+// The raids with pictures of their own, as one picture over the whole screen: the places, what stands in them and what
+// moves. They are painted by scripts/pixel/ossuary.mjs, ossuaryScenes.mjs, festering.mjs and festeringScenes.mjs. The
+// stops of the second raid still borrow the camp and the traders of the first.
 import { motion } from '../../motion.svelte';
 import { paintedOnce, picture } from '../pictures';
 import type { Sprite } from '../scene';
 
-const files = import.meta.glob<string>(['../../../assets/raids/ossuary/*.png', '../../../assets/monsters/ossuary/*.png'], { eager: true, query: '?url', import: 'default' });
+const files = import.meta.glob<string>(['../../../assets/raids/{ossuary,festering}/*.png', '../../../assets/monsters/{ossuary,festering}/*.png'], { eager: true, query: '?url', import: 'default' });
 const image = (path: string) => picture(files[`../../../assets/${path}.png`]!);
 const place = (name: string) => image(`raids/ossuary/${name}`);
+const place2 = (name: string) => image(`raids/festering/${name}`);
 
 /** The measures of every place, the line the gate stands on and the line of the feet. */
 const W = 480, H = 270, FLOOR = 214, FEET = 236;
@@ -17,14 +19,27 @@ const PAD = 12, FRAMES = 8;
 const MONSTERS = [['reaver', 200, 168, 158], ['wraith', 200, 168, 158], ['hound', 200, 168, 158], ['executioner', 200, 168, 158]] as const;
 /** The gatekeeper has a shape of its own for each phase, and an aura in the colour of its fire. */
 const KEEPERS = [['bellwarden', 340, 248, 236], ['bellwarden2', 340, 248, 236], ['bellwarden3', 340, 248, 236]] as const;
-const AURAS: Record<string, string> = { bellwarden2: '#c86a10', bellwarden3: '#d01820' };
+const DEEP_MONSTERS = [['brute', 200, 168, 158], ['crawler', 200, 168, 158], ['priest', 200, 168, 158], ['mother', 200, 168, 158]] as const;
+const SHEPHERDS = [['shepherd', 340, 248, 236], ['shepherd2', 340, 248, 236], ['shepherd3', 340, 248, 236]] as const;
+const AURAS: Record<string, string> = { bellwarden2: '#c86a10', bellwarden3: '#d01820', shepherd: '#5c7a10', shepherd2: '#a01c78', shepherd3: '#c8500c' };
+/** The stretches of the deep, from the way down to where the flock is kept. */
+const STRETCHES = ['throat', 'pastures', 'womb'];
 /** How long it takes to change from one to the next, in milliseconds. */
 const TURN = 4000;
-/** The gatekeeper's shapes while they laugh. */
-const LAUGHS = KEEPERS.map(([name, w, h, ground]) => [`${name}laugh`, w, h, ground] as const);
+/** What a gatekeeper does besides standing: the Bellwarden laughs; the Shepherd sings, and hushes whom he has struck. */
+const posed = (keepers: readonly (readonly [string, number, number, number])[], pose: string) => keepers.map(([name, w, h, ground]) => [`${name}${pose}`, w, h, ground] as const);
+/** Every figure of each land, with the folder its pictures are in. */
+const CAST = [
+  { folder: 'monsters/ossuary', figures: [...MONSTERS, ...KEEPERS, ...posed(KEEPERS, 'laugh')] },
+  { folder: 'monsters/festering', figures: [...DEEP_MONSTERS, ...SHEPHERDS, ...posed(SHEPHERDS, 'sing'), ...posed(SHEPHERDS, 'hush')] },
+];
 
 /** What the screen is asked to show. Times are those of the page's clock; 0 is never. */
 export interface Look {
+  /** Which land the pictures are of: the ossuary, or the deep. */
+  land: 0 | 1;
+  /** In the deep, which of its three stretches the run is in. */
+  stretch: number;
   view: 'field' | 'camp' | 'shop' | 'shady' | 'fight' | 'keeper' | 'opening' | 'fallen';
   /** Which stretch of the forest the run is in, from 0; null once it is behind. */
   woods: number | null;
@@ -46,7 +61,7 @@ export interface Look {
   /** Toll of the Living: how brightly the great bell burns with the hero's life, from 0 to 1. */
   toll: number;
   /** The gatekeeper's laughter: from when to when, and from when the head is thrown back. */
-  laugh: { from: number; finale: number; until: number } | null;
+  laugh: { from: number; finale: number; until: number; notes?: number[] } | null;
   /** The blow that has just come down: which of the three, and when. */
   smite: { kind: number; at: number; dodged: boolean } | null;
   /** What the trader is saying: from when, and each syllable in seconds after that. */
@@ -67,7 +82,7 @@ function auraOf(img: HTMLImageElement, name: string, shown: number, wide: number
   return paintedOnce(`aura ${name} ${shown}`, wide + AURA * 2, high + AURA * 2, (c) => {
     // Only the shadow lands on this canvas: the figure itself is drawn beyond its edge.
     c.shadowOffsetX = wide + AURA * 2;
-    for (const [colour, blur] of [['#000', 29], ['#000', 29], [AURAS[name.replace('laugh', '')] ?? '#1c8a5a', 12]] as const) {
+    for (const [colour, blur] of [['#000', 29], ['#000', 29], [AURAS[name.replace(/(laugh|sing|hush)$/, '')] ?? '#1c8a5a', 12]] as const) {
       c.shadowColor = colour;
       c.shadowBlur = blur;
       c.drawImage(img, shown * wide, 0, wide, high, -wide - AURA, AURA, wide, high);
@@ -85,14 +100,26 @@ const tollGlow = () => paintedOnce('toll glow', 128, 128, (c) => {
   c.fillRect(0, 0, 128, 128);
 });
 
+/** A soft point of light in the colours of the deep: the spores that bear its monsters, and take them back. */
+const sporeDot = (name: 'bright' | 'dim' | 'haze') => paintedOnce(`spore ${name}`, 64, 64, (c) => {
+  const [core, rim] = { bright: ['#f4ffb0', '#b8e020'], dim: ['#a8d040', '#4a7a1c'], haze: ['#8aa83090', '#4a2a6a40'] }[name]!;
+  const light = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  light.addColorStop(0, core!);
+  light.addColorStop(name === 'haze' ? 0.55 : 0.3, rim!);
+  light.addColorStop(1, `${rim!.slice(0, 7)}00`);
+  c.fillStyle = light;
+  c.fillRect(0, 0, 64, 64);
+});
+
 /** The pixels of one frame of a figure drawn in `w` by `h`. */
 const frameOf = (w: number, h: number) => [Math.ceil(w * S) + Math.round(PAD * S) * 2, Math.ceil(h * S) + Math.round(PAD * S) * 2] as const;
 
 /** Paints the auras ahead of time, behind the loading screen. */
 export function prepareOssuary(): void {
   tollGlow();
-  for (const [name, w, h] of [...MONSTERS, ...KEEPERS, ...LAUGHS]) {
-    const img = image(`monsters/ossuary/${name}`);
+  for (const name of ['bright', 'dim', 'haze'] as const) sporeDot(name);
+  for (const { folder, figures } of CAST) for (const [name, w, h] of figures) {
+    const img = image(`${folder}/${name}`);
     if (img) for (let shown = 0; shown < FRAMES; shown++) auraOf(img, name, shown, ...frameOf(w, h));
   }
 }
@@ -114,9 +141,14 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
     const keeper = look.view === 'keeper';
     const jeer = keeper && !calm && !look.died && look.laugh && time >= look.laugh.from && time < look.laugh.until ? look.laugh : null;
     const smirk = keeper && !calm && !look.died && !!look.smite && !look.smite.dodged && time - look.smite.at > 300 && time - look.smite.at < 1800;
-    const laughing = !!jeer || smirk;
-    const thrown = !!jeer && time >= jeer.finale;
-    const name = laughing ? `${still_}laugh` : still_;
+    const deep = look.land === 1;
+    const posing = !!jeer || smirk;
+    // Only the Bellwarden laughs: with barking jaws, a thrown back head and shaking shoulders.
+    const laughing = posing && !deep;
+    const thrown = laughing && !!jeer && time >= jeer.finale;
+    // A singer's mouth closes for a moment before each new note.
+    const breath = !!jeer?.notes?.some((note) => note > 0 && time - jeer.from >= note - 110 && time - jeer.from < note);
+    const name = posing && !(deep && breath) ? `${still_}${deep ? (jeer ? 'sing' : 'hush') : 'laugh'}` : still_;
     const img = image(`${folder}/${name}`);
     const [px, py] = frameOf(w, h), wide = px / S, high = py / S;
     // Arrives from below, lunges when it strikes, is thrown aside when struck.
@@ -128,8 +160,8 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
     const grow = (keeper ? 0.86 : 1) * (1 + 0.07 * lunge + (thrown && full ? 0.05 : 0));
     const x = W / 2 - (wide * grow) / 2 + Math.sin(time / 18) * jolt * (keeper ? 1.5 : 4) + (thrown && full ? Math.sin(time / 16) * 3 : 0);
     // Its blow has landed: it shakes with laughter.
-    const gloat = keeper && look.smite && !look.smite.dodged && full ? Math.max(0, 1 - (time - look.smite.at - 300) / 1500) : 0;
-    const y = (keeper ? FEET + 4 : FEET) - (ground + PAD) * grow + (1 - rise) * 24 + lunge * 6 - Math.abs(Math.sin(time / 70)) * Math.max(Math.min(1, gloat), jeer && full ? 0.6 : 0) * 9;
+    const gloat = !deep && keeper && look.smite && !look.smite.dodged && full ? Math.max(0, 1 - (time - look.smite.at - 300) / 1500) : 0;
+    const y = (keeper ? FEET + 4 : FEET) - (ground + PAD) * grow + (1 - rise) * 24 + lunge * 6 - Math.abs(Math.sin(time / 70)) * Math.max(Math.min(1, gloat), laughing && jeer && full ? 0.6 : 0) * 9;
     // The jaws keep time with the barking; at the end they stay wide and tremble.
     const bark = Math.floor(time / (full ? 75 : 130));
     const shown = !laughing ? frame % FRAMES : thrown ? (bark % 2 ? 7 : 3) : bark % FRAMES;
@@ -162,8 +194,57 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
         add(img, homeX + (toX - homeX) * own, homeY + (toY - homeY) * own * own, (sw / S) * grow, (sh / S) * grow, { from: [shown * px + sx, sy, sw, sh], alpha, angle: (chance(i + 11) - 0.5) * own * 6 });
       }
     };
-    /** Green fire that bursts from the ground around it. */
+    /** One mote of the deep's spores, `size` across. */
+    const mote = (x: number, y: number, size: number, alpha: number, name: 'bright' | 'dim' | 'haze' = 'bright', tall = 1) => {
+      if (alpha > 0) add(sporeDot(name) as unknown as HTMLImageElement, x - size / 2, y - (size * tall) / 2, size, size * tall, { alpha: Math.min(1, alpha), smooth: true });
+    };
+    // Fewer of them with reduced motion.
+    const many = (count: number) => Math.round(count * (full ? 1 : 0.45));
+    const reach = keeper ? 120 : 66;
+    /**
+     * How a creature of the deep appears, from 0 to 1: spores pour from the ceiling and heap up on the floor, and out
+     * of the heap it rises.
+     */
+    const summon = (born: number) => {
+      // The heap, which sinks away once it stands.
+      const heap = clamp(born / 0.45) * (1 - clamp((born - 0.82) / 0.18));
+      mote(W / 2, FEET + 2, reach * 3.2 * heap, heap, 'haze', 0.28);
+      for (let i = 0; i < many(26); i++) mote(W / 2 + (chance(i + 40) - 0.5) * reach * 1.9 * heap, FEET + 3 - chance(i + 41) * 9 * heap, 7 + chance(i + 42) * 13, heap, i % 3 ? 'dim' : 'bright', 0.6);
+      // It comes up out of the floor, head first.
+      const up = clamp((born - 0.4) / 0.5);
+      if (up > 0) {
+        const eased = up * up * (3 - 2 * up);
+        const feet = ground + PAD, sunk = (1 - eased) * feet;
+        const shake = Math.sin(time / 23) * (1 - eased) * 4;
+        add(img, x + shake, y + sunk * grow, wide * grow, (feet - sunk) * grow, { from: [from[0], 0, px, Math.max(1, Math.round((feet - sunk) * S))], alpha: clamp(up * 3) });
+      }
+      // What pours down.
+      for (let i = 0; i < many(keeper ? 150 : 90); i++) {
+        const own = clamp((born - chance(i) * 0.5) / 0.3);
+        if (own <= 0 || own >= 1) continue;
+        const toX = W / 2 + (chance(i + 2) - 0.5) * reach * 1.6, fromX = toX + (chance(i + 1) - 0.5) * reach * 1.4;
+        const fall = own * own * 0.6 + own * 0.4;
+        mote(fromX + (toX - fromX) * fall + Math.sin(own * 7 + i) * 7 * (1 - own), -10 + (FEET + 10) * fall, 4 + chance(i + 3) * 7, Math.min(1, own * 5), i % 4 ? 'bright' : 'dim', 2.4);
+      }
+      // And what it throws up as it breaks out.
+      for (let i = 0; i < many(44); i++) {
+        const own = clamp((born - 0.4 - chance(i + 60) * 0.3) / 0.3);
+        if (own <= 0 || own >= 1) continue;
+        mote(W / 2 + (chance(i + 61) - 0.5) * reach * (0.8 + own * 2.4), FEET - Math.sin(own * Math.PI) * (16 + chance(i + 62) * 60), 4 + chance(i + 63) * 8, 1 - own, i % 3 ? 'bright' : 'dim');
+      }
+    };
+    /** A column of spores that whirls up round it. */
+    const whirl = (strength: number) => {
+      mote(W / 2, FEET, reach * 3 * strength, strength, 'haze', 0.35);
+      for (let i = 0; i < many(keeper ? 110 : 60); i++) {
+        const along = (time / (900 + chance(i) * 700) + chance(i + 1)) % 1;
+        const round = along * 8 + i;
+        mote(W / 2 + Math.cos(round) * reach * (0.35 + chance(i + 2) * 0.8), FEET - along * 210 + Math.sin(round) * 9, (4 + chance(i + 3) * 8) * (0.6 + strength * 0.4), strength * (1 - along), i % 3 ? 'bright' : 'dim');
+      }
+    };
+    /** Green fire that bursts from the ground around it; in the deep, spores instead. */
     const eruption = (strength: number) => {
+      if (deep) return whirl(strength);
       const spread = keeper ? 34 : 24;
       for (let i = 0; i < 7; i++) flame('greenfire', W / 2 + (i - 3) * spread, FEET + 6, 40, 52, (1.9 - Math.abs(i - 3) * 0.3) * (0.4 + strength * 0.6), strength);
     };
@@ -178,11 +259,22 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
         pieces(apart, 1 - clamp((fallen - 0.75) / 0.25));
         // Its soul leaves it.
         const up = clamp((fallen - 0.3) / 0.7);
-        flame('greenfire', W / 2 + Math.sin(up * 9) * 16, FEET - 60 - up * 190, 40, 52, keeper ? 2.6 : 1.6, 1 - up);
-        eruption(Math.max(0, 1 - Math.abs(fallen - 0.4) * 4));
+        if (deep) {
+          // It goes back to what it was made of: a cloud that drifts up and apart.
+          mote(W / 2, FEET - 70 - up * 90, reach * (1.4 + up * 2), (1 - up) * 0.9, 'haze');
+          for (let i = 0; i < many(keeper ? 130 : 70); i++) {
+            const own = clamp(up * 1.4 - chance(i + 70) * 0.4);
+            if (own <= 0 || own >= 1) continue;
+            mote(W / 2 + (chance(i + 71) - 0.5) * reach * (1 + own * 2) + Math.sin(own * 6 + i) * 8, FEET - 10 - chance(i + 72) * 110 - own * (60 + chance(i + 73) * 130), 4 + chance(i + 74) * 8, 1 - own, i % 3 ? 'bright' : 'dim');
+          }
+        } else {
+          flame('greenfire', W / 2 + Math.sin(up * 9) * 16, FEET - 60 - up * 190, 40, 52, keeper ? 2.6 : 1.6, 1 - up);
+          eruption(Math.max(0, 1 - Math.abs(fallen - 0.4) * 4));
+        }
       }
     } else if (born < 1) {
       if (calm) whole(born);
+      else if (deep) summon(born);
       else {
         eruption(clamp(born / 0.2) * (1 - clamp((born - 0.7) / 0.3)));
         const together = clamp((born - 0.15) / 0.7);
@@ -329,15 +421,37 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
     if (flash > 0) add(place('flash'), 0, 0, W, H, { alpha: full ? flash : flash * 0.4 });
   };
 
-  switch (look.view) {
+  /** The deep's own places, where the ossuary has its forest and its gate. */
+  const below = () => {
+    const keeping = look.view === 'keeper' || look.view === 'opening';
+    add(place2(STRETCHES[keeping ? 2 : look.stretch]!), 0, 0);
+    if (look.view === 'fight') figure(DEEP_MONSTERS[look.monster % DEEP_MONSTERS.length]!, 'monsters/festering');
+    if (look.view === 'keeper') {
+      add(place('shade'), 0, 0, W, H, { alpha: 0.4 });
+      // The room follows once the new shape stands.
+      const changing = look.turned && !calm && time - look.turned < TURN / 2;
+      figure(SHEPHERDS[changing ? look.phase - 1 : look.phase]!, 'monsters/festering');
+      blast();
+    }
+    if (look.view === 'fallen') add(place('rage'), 0, 0);
+  };
+
+  const own = look.land === 1 && look.view !== 'camp' && look.view !== 'shop' && look.view !== 'shady';
+  if (own) below();
+  else switch (look.view) {
     case 'camp':
-      add(place('camp'), 0, 0);
+      add(look.land ? place2('deepcamp') : place('camp'), 0, 0);
             flame('campfire', 200, FLOOR + 20, 56, 68);
       break;
     case 'shady':
-      add(place('shady'), 0, 0);
+      add(look.land ? place2('deepshady') : place('shady'), 0, 0);
       break;
     case 'shop': {
+      // The Apothecary's beak does not move when they talk.
+      if (look.land) {
+        add(place2('deepshop'), 0, 0);
+        break;
+      }
       add(place('shop'), 0, 0);
             // The mouth opens with each syllable.
       const said = look.talk ? (time - look.talk.from) / 1000 : -1;
@@ -391,8 +505,17 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
     }
   }
 
+  // Spores rise through the deep, in two sheets that pass one another.
+  if (look.land && look.view !== 'shop') {
+    const rise = (speed: number, sway: number, alpha: number) => {
+      const up = calm ? 0 : Math.floor((time / speed) % 270);
+      add(place2('spores'), 0, 0, W, H, { from: [calm ? 0 : Math.floor(Math.sin(time / 1900 + speed) * sway), Math.floor(up * S), Math.ceil(W * S), Math.ceil(H * S)], tile: true, alpha });
+    };
+    rise(120, 10, 1);
+    if (motion.level === 'full') rise(70, 18, 0.7);
+  }
   // Ash falls over everything out of doors.
-  if (look.view !== 'shop') {
+  else if (look.view !== 'shop') {
     const drift = (name: string, speed: number, sway: number) => {
       const fall = calm ? 0 : Math.floor((time / speed) % 270);
       add(place(name), 0, 0, W, H, { from: [calm ? 0 : Math.floor(Math.sin(time / 2600) * sway), -Math.floor(fall * S), Math.ceil(W * S), Math.ceil(H * S)], tile: true });
@@ -403,6 +526,6 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
   // A blow that lands shows red at the edges for a moment.
   const hurt = full ? Math.max(0, 1 - (time - look.struck) / 300) : 0;
   if (hurt > 0) add(place('rage'), 0, 0, undefined, undefined, { alpha: hurt * 0.7 });
-  smite();
+  if (look.land === 0) smite();
   return out;
 }

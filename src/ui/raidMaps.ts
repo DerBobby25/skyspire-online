@@ -11,6 +11,11 @@ const BELL = 'M12 3v3 M6 18q2-2 2-7t4-5 4 5 2 7z M10 21a2 2 0 0 0 4 0 M3 8l-2-2 
 const BLADE = 'M12 2v15 M10 3l2-2 2 2 M8 17h8 M12 17v4 M4 22q8-5 16 0';
 const GATE = 'M3 23V11q0-6 9-8 9 2 9 8v12 M8 23V13q4-6 8 0v10 M12 9v14 M5 7Q0 4 2 0 M19 7q5-3 3-7 M9 7h0 M15 7h0';
 
+const SHROOMS = 'M2 11q6-10 12 0z M8 11v11 M13 15q4-7 9 0z M17.500 15v7 M2 22h21';
+const SPUN = 'M12 1v5 M8 14a4 8 0 1 0 8 0a4 8 0 1 0-8 0z M8 11l8 3 M8 16l8 2';
+const TENT = 'M3 21L12 5l9 16z M9 21l3-7 3 7 M12 5V2 M1 21h22';
+const CROOK = 'M15 23V7q0-5-5-5T5 7q0 3 3 3 M5 12l-2 5h6l-2-5 M6 19v0';
+
 export interface Landmark {
   /** How high up it is drawn, in percent of the sheet; its side follows from the way. */
   y: number;
@@ -33,5 +38,18 @@ export const MAPS: Partial<Record<number, Landmark[]>> = {
     { y: 17, size: 2.3, d: SKULLS },
     { y: 43, size: 2.2, d: BELL },
     { y: 8, size: 2.8, d: GATE, name: "Warden's Gate" },
+  ],
+  // The deep, in the Shepherd's own words: the way down, his pastures, where they sleep and the fold.
+  1: [
+    { y: 91, size: 2.4, d: TENT, name: 'The Way Down' },
+    { y: 83, size: 1.8, d: SHROOMS },
+    { y: 72, size: 2.2, d: GRAVES },
+    { y: 62, size: 2.4, d: SHROOMS, name: 'The Warm Pasture' },
+    { y: 53, size: 2.2, d: SHROOMS },
+    { y: 44, size: 2.3, d: SPUN },
+    { y: 34, size: 2.5, d: SPUN, name: 'Where They Sleep' },
+    { y: 22, size: 2.4, d: RIBS },
+    { y: 14, size: 2.2, d: SKULLS },
+    { y: 8, size: 2.8, d: CROOK, name: 'The Fold' },
   ],
 };

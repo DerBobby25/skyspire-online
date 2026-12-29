@@ -367,11 +367,11 @@
 
   function watchRaid() {
     const phase = gatekeeper(game);
-    if (phase > facingGatekeeper) play(game.raid.run!.raid === 0 ? (['bellwarden', 'phase1', 'phase2'] as const)[phase]! : phase === 0 ? 'overlord' : 'arrive');
+    if (phase > facingGatekeeper) play(game.raid.run!.raid === 0 ? (['bellwarden', 'phase1', 'phase2'] as const)[phase]! : (['shepherd', 'shepherd1', 'shepherd2'] as const)[phase]!);
     else if (phase === -1 && facingGatekeeper >= 0 && game.raid.run?.phase === 'gate') play('gate');
     facingGatekeeper = phase;
     const result = game.raid.run?.result;
-    if (result && !raidOver) play(result.outcome === 'left' ? 'boss' : 'death');
+    if (result && !raidOver) play(result.outcome === 'left' ? 'boss' : game.raid.run!.raid === 1 ? 'deepover' : 'gameover');
     raidOver = !!result;
   }
 

@@ -1,6 +1,6 @@
 /** How the players make their way through a raid: walking on, choosing, drinking and answering the gatekeeper. */
 import {
-  DOUBLE_GAP, RAID, raidAnswer, raidBeats, buyPotion, buyWare, canTake, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidCleanse, raidOn, raidRest,
+  DOUBLE_GAP, RAID, raidAnswer, raidBeats, buyPotion, buyWare, canTake, raidShed, raidWash, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidCleanse, raidOn, raidRest,
   raidStats, raidStep, releaseBlow, toggleRaidAuto, useRaidArt, takeOption, takePotion, type RaidRun,
 } from '../../src/game/raid';
 import { POTIONS, RAIDS, WARES, type PotionId } from '../../src/game/raidContent';
@@ -33,7 +33,9 @@ function answer(s: GameState, run: RaidRun, reflex: Reflex, random: () => number
 }
 
 /** What a potion is worth to keep, the more the higher. */
-const worth: Record<PotionId, number> = { heal: 5, guard: 4, regen: 3, strength: 2, dodge: 1 };
+const worth: Record<PotionId, number> = { heal: 5, guard: 4, antidote: 3.5, regen: 3, strength: 2, dodge: 1 };
+/** From how many spores those who reckon wash at a fire instead of resting, if they are well enough for it. */
+const WASH_AT = 10;
 
 function fight(s: GameState, run: RaidRun, style: DungeonStyle, seen: { blow: number }, reflex: Reflex, random: () => number): void {
   const fight = run.fight!;
@@ -60,6 +62,8 @@ function fight(s: GameState, run: RaidRun, style: DungeonStyle, seen: { blow: nu
     if (!s.raid.manual.includes('wind')) toggleRaidAuto(s, 'wind');
     if (hp < 0.45) useRaidArt(s, 'wind');
   }
+  // The antidote: against poison on low health, and by those who reckon also against a thick load of spores.
+  if ((run.poison > 0 && hp < (style === 'wise' ? 0.6 : 0.5)) || (style === 'wise' && run.spores >= 18)) drink('antidote');
   if (hp < (tolled ? 0.4 : 0.45)) drink('heal') || drink('regen') || drink('guard') || drink('dodge');
   else if (hp < (tolled ? 0.5 : 0.65)) drink('regen');
   if (!boss) return;
@@ -120,7 +124,13 @@ export function raidTurn(s: GameState, style: DungeonStyle, deeper: boolean, see
     }
     case 'campfire': {
       const worst = [...run.curses].sort((a, b) => burden[b]! - burden[a]!)[0];
+      // On the way deeper the worst curse is left behind; the wild take any.
+      if (run.free && worst) return raidShed(s, style === 'wild' ? run.curses[Math.floor(random() * run.curses.length)]! : worst);
       const fit = run.hp.div(raidStats(run).maxHp).toNumber() >= spare[style];
+      if (RAIDS[run.raid]!.festering) {
+        const wash = style === 'wild' ? random() < 0.3 : fit && run.spores >= WASH_AT;
+        return wash ? raidWash(s) : raidRest(s);
+      }
       // The wild toss the sage in whenever it takes their fancy.
       return worst && fit && (style !== 'wild' || random() < 0.4) ? raidCleanse(s, worst) : raidRest(s);
     }

@@ -1,6 +1,6 @@
 <!-- What works on the hero in a raid, good and ill, as small signs: framed green with an arrow up, or red with one down. -->
 <script lang="ts">
-  import { raidToll, type RaidRun } from '../game/raid';
+  import { RAID, raidToll, type RaidRun } from '../game/raid';
   import { BOON_POWER, POTIONS, type PotionId } from '../game/raidContent';
   import { buffDef } from '../game/dungeonBuffs';
   import { curseDef } from '../game/dungeonEvents';
@@ -24,7 +24,9 @@
     const curses = counted(run.curses).map(({ id, count }) => ({ key: id, good: false, icon: ICONS[id]!, name: curseDef(id)!.name, text: count > 1 ? `${curseDef(id)!.text}, ${count} times over` : curseDef(id)!.text, badge: count > 1 ? `×${count}` : '' }));
     const share = Math.round(raidToll(run) * 100);
     const toll = tolling ? [{ key: 'toll', good: share < 100, icon: 'skull' as IconName, name: 'Toll of the Living', text: `The Bellwarden strikes harder the more life you hold. Damage from them: ${share}%`, badge: `${share}%` }] : [];
-    return [...boons, ...potions, ...toll, ...curses];
+    const spores = run.spores ? [{ key: 'spores', good: false, icon: 'spore' as IconName, name: 'Spores', text: `Every harm is ${Math.round(run.spores * RAID.spores.harm * 100)}% worse. The spring at a camp washes them off.`, badge: `×${run.spores}` }] : [];
+    const poisoned = run.poison > 0 ? [{ key: 'poison', good: false, icon: 'poison' as IconName, name: 'Poison', text: `Takes ${Math.round(RAID.poison.perSecond * 100)}% of your max HP each second of a fight.`, badge: `${Math.ceil(run.poison)}s` }] : [];
+    return [...boons, ...potions, ...toll, ...curses, ...spores, ...poisoned];
   });
 </script>
 
