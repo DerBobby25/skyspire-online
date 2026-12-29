@@ -6,6 +6,35 @@ import { Canvas, noise, ramp } from '../../src/ui/pixel/paint.mjs';
 
 export { Canvas, noise, ramp };
 
+/**
+ * A canvas of finer pixels that is still drawn on in the measures of a coarser one: every shape is `S` times as large
+ * in pixels, so it keeps its place and size on screen and gains room for detail.
+ */
+export class Fine extends Canvas {
+  constructor(w, h, S, pad = 0) {
+    super(Math.ceil(w * S), Math.ceil(h * S), Math.round(pad * S));
+    this.S = S;
+    /** Where the drawing's own corner lies, for a figure that reaches beyond the measures it was drawn in. */
+    this.dx = 0;
+    this.dy = 0;
+    /** While set to [x, y, radians], what is drawn is turned about that point. Ellipses only move, they stay upright. */
+    this.turn = null;
+  }
+  P(x, y) {
+    if (this.turn) {
+      const [cx, cy, a] = this.turn, cos = Math.cos(a), sin = Math.sin(a);
+      [x, y] = [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
+    }
+    return [(x + this.dx) * this.S, (y + this.dy) * this.S];
+  }
+  dot(x, y, color) { super.dot(...this.P(x, y), color); }
+  line(x0, y0, x1, y1, color, alpha) { super.line(...this.P(x0, y0), ...this.P(x1, y1), color, alpha); }
+  glow(x, y, r, color, strength) { super.glow(...this.P(x, y), r * this.S, color, strength); }
+  ellipse(x, y, rx, ry, colors, opts = {}) { const S = this.S; super.ellipse(...this.P(x, y), rx * S, ry * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
+  tube(points, r0, r1, colors, opts = {}) { const S = this.S; super.tube(points.map(([x, y]) => this.P(x, y)), r0 * S, r1 * S, colors, { ...opts, grain: (opts.grain ?? 5) * S }); }
+  poly(points, colors, opts = {}) { const S = this.S; super.poly(points.map(([x, y]) => this.P(x, y)), colors, { ...opts, round: (opts.round ?? 4) * S, grain: (opts.grain ?? 5) * S }); }
+}
+
 /** A PNG file from raw RGBA pixels. */
 export function png(w, h, px) {
   const table = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -52,12 +81,13 @@ const PAD = 12;
  * With a file name on the command line it also writes a contact sheet there for looking at, enlarged; with a
  * figure's name after that, the frames of that one.
  */
-export function build(area, figures) {
+export function build(area, figures, scale = 1) {
   const made = figures.map(([name, draw, width, height]) => {
-    const w = width + PAD * 2, h = height + PAD * 2;
+    const blank = () => (scale === 1 ? new Canvas(width, height, PAD) : new Fine(width, height, scale, PAD));
+    const { w, h } = blank();
     const sheet = new Canvas(w * FRAMES, h);
     const frames = Array.from({ length: FRAMES }, (_, f) => {
-      const c = new Canvas(width, height, PAD);
+      const c = blank();
       draw(c, (f * 4) / FRAMES);
       for (let y = 0; y < h; y++) sheet.px.set(c.px.subarray(y * w * 4, (y + 1) * w * 4), (y * w * FRAMES + f * w) * 4);
       return c;

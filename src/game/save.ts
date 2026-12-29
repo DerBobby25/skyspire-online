@@ -1,6 +1,7 @@
 import Decimal from 'break_infinity.js';
 import { BALANCE, bossMaxHp } from './balance';
 import { reviveDungeon } from './dungeonSave';
+import { reviveRaid } from './raidSave';
 import { noGear, type GearId } from './gear';
 import { noteSession, reviveHistory } from './history';
 import { PREFIXES, RELIC_KINDS, type RelicKind } from './relicNames';
@@ -56,6 +57,7 @@ export function serialize(s: GameState): string {
     meters: [s.critMeter, s.heroMissMeter, s.enemyMissMeter],
     boss: s.fight.isBoss ? { ...s.fight, enemyHp: s.fight.enemyHp.div(s.fight.enemyMaxHp).toNumber(), enemyMaxHp: undefined } : undefined,
     dungeon: s.dungeon,
+    raid: s.raid,
     shop: s.shop,
     history: s.history,
   });
@@ -190,6 +192,7 @@ export function deserialize(text: string): GameState {
   // Reloading does not skip the respawn.
   s.respawn = typeof data.respawn === 'number' ? Math.min(BALANCE.respawnTime, Math.max(0, data.respawn)) : 0;
   s.dungeon = reviveDungeon(data.dungeon);
+  s.raid = reviveRaid(data.raid);
   // Saves from before these were kept start rested.
   s.bossCooldown = within(data.bossCooldown, BALANCE.bossRetryDelay);
   s.wait = within(data.wait, BALANCE.defeatDelay);

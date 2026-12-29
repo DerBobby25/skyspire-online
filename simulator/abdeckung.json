@@ -15,6 +15,9 @@
     "loop": "run.ts",
     "memo": "nur Tempo",
     "news": "nur Anzeige",
+    "raid": "bots/raid.ts, run.ts",
+    "raidContent": "Werte in raid.ts; Tränke und Events in bots/raid.ts",
+    "raidSave": "Neuladen in chaos.ts",
     "relicNames": "nur Namen",
     "relics": "bots/items.ts, value.ts",
     "save": "Neuladen in run.ts und chaos.ts",
@@ -59,6 +62,7 @@
     "respawn": "run.ts",
     "fight": "run.ts",
     "dungeon": "siehe dungeonProgress",
+    "raid": "bots/raid.ts, run.ts, chaos.ts",
     "shop": "siehe shop",
     "log": "nur Anzeige",
     "hits": "nur Anzeige"

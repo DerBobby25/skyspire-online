@@ -8,6 +8,11 @@ import {
   abandonRun, buyItem, chooseBuff, chooseOption, closeRun, enterDungeon, enterRoom, inDungeon, leaveShop, reachable, rest,
   unlockedTiers, upgradeBuff, useDungeonArt,
 } from '../src/game/dungeon';
+import {
+  abandonRaid, buyPotion, buyWare, raidBreak, raidForge, raidCleanse, raidShed, raidWash, toggleRaidAuto, closeRaid, drinkPotion, enterRaid, goDeeper, inRaid, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow,
+  raidOn, raidRest, releaseBlow, takeOption, takePotion, useRaidArt,
+  dropPotion,
+} from '../src/game/raid';
 import * as engine from '../src/game/engine';
 import { GEAR } from '../src/game/gear';
 import { RELIC_SLOTS, rollRelic } from '../src/game/relics';
@@ -59,6 +64,11 @@ const presses: { name: string; earns?: boolean; do: (s: GameState) => GameState 
   { name: 'enter dungeon', do: (s) => { const t = unlockedTiers(s.highestFloor); if (t.length) enterDungeon(s, pick(t), now); } },
   { name: 'room', earns: true, do: (s) => { const run = s.dungeon.run; if (run) { const o = reachable(run); if (o.length) enterRoom(s, pick(o)); } } },
   { name: 'choose', earns: true, do: (s) => { const run = s.dungeon.run; if (!run) return; chooseBuff(s, pick(run.choices) ?? ''); buyItem(s, whole(4)); chooseOption(s, whole(3)); if (random() < 0.5) rest(s); else upgradeBuff(s, whole(8)); if (random() < 0.3) leaveShop(s); } },
+  { name: 'enter raid', do: (s) => { if (random() < 0.5) s.highestFloor = Math.max(s.highestFloor, 101 + whole(20)); enterRaid(s, whole(3)); } },
+  { name: 'raid walk', earns: true, do: (s) => { raidOn(s); if (random() < 0.5) raidCleanse(s, pick(['dull', 'frail', 'slow', 'exposed', 'blunt'])!); if (random() < 0.5) raidShed(s, pick(['dull', 'frail', 'slow', 'exposed', 'blunt'])!); if (random() < 0.3) raidWash(s); if (random() < 0.3) raidForge(s); raidRest(s); if (random() < 0.3) goDeeper(s); if (random() < 0.3) leaveWithLoot(s); } },
+  { name: 'raid choose', earns: true, do: (s) => { if (random() < 0.3) dropPotion(s, whole(4)); takeOption(s, whole(3)); buyPotion(s, whole(4)); buyWare(s, whole(5)); if (random() < 0.3) leaveRaidShop(s); takePotion(s, random() < 0.5 ? undefined : whole(4)); if (random() < 0.3) leavePotion(s); } },
+  { name: 'raid fight', earns: true, do: (s) => { raidBreak(s, random() < 0.2 ? null : pick(['cleave', 'wind', 'rush', 'slot0', 'slot1', 'slot2'] as const)!); drinkPotion(s, whole(4)); useRaidArt(s, pick(['cleave', 'wind', 'rush'] as const)); if (random() < 0.05) toggleRaidAuto(s, pick(['cleave', 'wind', 'rush'] as const)!); pressBlow(s, random() * 5); releaseBlow(s, random() * 5); } },
+  { name: 'raid leave', do: (s) => { if (random() < 0.2) abandonRaid(s); closeRaid(s); } },
   { name: 'dungeon art', earns: true, do: (s) => useDungeonArt(s, pick(['cleave', 'wind', 'rush'] as const), now) },
   { name: 'abandon', do: (s) => { if (random() < 0.05) abandonRun(s, now); closeRun(s); } },
   { name: 'reload', do: (s) => deserialize(serialize(s)) },
@@ -93,6 +103,10 @@ function inspect(s: GameState, press: string, wasOver: boolean): void {
   const max = computeStats(s).maxHp;
   if (s.heroHp.lt(0)) found('negative HP', press);
   // The next step of the game trims HP down again, so only the press that causes it counts.
+  if (inRaid(s) && inDungeon(s)) found(`in a raid and a dungeon at once after "${press}"`, press);
+  const run = s.raid.run;
+  if (run && run.potions.length > 3) found(`too many potions after "${press}"`, `${run.potions.length}`);
+  if (run && run.glint < 0) found(`negative Glint after "${press}"`, `${run.glint}`);
   if (!inDungeon(s) && !wasOver && over(s)) found(`HP above the maximum after "${press}"`, `${s.heroHp} of ${max}`);
   if (s.coins.lt(0) || !Number.isFinite(s.coins.mantissa)) found('coins broken', press);
   if (engine.aether(s) < 0) found('negative Aether', press);
