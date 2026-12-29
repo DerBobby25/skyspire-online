@@ -68,6 +68,18 @@ describe('raids', () => {
     }
   });
 
+  it('never offer the same flask twice', () => {
+    for (let raid = 0; raid < RAIDS.length; raid++) {
+      for (let n = 0; n < 200; n++) {
+        const s = atRaid();
+        const run = s.raid.run!;
+        Object.assign(run, { raid, phase: 'march', at: run.steps.indexOf('shop') - 1 });
+        raidOn(s);
+        expect(new Set(run.shop.map((item) => item.id)).size).toBe(3);
+      }
+    }
+  });
+
   it('sell boons from under a coat, once each and only for enough Obols', () => {
     const s = atRaid();
     const run = s.raid.run!;

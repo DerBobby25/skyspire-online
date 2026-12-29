@@ -230,7 +230,7 @@
       </button>
     {/if}
   {:else if run.phase === 'shop'}
-    {#each run.shop as item, i (item.id)}
+    {#each run.shop as item, i (i)}
       {const potion = $derived(POTIONS[item.id as PotionId])}
       {#if item.sold}
         <span class="sold" style={at(168 + i * 72, 172, 40)}>Sold</span>

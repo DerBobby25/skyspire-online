@@ -354,10 +354,10 @@ export function raidOn(s: GameState): void {
   if (RAIDS[run.raid]!.festering && step !== 'campfire' && step !== 'boss') breathe(run, 1);
   if (step === 'campfire') run.phase = 'campfire';
   else if (step === 'shop') {
-    // Down in the deep the antidote is always among the flasks.
-    const offer = shuffled([...COMMON_POTIONS]).slice(0, 3);
-    if (RAIDS[run.raid]!.festering) offer[2] = 'antidote';
-    if (RAIDS[run.raid]!.chains) offer[2] = 'key';
+    // Down in the deep the antidote is always among the flasks, and in the abyss the key. No flask is offered twice.
+    const sure: PotionId | undefined = RAIDS[run.raid]!.festering ? 'antidote' : RAIDS[run.raid]!.chains ? 'key' : undefined;
+    const offer = shuffled(COMMON_POTIONS.filter((id) => id !== sure)).slice(0, 3);
+    if (sure) offer[2] = sure;
     run.shop = offer.map((id) => ({ id, sold: false }));
     run.phase = 'shop';
   } else if (step === 'shady') {
