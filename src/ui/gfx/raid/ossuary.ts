@@ -2,6 +2,8 @@
 // moves. They are painted by scripts/pixel/ossuary.mjs, ossuaryScenes.mjs, festering.mjs, festeringScenes.mjs,
 // abyss.mjs and abyssScenes.mjs. The abyss has traders of its own.
 import { motion } from '../../motion.svelte';
+import { vortexFrame, vortexSheet } from './vortex';
+import { changing as jailerChanging, drawChange, stance } from './jailer';
 import { paintedOnce, picture } from '../pictures';
 import type { Sprite } from '../scene';
 
@@ -23,9 +25,9 @@ const KEEPERS = [['bellwarden', 340, 248, 236], ['bellwarden2', 340, 248, 236], 
 const DEEP_MONSTERS = [['brute', 200, 168, 158], ['crawler', 200, 168, 158], ['priest', 200, 168, 158], ['mother', 200, 168, 158]] as const;
 const SHEPHERDS = [['shepherd', 340, 248, 236], ['shepherd2', 340, 248, 236], ['shepherd3', 340, 248, 236]] as const;
 const ABYSS_MONSTERS = [['ghoul', 200, 168, 158], ['warder', 200, 168, 158], ['stalker', 200, 168, 158], ['penitent', 200, 168, 158]] as const;
-/** As wide as the whole field, and one shape for each of his four phases. */
-const JAILERS = [['jailer', 480, 270, 262], ['jailer2', 480, 270, 262], ['jailer3', 480, 270, 262], ['jailer4', 480, 270, 262]] as const;
-const AURAS: Record<string, string> = { ghoul: '#5a22b0', warder: '#7a2ae0', stalker: '#8a30e8', penitent: '#a04810', jailer: '#5a22b0', jailer2: '#7a2ae0', jailer3: '#c06018', jailer4: '#b070ff',  bellwarden2: '#c86a10', bellwarden3: '#d01820', shepherd: '#5c7a10', shepherd2: '#a01c78', shepherd3: '#c8500c' };
+/** One shape for each of his four phases; the angel of the first three reaches past both edges of the field. */
+const JAILERS = [['jailer', 640, 270, 262], ['jailer2', 640, 270, 262], ['jailer3', 640, 270, 262], ['jailer4', 480, 270, 262]] as const;
+const AURAS: Record<string, string> = { ghoul: '#5a22b0', warder: '#7a2ae0', stalker: '#8a30e8', penitent: '#a04810', jailer: '#5a22b0', jailer2: '#7a2ae0', jailer3: '#c06018', jailer4: '#d02050',  bellwarden2: '#c86a10', bellwarden3: '#d01820', shepherd: '#5c7a10', shepherd2: '#a01c78', shepherd3: '#c8500c' };
 /** The stretches of the abyss, from the broken stair to the threshold. */
 const HEIGHTS = ['stair', 'cells', 'threshold'];
 /** The stretches of the deep, from the way down to where the flock is kept. */
@@ -132,6 +134,9 @@ export function prepareOssuary(): void {
   }
 }
 
+/** When the maelstrom of the last phase opened, and when it was last shown. */
+const vortex = { from: 0, seen: -Infinity };
+
 export function ossuaryScene(look: Look, time: number, width: number, height: number): Sprite[] {
   const k = Math.max(width / W, height / H), left = (width - W * k) / 2, top = height - H * k;
   const out: Sprite[] = [];
@@ -143,6 +148,8 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
   const age = calm ? Infinity : time - look.since;
   const flame = (name: string, x: number, base: number, wide: number, high: number, grow = 1, alpha = 1) =>
     add(place(name), x - (wide * grow) / 2, base - (high - 4) * grow, wide * grow, high * grow, { from: [(frame % 4) * Math.ceil(wide * S), 0, Math.ceil(wide * S), Math.ceil(high * S)], alpha });
+  /** How far into a change of shape the Jailer is, in seconds; null when he stands as he is. */
+  const shifting = look.land === 2 && look.view === 'keeper' && !calm && !look.died ? jailerChanging(look.phase, look.turned, time) : null;
   const figure = (spec: readonly [string, number, number, number], folder: string) => {
     const [still_, w, h, ground] = spec;
     // Laughing at its own entrance or over a blow that landed. Without motion it stands as it always does.
@@ -161,17 +168,20 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
     const name = posing && !abyss && !(deep && breath) ? `${still_}${deep ? (jeer ? 'sing' : 'hush') : 'laugh'}` : still_;
     const img = image(`${folder}/${name}`);
     const [px, py] = frameOf(w, h), wide = px / S, high = py / S;
-    // Arrives from below, lunges when it strikes, is thrown aside when struck.
+    // Arrives from below, lunges when it strikes, is thrown aside when struck. The Jailer does neither: nothing moves him.
+    const unmoved = keeper && abyss;
     const rise = clamp(age / (keeper ? 1800 : 300));
-    const lunge = full ? Math.max(0, 1 - (time - look.struck) / 220) : 0;
-    const jolt = calm ? 0 : Math.max(0, 1 - (time - look.hit) / 160);
+    const lunge = full && !unmoved ? Math.max(0, 1 - (time - look.struck) / 220) : 0;
+    const jolt = calm || unmoved ? 0 : Math.max(0, 1 - (time - look.hit) / 160);
+    // What was inside the Jailer stands larger than the field, about its middle.
+    const beast = still_ === 'jailer4';
     // A gatekeeper is drawn a little smaller than painted, so that its bar stays clear above it.
     // With its head thrown back it swells and shakes.
-    const grow = (keeper ? (abyss ? 0.9 : 0.86) : 1) * (1 + 0.07 * lunge + (thrown && full ? 0.05 : 0) + (scream ? 0.06 : 0));
+    const grow = (keeper ? (beast ? stance(3).scale : abyss ? 0.9 : 0.86) : 1) * (1 + 0.07 * lunge + (thrown && full ? 0.05 : 0) + (scream ? 0.06 : 0));
     const x = W / 2 - (wide * grow) / 2 + Math.sin(time / 18) * jolt * (keeper ? 1.5 : 4) + (thrown && full ? Math.sin(time / 16) * 3 : 0) + (scream ? Math.sin(time / 14) * 5 : 0);
     // Its blow has landed: it shakes with laughter.
     const gloat = !look.land && keeper && look.smite && !look.smite.dodged && full ? Math.max(0, 1 - (time - look.smite.at - 300) / 1500) : 0;
-    const y = (keeper ? FEET + (abyss ? 24 : 4) : FEET) - (ground + PAD) * grow + (1 - rise) * 24 + lunge * 6 - Math.abs(Math.sin(time / 70)) * Math.max(Math.min(1, gloat), laughing && jeer && full ? 0.6 : 0) * 9;
+    const y = (beast ? stance(3).y - (high * grow) / 2 : (keeper ? FEET + (abyss ? 24 : 4) : FEET) - (ground + PAD) * grow) + (1 - rise) * 24 + lunge * 6 - Math.abs(Math.sin(time / 70)) * Math.max(Math.min(1, gloat), laughing && jeer && full ? 0.6 : 0) * 9;
     // The jaws keep time with the barking; at the end they stay wide and tremble.
     const bark = Math.floor(time / (full ? 75 : 130));
     const shown = !laughing ? frame % FRAMES : thrown ? (bark % 2 ? 7 : 3) : bark % FRAMES;
@@ -180,7 +190,7 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
     // How far it has appeared and how far it has fallen, each from 0 to 1.
     const born = look.born ? clamp((time - look.born) / look.birth) : 1;
     // How far the change into a new shape has come.
-    const turn = keeper && look.turned && !calm ? clamp((time - look.turned) / TURN) : 1;
+    const turn = keeper && !abyss && look.turned && !calm ? clamp((time - look.turned) / TURN) : 1;
     const fallen = look.died ? clamp((time - look.died) / look.death) : 0;
     const floats = !keeper && look.monster === 1;
     const whole = (alpha: number, dx = 0, dy = 0) => {
@@ -648,9 +658,12 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
     if (look.view === 'fight') figure(ABYSS_MONSTERS[look.monster % ABYSS_MONSTERS.length]!, 'monsters/abyss');
     if (look.view === 'keeper') {
       add(place('shade'), 0, 0, W, H, { alpha: 0.35 });
-      const changing = look.turned && !calm && time - look.turned < TURN / 2;
-      figure(JAILERS[changing ? look.phase - 1 : look.phase]!, 'monsters/abyss');
-      blast();
+      if (shifting !== null) drawChange({ out, strip: (name) => image(`monsters/abyss/${name}`), k, left, top, width, height }, look.phase, shifting, time, full);
+      else {
+        // The arena sinks into the dark behind what was inside him.
+        if (look.phase === 3) add(place('shade'), 0, 0, W, H, { alpha: 0.6 });
+        figure(JAILERS[look.phase]!, 'monsters/abyss');
+      }
     }
     if (look.view === 'fallen') add(place('rage'), 0, 0);
   };
@@ -729,7 +742,9 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
   }
 
   // Spores rise through the deep and sparks through the abyss, in two sheets that pass one another.
-  if (look.land && look.view !== 'shop') {
+  // Nothing drifts through the black before what was inside the Jailer comes out.
+  const black = shifting !== null && look.phase === 3 && shifting >= 2.6 && shifting < 4.5;
+  if (look.land && look.view !== 'shop' && !black) {
     const rise = (speed: number, sway: number, alpha: number) => {
       const up = calm ? 0 : Math.floor((time / speed) % 270);
       add(look.land === 2 ? place3('motes') : place2('spores'), 0, 0, W, H, { from: [calm ? 0 : Math.floor(Math.sin(time / 1900 + speed) * sway), Math.floor(up * S), Math.ceil(W * S), Math.ceil(H * S)], tile: true, alpha });
@@ -738,7 +753,7 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
     if (motion.level === 'full') rise(70, 18, 0.7);
   }
   // Ash falls over everything out of doors.
-  else if (look.view !== 'shop') {
+  else if (!look.land && look.view !== 'shop') {
     const drift = (name: string, speed: number, sway: number) => {
       const fall = calm ? 0 : Math.floor((time / speed) % 270);
       add(place(name), 0, 0, W, H, { from: [calm ? 0 : Math.floor(Math.sin(time / 2600) * sway), -Math.floor(fall * S), Math.ceil(W * S), Math.ceil(H * S)], tile: true });
@@ -750,6 +765,12 @@ export function ossuaryScene(look: Look, time: number, width: number, height: nu
   const hurt = full ? Math.max(0, 1 - (time - look.struck) / 300) : 0;
   if (hurt > 0) add(place('rage'), 0, 0, undefined, undefined, { alpha: hurt * 0.7 });
   if (look.land === 0) smite();
+  // In the last phase the portal tears open all about the screen. It turns only where nothing is held still.
+  if (look.land === 2 && look.view === 'keeper' && look.phase === 3 && !look.died && (shifting === null || shifting > 6)) {
+    if (time - vortex.seen > 500) vortex.from = time;
+    vortex.seen = time;
+    out.push({ image: vortexSheet(), x: 0, y: 0, w: width, h: height, from: vortexFrame(full ? time / 1000 : 0), alpha: calm ? 1 : clamp((time - vortex.from) / 1200) });
+  }
   if (look.land === 2 && look.view === 'keeper') sentence();
   return out;
 }

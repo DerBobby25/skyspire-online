@@ -7,6 +7,11 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.5.1',
+    title: 'Fixes in Raid 3',
+    sections: [],
+  },
+  {
     version: '0.5.0',
     title: 'It\'s Raiding Men, Hallelujah!',
     sections: [

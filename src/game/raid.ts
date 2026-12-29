@@ -48,11 +48,19 @@ export const RAID = {
   blows: [0.22, 0.29, 0.4, 0.34],
   /** Seconds between two blows in each of the three phases. */
   blowEvery: [13, 11, 8.5, 7.5],
-  /** A portal's keeper spends that much less time between blows, and goes on striking while one winds up, this much slower. */
-  portal: { often: 0.6, pace: 0.6 },
+  /**
+   * A portal's keeper spends that much less time between blows, in each of the four phases, and goes on striking while
+   * one winds up, this much slower.
+   */
+  portal: { often: [0.6, 0.6, 0.4, 0.35], pace: 0.6 },
   /** How much faster than a monster a gatekeeper strikes, in each of the three phases. */
   bossHaste: [1.15, 1.4, 1.7, 1.9],
   windUp: 1.8,
+  /**
+   * In the last phase of a portal's keeper, after so many blows the next one is a binding: the hero does not strike and
+   * the keeper heals that share of the phase's life each second, until the chains have been struggled with so often.
+   */
+  bind: { every: 3, presses: 24, heal: 0.025 },
   /** Second Wind comes back far more slowly in a raid: at its usual pace it was a healing potion every few seconds. */
   windCooldown: 60,
   /** A monster's special attack: how soon the first comes, how often after, and how many ordinary hits it is worth. */
@@ -131,6 +139,9 @@ export interface RaidFight {
   phase: number;
   /** The chain the hero is wrenching at, and for how long already. */
   breaking?: { id: ChainId; time: number } | null;
+  /** Presses still needed to get out of a binding, and the blows since the last one. */
+  bound?: number;
+  unbound?: number;
   pause: number;
   blow: Blow | null;
   nextBlow: number;
@@ -298,7 +309,16 @@ export function raidBreak(s: GameState, id: ChainId | null): void {
   if (!run || run.phase !== 'fight') return;
   const fight = run.fight!;
   if (id === null) fight.breaking = null;
-  else if (chained(run, id) && raidFighting(fight) && fight.breaking?.id !== id) fight.breaking = { id, time: 0 };
+  else if (chained(run, id) && raidFighting(fight) && !fight.bound && fight.breaking?.id !== id) fight.breaking = { id, time: 0 };
+}
+
+/** One wrench at the chains that bind the whole hero. */
+export function raidStruggle(s: GameState): void {
+  const run = s.raid.run;
+  const fight = run?.fight;
+  if (run?.phase !== 'fight' || !fight?.bound || !raidFighting(fight)) return;
+  fight.bound -= 1;
+  if (!fight.bound) fight.nextBlow = RAID.blowEvery[fight.phase]! * RAID.portal.often[fight.phase]!;
 }
 
 const breathe = (run: RaidRun, amount: number): void => void (run.spores = Math.max(0, Math.min(RAID.spores.max, run.spores + amount)));
@@ -429,7 +449,7 @@ function wound(s: GameState, run: RaidRun, damage: Decimal, crit: boolean, kind:
       fight.blow = null;
       fight.breaking = null;
       fight.burn = 0;
-      fight.nextBlow = RAID.blowEvery[fight.phase]! * (RAIDS[run.raid]!.portal ? RAID.portal.often : 1) / 2;
+      fight.nextBlow = RAID.blowEvery[fight.phase]! * (RAIDS[run.raid]!.portal ? RAID.portal.often[fight.phase]! : 1) / 2;
       return true;
     }
   }
@@ -473,7 +493,7 @@ function strike(s: GameState, run: RaidRun, damage: Decimal): boolean {
 }
 
 export const raidArtReady = (run: RaidRun, id: ArtId): boolean =>
-  run.phase === 'fight' && run.hero.arts.includes(id) && !chained(run, id) && raidFighting(run.fight!) && run.fight!.arts[id].cooldown <= 0 && run.fight!.pause <= 0;
+  run.phase === 'fight' && run.hero.arts.includes(id) && !chained(run, id) && raidFighting(run.fight!) && !run.fight!.bound && run.fight!.arts[id].cooldown <= 0 && run.fight!.pause <= 0;
 
 /** Seconds a sword art takes to come back in a raid. */
 export const raidCooldown = (run: RaidRun, id: ArtId): number => (id === 'wind' ? RAID.windCooldown : ARTS[id].cooldown) * (run.hero.cooldownFactor ?? 1);
@@ -862,8 +882,12 @@ export function raidTick(s: GameState, dt: number): void {
       run.chains = run.chains.filter((id) => id !== open);
       fight.breaking = null;
     }
-  } else fight.heroTimer += dt;
-  if (fight.burn && run.hero.soul) {
+  } else if (!fight.bound) fight.heroTimer += dt;
+  if (fight.bound) {
+    const phase = fight.enemyMaxHp.div(raidPhases(run.raid));
+    fight.enemyHp = Decimal.min(phase, fight.enemyHp.plus(phase.times(RAID.bind.heal * dt)));
+  }
+  if (fight.burn && run.hero.soul && !fight.bound) {
     fight.burnTimer = (fight.burnTimer ?? 0) + dt;
     if (fight.burnTimer >= BURN_TICK - 0.001) {
       fight.burnTimer -= BURN_TICK;
@@ -871,7 +895,7 @@ export function raidTick(s: GameState, dt: number): void {
       if (wound(s, run, afterBlock(stats.attack.times(run.hero.soul.burn * BURN_TICK), enemyBlock(floor)), false, 'burn')) return;
     }
   }
-  if (fight.heroTimer >= stats.attackInterval) {
+  if (fight.heroTimer >= stats.attackInterval && !fight.bound) {
     fight.heroTimer -= stats.attackInterval;
     if (strike(s, run, stats.attack)) return;
   }
@@ -885,13 +909,22 @@ export function raidTick(s: GameState, dt: number): void {
     if (elapsed >= due - 0.001) land(s, run);
     // While it winds up, it does not strike; only a portal's keeper has hands enough for both.
     if (run.fight !== fight || !boss || !RAIDS[run.raid]!.portal) return;
-  } else {
+  } else if (!fight.bound) {
     fight.nextBlow -= dt;
     if (fight.nextBlow <= 0) {
+      if (echoes(run)) {
+        if ((fight.unbound ?? 0) >= RAID.bind.every) {
+          fight.bound = RAID.bind.presses;
+          fight.unbound = 0;
+          fight.breaking = null;
+          return;
+        }
+        fight.unbound = (fight.unbound ?? 0) + 1;
+      }
       // A monster has the one; a gatekeeper brings one more into the round with each phase.
       fight.blow = { id: fight.blows + 1, kind: boss ? fight.blows % (fight.phase + 1) : 0, elapsed: 0, pressed: null, hit: 0, worst: 'perfect', grade: null };
       fight.blows += 1;
-      fight.nextBlow = boss ? RAID.blowEvery[fight.phase]! * (RAIDS[run.raid]!.portal ? RAID.portal.often : 1) : RAID.special.every;
+      fight.nextBlow = boss ? RAID.blowEvery[fight.phase]! * (RAIDS[run.raid]!.portal ? RAID.portal.often[fight.phase]! : 1) : RAID.special.every;
       return;
     }
   }
@@ -910,5 +943,5 @@ export function raidTick(s: GameState, dt: number): void {
   // Potions and wards still soften the least bite; block does not.
   const bitten = Decimal.max(blocked, stats.maxHp.times(boss ? RAID.bossBite : (RAIDS[run.raid]!.monsterBite ?? 0)));
   hurt(s, run, bitten.times(stats.damageTaken * (boss ? (stats.bossWard ?? 1) * raidToll(run) : 1)));
-  if (run.fight === fight && fight.dying <= 0 && stats.counter) strike(s, run, stats.attack.times(stats.counter));
+  if (run.fight === fight && fight.dying <= 0 && !fight.bound && stats.counter) strike(s, run, stats.attack.times(stats.counter));
 }

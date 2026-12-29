@@ -1,7 +1,7 @@
 /** How the players make their way through a raid: walking on, choosing, drinking and answering the gatekeeper. */
 import {
   RAID, raidBeats, raidHolds, buyPotion, buyWare, canTake, raidShed, raidWash, drinkPotion, dropPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow, raidCleanse, raidOn, raidRest,
-  raidStats, raidStep, raidBreak, raidForge, releaseBlow, toggleRaidAuto, useRaidArt, takeOption, takePotion, type RaidRun,
+  raidStats, raidStep, raidStruggle, raidBreak, raidForge, releaseBlow, toggleRaidAuto, useRaidArt, takeOption, takePotion, type RaidRun,
 } from '../../src/game/raid';
 import { POTIONS, RAIDS, WARES, type PotionId } from '../../src/game/raidContent';
 import type { GameState } from '../../src/game/state';
@@ -11,6 +11,8 @@ import type { DungeonStyle } from './dungeon';
 export interface Reflex {
   sigma: number;
   away: number;
+  /** Presses a second while struggling against a binding. */
+  mash: number;
 }
 
 const normal = (random: () => number) => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
@@ -44,6 +46,10 @@ function fight(s: GameState, run: RaidRun, style: DungeonStyle, seen: { blow: nu
     answer(s, run, reflex, random);
   }
   if (!fight.blow) seen.blow = 0;
+  // A turn comes ten times a second. Whoever is not looking misses some of them.
+  if (fight.bound && random() >= reflex.away) {
+    for (let i = Math.floor(reflex.mash / 10 + random()); i > 0; i--) raidStruggle(s);
+  }
   const slot = (id: PotionId) => run.potions.indexOf(id);
   const drink = (id: PotionId) => slot(id) >= 0 && (drinkPotion(s, slot(id)), true);
   if (style === 'wild') {

@@ -9,7 +9,7 @@ import {
   unlockedTiers, upgradeBuff, useDungeonArt,
 } from '../src/game/dungeon';
 import {
-  abandonRaid, buyPotion, buyWare, raidBreak, raidForge, raidCleanse, raidShed, raidWash, toggleRaidAuto, closeRaid, drinkPotion, enterRaid, goDeeper, inRaid, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow,
+  abandonRaid, buyPotion, buyWare, raidBreak, raidStruggle, raidForge, raidCleanse, raidShed, raidWash, toggleRaidAuto, closeRaid, drinkPotion, enterRaid, goDeeper, inRaid, leavePotion, leaveRaidShop, leaveWithLoot, pressBlow,
   raidOn, raidRest, releaseBlow, takeOption, takePotion, useRaidArt,
   dropPotion,
 } from '../src/game/raid';
@@ -67,7 +67,7 @@ const presses: { name: string; earns?: boolean; do: (s: GameState) => GameState 
   { name: 'enter raid', do: (s) => { if (random() < 0.5) s.highestFloor = Math.max(s.highestFloor, 101 + whole(20)); enterRaid(s, whole(3)); } },
   { name: 'raid walk', earns: true, do: (s) => { raidOn(s); if (random() < 0.5) raidCleanse(s, pick(['dull', 'frail', 'slow', 'exposed', 'blunt'])!); if (random() < 0.5) raidShed(s, pick(['dull', 'frail', 'slow', 'exposed', 'blunt'])!); if (random() < 0.3) raidWash(s); if (random() < 0.3) raidForge(s); raidRest(s); if (random() < 0.3) goDeeper(s); if (random() < 0.3) leaveWithLoot(s); } },
   { name: 'raid choose', earns: true, do: (s) => { if (random() < 0.3) dropPotion(s, whole(4)); takeOption(s, whole(3)); buyPotion(s, whole(4)); buyWare(s, whole(5)); if (random() < 0.3) leaveRaidShop(s); takePotion(s, random() < 0.5 ? undefined : whole(4)); if (random() < 0.3) leavePotion(s); } },
-  { name: 'raid fight', earns: true, do: (s) => { raidBreak(s, random() < 0.2 ? null : pick(['cleave', 'wind', 'rush', 'slot0', 'slot1', 'slot2'] as const)!); drinkPotion(s, whole(4)); useRaidArt(s, pick(['cleave', 'wind', 'rush'] as const)); if (random() < 0.05) toggleRaidAuto(s, pick(['cleave', 'wind', 'rush'] as const)!); pressBlow(s, random() * 5); releaseBlow(s, random() * 5); } },
+  { name: 'raid fight', earns: true, do: (s) => { raidBreak(s, random() < 0.2 ? null : pick(['cleave', 'wind', 'rush', 'slot0', 'slot1', 'slot2'] as const)!); drinkPotion(s, whole(4)); useRaidArt(s, pick(['cleave', 'wind', 'rush'] as const)); if (random() < 0.05) toggleRaidAuto(s, pick(['cleave', 'wind', 'rush'] as const)!); pressBlow(s, random() * 5); releaseBlow(s, random() * 5); raidStruggle(s); } },
   { name: 'raid leave', do: (s) => { if (random() < 0.2) abandonRaid(s); closeRaid(s); } },
   { name: 'dungeon art', earns: true, do: (s) => useDungeonArt(s, pick(['cleave', 'wind', 'rush'] as const), now) },
   { name: 'abandon', do: (s) => { if (random() < 0.05) abandonRun(s, now); closeRun(s); } },

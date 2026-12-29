@@ -368,7 +368,7 @@
   function watchRaid() {
     const phase = gatekeeper(game);
     // Each keeper is heard arriving and changing shape; the third has one phase more.
-    const cries = [['bellwarden', 'phase1', 'phase2'], ['shepherd', 'shepherd1', 'shepherd2'], ['jailer', 'jailer2', 'jailer3', 'jailer4']] as const;
+    const cries = [['bellwarden', 'phase1', 'phase2'], ['shepherd', 'shepherd1', 'shepherd2'], ['jailer', 'jailer2', 'jailer3', 'horrorshift']] as const;
     const cry = phase > facingGatekeeper ? cries[game.raid.run!.raid]?.[phase] : undefined;
     if (cry) play(cry);
     if (phase === -1 && facingGatekeeper >= 0 && game.raid.run?.phase === 'gate') play(game.raid.run.raid === 2 ? 'portalopen' : 'gate');

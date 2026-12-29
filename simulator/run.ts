@@ -124,6 +124,8 @@ export function play(profile: Profile, seed: number, limits: Limits, snapshots: 
   const reflex: Reflex = {
     sigma: sharp ? 0.09 : persona === 'thinker' ? 0.13 : persona === 'wild' ? 0.3 : 0.18,
     away: behaviour === 'casual' ? 0.3 : behaviour === 'farmer' ? 0.15 : 0.02,
+    // The bug abuser lets an auto-clicker do the struggling.
+    mash: persona === 'abuser' ? 200 : persona === 'wild' ? 5 : sharp ? 8 : 7,
   };
   const seen = { blow: 0 };
   let raid: { level: number } | undefined;

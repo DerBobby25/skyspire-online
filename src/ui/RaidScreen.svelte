@@ -7,7 +7,7 @@
     RAID, abandonRaid, buyPotion, buyWare, raidCleanse, raidShed, canTake, closeRaid, drinkPotion, goDeeper, leavePotion, leaveRaidShop, leaveWithLoot,
     pressBlow, raidArtReady, raidFighting, raidOn, raidRest, raidStats, raidStep, raidToll, releaseBlow, takeOption, takePotion, useRaidArt,
   } from '../game/raid';
-  import { chained, raidBreak, raidForge, raidPhases, slotChain, type ChainId, dropPotion, holdRaid, raidAuto, raidBeats, raidHolds, raidCooldown, toggleRaidAuto, raidMonster, raidSection, raidPause } from '../game/raid';
+  import { chained, raidBreak, raidForge, raidPhases, slotChain, raidStruggle, type ChainId, dropPotion, holdRaid, raidAuto, raidBeats, raidHolds, raidCooldown, toggleRaidAuto, raidMonster, raidSection, raidPause } from '../game/raid';
   import { BOON_POWER, POTIONS, RAIDS, WARES } from '../game/raidContent';
   import { buffDef } from '../game/dungeonBuffs';
   import { curseDef } from '../game/dungeonEvents';
@@ -25,6 +25,7 @@
   import RaidBag from './RaidBag.svelte';
   import RaidGuide from './RaidGuide.svelte';
   import RaidRules from './RaidRules.svelte';
+  import Shackles from './Shackles.svelte';
   import MapFind from './MapFind.svelte';
   import RaidMap from './RaidMap.svelte';
   import RaidStatus from './RaidStatus.svelte';
@@ -84,7 +85,15 @@
   /** A monster's sound: each land's have their own voices. */
   const creature = (kind: 'idle' | 'attack' | 'cry' | 'die') => `${(['', 'd', 'a'] as const)[run.raid]!}${kind}${monster as 0 | 1 | 2 | 3}` as const;
   /** What the gatekeeper of this land is heard by. */
-  const keeperSound = (kind: 'idle' | 'attack' | 'die') => `${(['keeper', 'shepherd', 'jailer'] as const)[run.raid]!}${kind}` as const;
+  const keeperSound = (kind: 'idle' | 'attack' | 'die') =>
+    // What was inside the Jailer has a voice of its own.
+    `${run.raid === 2 && run.fight?.phase === 3 ? 'horror' : (['keeper', 'shepherd', 'jailer'] as const)[run.raid]!}${kind}` as const;
+  /** The moment before what was inside the Jailer comes out: black, and nothing but its eye. */
+  let unlit = $derived.by(() => {
+    if (run.raid !== 2 || !boss || run.phase !== 'fight' || fight?.phase !== 3 || fight.pause <= 0 || motion.level === 'minimal') return false;
+    const since = raidPause(run, 3) - fight.pause;
+    return since >= 2.45 && since < 4.5;
+  });
   const flasks = import.meta.glob<string>('../assets/raids/ossuary/flask-*.png', { eager: true, query: '?url', import: 'default' });
   const flaskOf = (id: string) => flasks[`../assets/raids/ossuary/flask-${id}.png`];
 
@@ -230,7 +239,7 @@
     let nextNoise = 0, nextTalk = 0;
     const place = setInterval(() => {
       const rest = run.phase === 'campfire', trading = run.phase === 'shop' || run.phase === 'shady', threshold = run.phase === 'gate' || boss;
-      setAmbience(sighting || run.phase === 'over' ? null : trading ? 'shop' : run.raid === 2 ? (rest ? 'abysscamp' : threshold ? 'portal' : 'abyss') : run.raid === 1 ? (rest ? 'deepcamp' : 'deep') : rest ? 'camp' : threshold ? 'gate' : 'wild');
+      setAmbience(sighting || run.phase === 'over' || unlit ? null : trading ? 'shop' : run.raid === 2 ? (rest ? 'abysscamp' : threshold ? 'portal' : 'abyss') : run.raid === 1 ? (rest ? 'deepcamp' : 'deep') : rest ? 'camp' : threshold ? 'gate' : 'wild');
       // Its theme goes on for as long as the fight does, faster with every phase.
       // The way has its own quiet music, gentlest by a fire; the gatekeeper brings their own.
       const fighting = run.phase === 'fight';
@@ -435,6 +444,7 @@
   let portalFight = $derived(!!raid.portal && run.phase === 'fight' && boss);
 
   function down() {
+    if (fight?.bound) return void act((s) => raidStruggle(s));
     if (!blow) return;
     holding = true;
     heldSince = since();
@@ -523,7 +533,7 @@
 
 <!-- A click anywhere but on a button answers a blow as the space bar does. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={['raid', `place-${run.raid}`, 'painted', { boss: run.phase === 'fight' && boss, portal: portalFight }]} onpointerdown={(e) => !(e.target as Element).closest('button, dialog') && down()}>
+<div class={['raid', `place-${run.raid}`, 'painted', { boss: run.phase === 'fight' && boss, portal: portalFight, unlit }]} onpointerdown={(e) => e.button === 0 && !(e.target as Element).closest('button, dialog') && down()}>
   <canvas class="place" aria-hidden="true" {@attach picture}></canvas>
   <header>
     <div class="title-row">
@@ -543,7 +553,12 @@
       <!-- A gatekeeper's name and life stand on a red glow of their own. -->
       <div class={['crest', { greater: boss, portal: portalFight, unborn: boss && fight.intro > 0 }]}>
       <h3 class={[{ greater: boss, unborn: fight.intro > 0, keeper: portalFight }, portalFight && motion.level]}>
-        {name}
+        {#if portalFight}
+          <!-- The outline lies under the letters: a gradient in the letters themselves would let a shadow show through. -->
+          <span class="drift"><small>Portalkeeper</small><span aria-hidden="true">{name}</span><span class="flow">{name}</span></span>
+        {:else}
+          {name}
+        {/if}
         {#if portalFight}
           {#each ['left', 'right'] as side (side)}
             <span class={['wing', side]} aria-hidden="true"><img src={bindWing} alt="" /><img class="dangle" src={bindDangle} alt="" /><i class="eye"></i></span>
@@ -564,6 +579,10 @@
             <!-- A phase that is over fades away; the next is unlocked while the gatekeeper changes. -->
             <div class={['stage', { spent: part > phases - 1 - fight.phase, opening: part === phases - 1 - fight.phase && fight.phase > 0 && fight.pause > 0 }]}>
               <Bar trail="orange" value={left} color={ahead ? locked : '#c2455a'} label={part === phases - 1 - fight.phase ? `${formatHp(third.times(left))} / ${formatHp(third)}` : ''} />
+              <!-- While the hero is bound, the keeper heals: green waves run through what life there is. -->
+              {#if fight.bound && part === phases - 1 - fight.phase}
+                <span class={['mend', motion.level]} style:width="{left * 100}%" aria-hidden="true"><i></i></span>
+              {/if}
               {#if ahead || (part === phases - 1 - fight.phase && fight.phase > 0 && fight.pause > 0)}
                 {#if !ahead}<i class="cover" style:background={locked}></i>{/if}
                 <!-- Chained shut: two chains crossed over it, a band around each end and the lock in the middle. -->
@@ -670,6 +689,8 @@
       </div>
     {/if}
   </main>
+
+  {#if portalFight && fight}<Shackles left={fight.bound ?? 0} presses={RAID.bind.presses} />{/if}
 
   {#if run.phase === 'over' && run.result?.outcome === 'died'}
     <RaidOver raid={run.raid} name={raid.name} step={run.at + 1} steps={run.steps.length} beaten={run.result.cleared}
@@ -792,6 +813,19 @@
 
 <style>
   .art-of, .slot-of { position: relative; }
+  .raid > :global(header), .raid > main, .raid > footer { transition: opacity 0.12s; }
+  .raid.unlit > :global(header), .raid.unlit > main, .raid.unlit > footer { opacity: 0; }
+  .mend { position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; overflow: hidden; pointer-events: none; box-shadow: 0 0 16px 2px #3dff8a; }
+  /* The number stays on top of them, and the bar clear of the shade the chains bring. */
+  .stage :global(.bar > span) { z-index: 2; }
+  .crest:has(.mend) { position: relative; z-index: 9; }
+  .mend i { position: absolute; top: 0; bottom: 0; left: -6rem; right: 0; background: repeating-linear-gradient(105deg, #1fe06a26 0, #2aef7a99 1rem, #b0ffd0f2 1.5rem, #2aef7a99 2rem, #1fe06a26 3.5rem); }
+  /* The pattern repeats every 3.5rem measured slantwise, which is this far along the bar. */
+  .mend.full i { left: -3.623rem; animation: mend-flow 0.6s linear infinite; }
+  .mend.reduced i { animation: mend-glow 0.8s ease-in-out infinite alternate; }
+  .mend.minimal i { background: #3dff8a55; }
+  @keyframes mend-flow { to { transform: translateX(3.623rem); } }
+  @keyframes mend-glow { from { opacity: 0.3; } }
   .shackled { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; padding: 0; min-height: 0; border: 2px solid #7a6a8a; border-radius: 0.5rem; background: linear-gradient(to top, #ff8a2899 var(--broken), #0a0612b3 var(--broken)); color: #ffd8a0; overflow: hidden; touch-action: none; }
   .shackled i { position: absolute; left: -20%; right: -20%; top: calc(50% - 0.55rem); height: 1.1rem; rotate: 33deg; background-size: auto 100%; image-rendering: pixelated; filter: drop-shadow(0 3px 2px #000); }
   .shackled i + i { rotate: -33deg; }
@@ -851,8 +885,30 @@
   /* A Portalkeeper's name is held in iron. Only turning and opacity move, which costs next to nothing. */
   h3.keeper { position: relative; text-transform: uppercase; }
   .crest.portal h3.greater.keeper { font-size: 3.2rem; letter-spacing: 0.14em; margin-right: -0.14em; }
+  /* The Jailer's name drifts to and fro, and the colours of an epic relic run slowly and evenly through it. */
+  .drift { display: grid; position: relative; }
+  /* What he is, small above his name, without taking room of its own. */
+  .drift small { position: absolute; bottom: calc(100% - 0.55rem); left: 0; right: 0.14em; text-align: center; font-size: 1.05rem; letter-spacing: 0.55em; text-indent: 0.55em; color: #d8b8ff; text-shadow: -2px -2px 0 #12001f, 2px -2px 0 #12001f, -2px 2px 0 #12001f, 2px 2px 0 #12001f, 0 0 12px #a020ff; }
+  .drift > span { grid-area: 1 / 1; }
+  .drift > span:first-of-type { color: #12001f; }
+  .drift .flow { background: linear-gradient(90deg, #e6ccff, #9a62f0, #e6ccff) 0 0 / 50% 100%; background-clip: text; color: transparent; text-shadow: none; }
+  /* In small steps, thirty a second, so that the letters are not painted anew with every frame of the screen. */
+  .keeper.full .flow, .keeper.reduced .flow { animation: run-through 5s steps(150) infinite; }
+  .keeper.full .drift { animation: drift 14s linear infinite; will-change: translate; }
+  @keyframes run-through { to { background-position: 200% 0; } }
+  /* A slow round, a little to either side and a little up and down. */
+  @keyframes drift {
+    0%, 100% { translate: -3px 0; }
+    12.5% { translate: -2.1px -1.4px; }
+    25% { translate: 0 -2px; }
+    37.5% { translate: 2.1px -1.4px; }
+    50% { translate: 3px 0; }
+    62.5% { translate: 2.1px 1.4px; }
+    75% { translate: 0 2px; }
+    87.5% { translate: -2.1px 1.4px; }
+  }
   .keeper::before { content: ''; position: absolute; z-index: -1; inset: -1.2rem -5rem; background: radial-gradient(closest-side, #b040ff99, #0000); }
-  .wing { position: absolute; z-index: 2; top: 50%; right: calc(100% + 1.2rem); width: 12rem; height: 4.5rem; margin-top: -2.4rem; pointer-events: none; }
+  .wing { position: absolute; z-index: 4; top: 50%; right: calc(100% + 1.2rem); width: 12rem; height: 4.5rem; margin-top: -2.4rem; pointer-events: none; }
   .wing.right { right: auto; left: calc(100% + 1.2rem); scale: -1 1; }
   .wing img { position: absolute; left: 0; top: 0; width: 100%; image-rendering: pixelated; }
   .wing img.dangle { left: 4.4rem; top: 2.9rem; width: 1.5rem; transform-origin: 50% 0; }

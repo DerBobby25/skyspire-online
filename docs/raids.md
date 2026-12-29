@@ -191,7 +191,17 @@ nächste Welt, deshalb kann man nach jedem dritten Raid neu einsteigen. The Jail
   Shackle Tipp–Halten, Falling Chains Tipp–Tipp–Doppel, Final Sentence Tipp–Tipp–Halten–Doppel, Portal Rend
   Doppel–Halten–Doppel.
 - **Vier Phasen:** In der vierten kommen der Glockenschlag (Toll) und die Sporen zurück, dazu Portal Rend.
-- **Unerbittlich:** Seine Angriffe kommen viel öfter (Abstand × 0,6), und während einer ausholt, schlägt er mit 60 %
+- **Fesselung** (nur Phase 4, `RAID.bind`): nach je 3 Angriffen legt er statt des nächsten den Helden in Ketten, quer
+  über den Bildschirm. Der Held schlägt nicht zu (auch keine Sword Arts, Konter oder Brand; Tränke gehen), der Jailer
+  heilt je Sekunde 2,5 % des Lebens dieser Phase (nie über die volle Phase) und schlägt normal weiter, angekündigte
+  Angriffe ruhen. Frei kommt man mit 24 Mal Leertaste oder Linksklick; dabei reißt nach und nach eine Kette.
+- **Gestalten:** ein gefangener Engel mit einem Auge: in seine Flügel gewickelt, dann entfaltet, dann aufgebrochen; in
+  Phase 4 kommt heraus, was darin war (eigene Stimme `horror…`). Jeder Wechsel hat eine eigene Animation
+  (`gfx/raid/jailer.ts`) über die Phasenpause; beim letzten wird kurz alles schwarz, dann springt es einen an.
+- **Wirbel:** In Phase 4 dreht sich um den ganzen Bildschirm ein lila Portalwirbel (`gfx/raid/vortex.ts`, Teil des
+  Hintergrundbilds).
+- **Unerbittlich:** Seine Angriffe kommen viel öfter (Abstand × 0,6, in Phase 3 × 0,4
+  und in Phase 4 × 0,35: rund 3,4 und 2,6 s zwischen zweien), und während einer ausholt, schlägt er mit 60 %
   seines Tempos normal weiter. Alle anderen Gegner halten dabei still.
 - **Design Portalkeeper** (noch offen: die Malerei): deutlich epischer, breiter, die Karte ist im Kampf weg, Name in
   starkem Lila, Hintergrund dunkles Lila.
@@ -206,5 +216,12 @@ Angriffsbilder: Jeder der vier Angriffe hat eine Fassung für den Treffer und ei
 Fesseln schnappen zu und werden verschlossen / bersten am Schild. Falling Chains: fünf Morgensterne schlagen ein / ein
 Hieb kappt alle Ketten. Final Sentence: ein Käfig fällt und wird abgeschlossen / er wird gespalten. Portal Rend: die
 Welt reißt auf und Hände greifen heraus / der Riss wird zugeschlagen. Ohne volle Bewegung steht nur ein Bild da.
+
+Gebietsmusik: das Lied der Gefangenen (`abyssBar`). Männerstimmen in Ruf und Antwort, Hammer und Ketten im Takt: auf dem
+Weg, am Feuer (nur gesummt), vor dem Jailer und im Monsterkampf mit Trommeln und langen Ahs. Der Kampf wird wie die
+Boss-Themen hinter dem Ladebildschirm vorberechnet.
+
+Banner: die ersten Takte des Requiems in voller Besetzung (`abyssFanfare`, hinter dem Ladebildschirm vorberechnet); sein
+Schrei liegt leise darunter.
 
 Theme: ein Requiem in vier Phasen.

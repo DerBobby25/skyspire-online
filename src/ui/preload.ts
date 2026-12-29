@@ -8,6 +8,7 @@ import { RELIC_KINDS, type RelicKind } from '../game/relicNames';
 import { paintScenes } from './gfx/ahead';
 import { picturesOf } from './gfx/hall/art';
 import { prepareOssuary } from './gfx/raid/ossuary';
+import { vortexSheet } from './gfx/raid/vortex';
 import { fetched, forget } from './gfx/pictures';
 import { orbit } from './gfx/monster/effects';
 import { paintAhead } from './pixel/painter';
@@ -66,7 +67,7 @@ export function loadAll(save: GameState, onProgress: (share: number) => void): P
   waits.push(...paintAhead(save.gear, save.look, save.equipped));
   let arrived = 0;
   for (const wait of waits) void wait.then(() => onProgress(++arrived / waits.length));
-  return Promise.race([Promise.all(waits).then(() => Promise.all(Object.values(files).map((url) => unpack(url)))).then(() => paintScenes(save)).then(() => prepareOssuary()).then(() => (save.raid.run || raidsOpen(save) ? prepareBossTheme() : undefined)).catch(() => {}), new Promise<void>((done) => setTimeout(done, PATIENCE))]);
+  return Promise.race([Promise.all(waits).then(() => Promise.all(Object.values(files).map((url) => unpack(url)))).then(() => paintScenes(save)).then(() => prepareOssuary()).then(() => void vortexSheet()).then(() => (save.raid.run || raidsOpen(save) ? prepareBossTheme() : undefined)).catch(() => {}), new Promise<void>((done) => setTimeout(done, PATIENCE))]);
 }
 
 /** The hero as made just now, before the game shows them. */

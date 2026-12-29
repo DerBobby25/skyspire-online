@@ -1,7 +1,7 @@
 import Decimal from 'break_infinity.js';
 import { describe, expect, it } from 'vitest';
 import {
-  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, buyWare, raidCleanse, raidRest, raidShed, raidWash, raidBeats, raidAuto, toggleRaidAuto, useRaidArt, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, takeOption, raidEnemyAttack, releaseBlow, holdRaid, raidToll, raidStats, closeRaid, raidBreak, raidPhases } from './raid';
+  RAID, abandonRaid, blowBeats, buyPotion, canRaid, drinkPotion, dropPotion, enterRaid, buyWare, raidCleanse, raidRest, raidShed, raidWash, raidBeats, raidAuto, toggleRaidAuto, useRaidArt, goDeeper, inRaid, leaveWithLoot, pressBlow, raidOn, raidPath, raidSection, raidTick, takeOption, raidEnemyAttack, releaseBlow, holdRaid, raidToll, raidStats, closeRaid, raidBreak, raidPhases, raidStruggle, raidArtReady } from './raid';
 import { STEP, advance } from './loop';
 import { afterBlock, enemyBlock } from './balance';
 import { RAIDS, rollRaidEvent } from './raidContent';
@@ -434,6 +434,29 @@ describe('raids', () => {
     expect(raidPhases(0)).toBe(3);
   });
 
+  it('bind the hero in the last phase of a portal, who heals the keeper until struggled free', () => {
+    const s = atBlow(2);
+    const run = s.raid.run!;
+    const fight = run.fight!;
+    fight.blow = null;
+    fight.phase = 3;
+    fight.unbound = RAID.bind.every;
+    fight.nextBlow = 0;
+    const phase = fight.enemyMaxHp.div(4);
+    fight.enemyHp = phase.div(2);
+    raidTick(s, 0.1);
+    expect(fight.bound).toBe(RAID.bind.presses);
+    fight.heroTimer = 99;
+    for (let i = 0; i < 10; i++) raidTick(s, 0.1);
+    expect(fight.enemyHp.div(phase).toNumber()).toBeCloseTo(0.5 + RAID.bind.heal);
+    expect(fight.blow).toBeNull();
+    expect(raidArtReady(run, 'cleave')).toBe(false);
+    for (let i = 0; i < RAID.bind.presses; i++) raidStruggle(s);
+    expect(fight.bound).toBe(0);
+    raidTick(s, 0.1);
+    expect(fight.enemyHp.lt(phase.times(0.5 + RAID.bind.heal))).toBe(true);
+  });
+
   it('let only the keeper of a portal strike on while a blow winds up, and bring their blows sooner', () => {
     for (const raid of [0, 2]) {
       const s = atBlow(raid);
@@ -447,7 +470,7 @@ describe('raids', () => {
       fight.blow = null;
       fight.nextBlow = 0;
       raidTick(s, 0.1);
-      expect(fight.nextBlow).toBeCloseTo(RAID.blowEvery[0] * (raid === 2 ? RAID.portal.often : 1));
+      expect(fight.nextBlow).toBeCloseTo(RAID.blowEvery[0] * (raid === 2 ? RAID.portal.often[0]! : 1));
     }
   });
 

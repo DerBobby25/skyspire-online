@@ -294,7 +294,7 @@ export const ABYSS_MONSTERS: [string, string][] = [
     'He is all weights and bars and glowing seams. "It is so much easier," says the Iron Penitent, "when you cannot go anywhere."'],
 ];
 export const ABYSS_KEEPER: TaleStep[] = [
-  { text: 'Every chain in the abyss draws tight at once. Before the portal something vast is let down out of the dark, a crown of keys on its hood.' },
+  { text: 'Every chain in the abyss draws tight at once. Before the portal something vast is let down out of the dark, wrapped in its own wings, a crown of keys above its single eye.' },
   { text: '"You are tired," says the Jailer, and it sounds almost kind. "Everyone who climbs is tired. I never let them fall again. Hold out your hands."' },
 ];
 
